@@ -1,0 +1,84 @@
+\documentclass[11pt]{article}
+% Official ACL format: https://github.com/acl-org/acl-style-files
+% Use [final] to show all four team members for the course proposal.
+\usepackage[review]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+
+\title{Don't Turn Plans Into Facts:\\
+Speech-Act-Aware Belief Updates for Embodied Collaboration}
+\author{Rajdeep Mukherjee \quad Haebin Shin \\
+        \textbf{Wonje Jeung} \quad \textbf{Lening (Nick) Cui} \\
+        University of Michigan \quad $\cdot$ \quad CSE 595: Natural Language Processing}
+\begin{document}
+\maketitle
+
+\section{Introduction}
+Existing research has demonstrated that embodied agents fail to maintain and appropriately revise beliefs during collaboration \citep{wang_seeing_2026, juneja_enacttom_2026}. We investigate whether a specific source of these failures is the improper conversion of linguistic commitments, intentions, predictions, and reports into beliefs about the physical world, and whether explicitly modeling the epistemic consequences of speech acts improves downstream collaborative execution.
+
+For example, if Agent A says ``I will move the cup to the cabinet,'' Agent B should track an intention or commitment, not mark the relocation complete. Additionally, statements like ``I moved the cup'' are  completion \emph{reports}, not direct observations or determined fact. Actions can be delayed, fail, or be reversed, making earlier reports stale. Thus, coordination requires integrating the \emph{function} of language with partner actions, evidence, and temporal state---not merely understanding vocabulary. Confusion can cause duplicate work, abandoned subtasks, and premature declarations of success, leading to accumulating drift error.
+
+\section{Proposed Approach}
+We propose a lightweight, evidence-grounded update layer between each agent's natural-language dialogue interface and its action planner:
+\begin{itemize}
+    \item \textbf{Speech-act interpretation:} extract the proposition, type of communication (report, uncertain inference, intention/commitment, request, prediction, or correction), speaker, event time, and certainty.
+    \item \textbf{Typed belief memory:} distinguish estimated physical states, attributed partner claims, pending commitments, requests, and observed action outcomes rather than flattening them into dialogue history.
+    \item \textbf{Evidence reconciliation:} update beliefs when reports, observations, and execution results agree; identify stale or contradictory evidence and verify when action-relevant. 
+\end{itemize}
+
+
+
+\section{Experimental Setup}
+
+\paragraph{Environments and Dataset.} We will use PARTNR-Dialog, introduced by LLawCo \citep{zhou_llawco_2026}, which extends PARTNR \citep{chang_partnr_2024} with agent-to-agent language messages in a shared, state-changing household simulator. Two agents navigate and manipulate objects; task completion can be checked independently of dialogue. We will log messages, separate agent beliefs, observations, physical actions, and true simulator object/task states. The benchmark does \emph{not} provide gold speech-act labels for our categories, which we will construct.
+
+\paragraph{Controlled Pilot.} Before costly 3D integration, we will conduct a controlled pilot in pure text spaces with approximately 100--200 matched symbolic two-agent episodes with private observations, object transfers, delayed/failed actions, stale reports, and corrections. This allows causal tests before costly 3D integration. \textbf{Optional replication:} TDW-MAT, a communication-enabled object-transport simulator, if setup and time permit.
+
+\paragraph{Experimental design and Baselines.}
+We will hold the physical state fixed while changing only a message (e.g., ``I will move it'' versus ``I moved it''), then measure the recipient's belief update and next action. We will compare unstructured LLM planning with explicit prompting, timestamps and completion checks, provenance verification, belief-revision baselines, and our proposed mechanism. An ablation removes speech-act typing while retaining time and source information.
+
+% We hypothesize fewer unwarranted updates and premature completions, with downstream task improvement where speech-act confusion matters. Simulator-verified task success, not classification accuracy alone, is decisive. 
+% If simple prompting or published approaches perform equivalently, we will report the null result rather than claim a new algorithm.
+
+
+\section{Related Works}
+There exist several prior works focused on quantifying and utilizing theory of mind in agent collaboration. 
+
+Existing embodied frameworks test across multi-agent coordination benchmarks that primarily span a range of household activities in simulation \cite{chang_partnr_2024, zhou_llawco_2026, juneja_enacttom_2026, wang_seeing_2026}. These benchmarks expose several problems in current SOTA methods through task-tracking difficulties, belief-aware cooperation struggles, particularly under communication constraints, and agent stubborness when presented with new information. 
+
+Many non-embodied frameworks also exist, probing agent communication struggles through dialogue tasks \cite{something} or multimodal conversations \cite{cohen_framework_2025}. These similarly assess if an agent in a shared environment can sufficiently determine what the other actors hold in their beliefs, knowledge, and intentions. 
+
+\textbf{Our contribution:} speech-act semantics and belief revision already exist. We hypothesize that we can \emph{causally isolate} message-induced invalid world-state updates in embodied LLM collaborators and use a typed-update mechanism to improve physical execution beyond these alternatives. 
+
+\section{Implementation Plan and Milestones}
+\begin{itemize}
+    \item \textbf{Nov.~2:} submit proposal; finalize scenarios, baselines, metrics, and reproducibility plan.
+    \item \textbf{Nov.~3--9:} build a resettable two-agent pilot; trace message $\rightarrow$ belief $\rightarrow$ action $\rightarrow$ world state; inspect PARTNR-Dialog setup.
+    \item \textbf{Nov.~10--16:} construct 100--200 matched episodes in text space; run unstructured, prompted, and verification baselines; categorize errors.
+    \item \textbf{Nov.~17--23:} implement speech-act parser, typed memory, temporal/provenance reconciliation, and tests.
+    \item \textbf{Nov.~24--30:} evaluate held-out utterances, stale/failed actions, and ablations; estimate uncertainty.
+    \item \textbf{Dec.~1--6:} integrate and evaluate in PARTNR-Dialog if feasible; document environment or compute limitations.
+    \item \textbf{Dec.~7/9; Dec.~16:} present results; submit final report with task metrics and limitations.
+\end{itemize}
+
+\section{Team Composition and Work Division}
+\noindent\textbf{Member A:} experimental design; multi-agent planning and integration; coordination.\\
+\textbf{Member B:} linguistic minimal pairs, speech-act interpretation, prompting and parser baselines.\\
+\textbf{Member C:} typed belief-update mechanism, source/time reconciliation, rule baselines and ablations.\\
+\textbf{Member D:} PARTNR-Dialog/TDW-MAT setup, action/observation traces, and task-level evaluation.
+
+\vspace{3mm}
+
+\noindent\emph{All four members} will analyze failures and prepare the presentation and final report. Assignments are proposed and subject to team confirmation.
+
+\paragraph{Expected outcome.} We hypothesize fewer unwarranted updates and premature completions, with downstream task improvement where speech-act confusion matters. Simulator-verified task success, not classification accuracy alone, is decisive. If simple prompting or published approaches perform equivalently, we will report the null result rather than claim a new algorithm.
+
+\bibliography{refs}
+\end{document}

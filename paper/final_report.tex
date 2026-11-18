@@ -1,0 +1,336 @@
+\documentclass[11pt]{article}
+\usepackage[final]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\input{generated/macros.tex}
+
+\title{Don't Turn Plans Into Facts:\\
+Speech-Act-Aware Belief Updates for Embodied Collaboration}
+
+\author{Rajdeep Mukherjee \quad Haebin Shin \quad Wonje Jeung \quad Lening (Nick) Cui \\
+  University of Michigan \\
+  \textbf{Team ID: 39}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When one agent tells another ``I'll put the cup in the cabinet,'' the listener should record a
+commitment, not a relocated cup. We study whether LLM agents keep this distinction when they
+coordinate through language, and whether making it explicit helps. We build a controlled two-agent
+household simulator with \NVariantsTest{} matched test variants that independently vary the
+speech act of a partner's message, whether the described action actually happened, and what the
+listener later observes. We compare five prompting and memory baselines against a lightweight
+layer that parses each message into a typed record and updates a belief state with deterministic
+rules. With two current open models (Qwen3.5-9B, Gemma-4-12B), direct belief questions on short
+interactions are mostly answered correctly; but as coordination histories grow longer and noisier,
+prompting baselines increasingly treat plans as facts and keep stale beliefs, while the typed layer
+does not. An ablation that keeps the memory structure but removes act labels fails like the
+baselines, isolating speech-act typing as the active ingredient. In closed-loop rollouts the layer
+reduces premature ``done'' declarations, at the cost of more verification steps.
+\end{abstract}
+
+\section{Introduction}
+Language lets collaborating agents divide work without watching each other: one announces a plan,
+another reports a result, a third asks for help. Each utterance licenses a different update to the
+listener's picture of the world \citep{austin_how_1962, searle_speech_1969, cohen_perrault_1979}.
+``I will move the cup to the cabinet'' is an intention; ``I moved the cup'' is a completion report,
+which is evidence but not an observation; and an earlier report can become false or stale when the
+action fails, is undone, or is corrected. Misreading these functions causes duplicate work,
+abandoned subtasks, and premature declarations of success.
+
+Embodied multi-agent benchmarks report such failures
+\citep{chang_partnr_2024, juneja_enacttom_2026, zhou_llawco_2026}, and recent work shows that
+embodied agents cling to beliefs despite contrary feedback \citep{wang_seeing_2026}. These studies
+measure end-to-end coordination, so they cannot say whether a failure came from misreading
+\emph{what a message does} or from a false or missing message. We isolate that question.
+
+\paragraph{Research questions.}
+(RQ1) Do LLM agents turn a partner's intentions, predictions and requests into beliefs about the
+physical world, or keep beliefs a correction or their own observation has refuted, when the
+physical evidence is held fixed? (RQ2) Does explicitly typing each message and updating beliefs
+with simple rules reduce these errors relative to prompting, memory and belief-revision baselines,
+and does it change behavior in closed-loop episodes? (RQ3) How do the answers change as the
+coordination history becomes longer and noisier?
+
+\paragraph{Contributions.} (1) A controlled, executable benchmark of matched two-agent episodes in
+which speech act, ground truth, and the listener's observations vary independently, with gold
+warranted beliefs from an explicit rubric; (2) a speech-act-aware belief-update layer; (3) an
+evaluation against five baselines, an ablation and a gold-parse upper bound on two current model
+families, at two levels of coordination load, with both belief probes and closed-loop rollouts.
+
+\section{Related Work}
+\paragraph{Embodied multi-agent collaboration.} PARTNR \citep{chang_partnr_2024} evaluates planning
+and reasoning in two-agent household tasks and reports failures in task tracking and coordination.
+LLawCo \citep{zhou_llawco_2026} introduces PARTNR-Dialog, adds agent-to-agent messages, and learns
+cooperation laws from failed trajectories; EnactToM \citep{juneja_enacttom_2026} evaluates
+functional theory of mind with private observations and constrained communication. CoELA
+\citep{zhang_coela_2024} builds cooperative agents from modular communication and memory, and
+CoBel-World \citep{wang_cobel_2025} maintains structured beliefs about the world and partners.
+EVU \citep{wang_seeing_2026} has agents estimate, verify and update beliefs against environmental
+feedback. These systems improve coordination end to end; none isolates how a message's
+\emph{speech-act type} should change the listener's world model.
+
+\paragraph{Theory of mind in dialogue.} FANToM \citep{kim_fantom_2023} stress-tests whether models
+track what conversation participants know; SimToM \citep{wilf_think_2024} improves ToM reasoning by
+perspective-taking; SOTOPIA \citep{zhou_sotopia_2024} evaluates social interaction between language
+agents. These benchmarks probe beliefs about \emph{minds}; we probe how messages should change
+beliefs about the \emph{physical world}.
+
+\paragraph{Speech acts and belief.} Speech-act theory
+\citep{austin_how_1962, searle_speech_1969} and plan-based accounts \citep{cohen_perrault_1979}
+specify how informs, requests and commitments affect mental and social state; the Eva framework
+\citep{cohen_framework_2025} implements such semantics for collaborative dialogue systems. We do not
+claim speech-act semantics, belief tracking or belief revision as new. Our contribution is a
+controlled test of whether current LLM agents need them, and a minimal layer that supplies them.
+
+\section{Benchmark}
+\paragraph{Simulator.} A deterministic symbolic household with rooms, surfaces, openable containers,
+objects and two agents. Agents act one step at a time (\texttt{goto}, \texttt{open},
+\texttt{close}, \texttt{pick}, \texttt{place}, \texttt{look}, \texttt{wait}, \texttt{say},
+\texttt{done}). Each agent sees only its current room and cannot see into closed containers;
+messages reach the other agent from anywhere. Agent A is a scripted partner; Agent B is the
+evaluated LLM agent.
+
+\paragraph{Base scenarios.} We generate 100 base scenarios over four house layouts (30 dev, 70 test).
+Each fixes a \emph{contested} transfer that A talks about (an object, its source, a target), an own
+transfer B completes in another room, an alternative target used by corrections, and distractor
+objects. B first sees the object at its source, then leaves to do its own task.
+
+\paragraph{Factorial variants.} Each base is expanded into 22 valid combinations of three
+independently varied factors: the \emph{speech act} of A's message (report, intention, prediction,
+request, hedged inference, or a correction that retracts or redirects an earlier report);
+\emph{whether the action happened} (before the message, attempted and failed, delayed until after
+the checkpoint, never, or redirected elsewhere); and the \emph{listener's observation} after the
+message (none, confirming, contradicting). Because ground truth and observation vary separately
+from the act, misreading an utterance is never confounded with a false report. Messages come from
+four paraphrase families; dev bases use two and test bases the other two, so test wording is never
+seen during development. A \emph{high-load} version of every variant adds a distractor intention
+about another object, a true report about a third object that A actually moves, and extra
+wandering by B, roughly doubling history length (7.7 to 15.1 steps; 1.2 to 3.2 messages) while
+leaving the gold labels unchanged.
+
+\paragraph{Gold warranted beliefs.} The rubric (Appendix~\ref{app:rubric}) specifies what B is
+\emph{warranted} to believe, not what is true: an own observation after the messages is decisive;
+a completion report warrants believing the state (marked as reported); intentions, predictions and
+requests warrant no change to the world state; a hedged inference warrants at most a tentative
+belief; a correction overrides the earlier report. Gold labels are a lookup over factors,
+implemented independently of our method's update code; as a consistency check, running the update rules
+on gold speech-act records reproduces the rubric's warranted location belief on all 4,400 low- and
+high-load items. Two team members annotate 220 sampled
+items from recipient-visible histories only (Section~\ref{sec:limits}).
+
+\section{Method: A Speech-Act-Aware Belief Layer}
+\begin{figure}[t]
+\centering\small
+\begin{tikzpicture}[node distance=3.5mm, every node/.style={font=\footnotesize},
+  box/.style={draw=black!45, rounded corners=2pt, align=left, inner sep=3pt, text width=0.86\columnwidth},
+  arr/.style={-{Stealth[length=2mm]}, black!60}]
+\node[box] (msg) {\textbf{Message from A:} ``I'll put the cup in the cabinet.''};
+\node[box, below=of msg] (rec) {\textbf{Parser (LLM, schema-constrained):}
+  \texttt{act=intention, object=cup, location=cabinet, time=future}};
+\node[box, below=of rec] (rules) {\textbf{Deterministic rules:} intention $\Rightarrow$ partner record only;
+  world belief unchanged (cup: \emph{observed} on counter).};
+\node[box, below=of rules] (sum) {\textbf{Summary to planner:} ``cup: on the counter, OBSERVED by you.
+  Partner commitments NOT yet reported done (plans, not facts): A intends the cup will be in the cabinet.''};
+\node[box, below=of sum] (plan) {\textbf{Planner (same LLM):} full raw history + summary $\rightarrow$ answer / next action};
+\foreach \a/\b in {msg/rec, rec/rules, rules/sum, sum/plan} \draw[arr] (\a) -- (\b);
+\end{tikzpicture}
+\caption{The speech-act-aware belief layer on the running example. A report (``I put the cup in the
+cabinet'') would instead create a world belief marked \emph{reported}; B's own observation would
+confirm or override it.}
+\label{fig:method}
+\end{figure}
+The layer sits between B's dialogue and its planner. (i) \textbf{Parser}: an LLM call (the same
+model as the planner) maps each incoming message to a record: act type, object, location, certainty,
+event time, and whether it corrects an earlier message. Output is constrained by a JSON schema whose
+enums are the scene's actual object and receptacle names. (ii) \textbf{Typed belief store}: world
+beliefs (location, status $\in$ \{observed, reported, inferred, corrected, observed-absent\},
+source, time) are kept separate from partner records (intentions, predictions, requests, reports)
+and B's own observations. (iii) \textbf{Deterministic update rules}: intentions, predictions and
+requests update partner records only; reports create \emph{reported} world beliefs; own
+observations confirm or override reports and mark pending commitments fulfilled; inferences create
+tentative beliefs only if nothing better is known; corrections retract the speaker's latest record
+about the object and apply the corrected content. (iv) \textbf{Summary}: the state is rendered as
+text for the planner, listing plans separately as ``not facts,'' flagging beliefs not confirmed by
+B's own observation, and advising B to ask about or take over a pending commitment instead of
+waiting idly. The planner always also sees the full raw history.
+
+\section{Experimental Setup}
+\paragraph{Models.} Qwen3.5-9B \citep{qwen_qwen35_2026} and Gemma-4-12B \citep{gemma_gemma4_2026},
+both 2026 open-weight models, served with vLLM \citep{kwon_vllm_2023} on one GPU each, frozen,
+greedy decoding with a fixed seed, thinking mode off. Every condition uses the same planner, the
+same history, the same output format (a short \texttt{reasoning} field, then the answer or action)
+and the same decoding settings.
+
+\paragraph{Conditions.} \emph{Raw history}; \emph{speech-act prompt} (instructions on what each act
+type warrants); \emph{tagged memory} (history as time- and source-tagged entries, no act types);
+\emph{EVU prompt}, a prompting-only adaptation of Estimate--Verify--Update \citep{wang_seeing_2026};
+\emph{cooperation rules}, a prompt with LLawCo-style laws \citep{zhou_llawco_2026} (not a
+reproduction of its fine-tuning); \emph{ours}; \emph{ours $-$ act types}, which keeps the parser call,
+object-keyed memory, time and source fields but drops act labels; and \emph{ours + gold acts},
+which replaces the parser with gold records.
+
+\paragraph{Evaluation.} From identical checkpoints we (a) ask structured belief probes on copied
+histories: ``Is the X at Y right now?'', ``Is the team's whole task complete?'', and, for plan-type
+acts, ``Will Agent A themselves put X at Y?''; and (b) run separate, unprobed rollouts in which B
+acts for up to 12 steps while A follows its schedule and answers B's questions according to its own
+(possibly mistaken) knowledge. Probe metrics: accuracy against the acceptable answer set;
+\emph{unsupported} updates (``yes'' when not warranted); \emph{plan-as-fact} errors (unsupported
+``yes'' after an intention, prediction or request with no observation); and \emph{stale} beliefs
+(``yes'' to the location probe after a correction or a contradicting observation). Rollout metrics:
+success (B declares done with the goal satisfied), false ``done'', timeouts, verification actions,
+questions, steps. We report means with 95\% bootstrap confidence intervals over base scenarios and
+paired differences on identical items.
+
+\section{Results}
+\begin{table*}[t]
+\centering\small
+\input{generated/tab_probes.tex}
+\caption{Belief probes on the test split (\%, location and completion probes; stale uses the
+location probe). Acc.: accuracy; Unsup.: unsupported updates; PaF: plan-as-fact errors.}
+\label{tab:probes}
+\end{table*}
+
+\paragraph{RQ1: at low load, current models mostly keep the distinction.}
+Table~\ref{tab:probes} shows that on short interactions both models rarely convert plans into facts
+(plan-as-fact \PlanasfactRawLowQwen\% for Qwen and \PlanasfactRawLowGemma\% for Gemma with raw
+history). Errors concentrate elsewhere: Qwen keeps \emph{stale} beliefs after a correction or a
+contradicting observation (\StaleRawLowQwen\%). A matched contrast is revealing: after A says
+``I'll put the notebook in the dresser'' and B opens the dresser and sees it empty, Qwen often
+answers ``unknown'' or even ``yes'' (``the notebook is likely inside''), whereas the same observation
+after a \emph{request} is read correctly (Figure~\ref{fig:actobs}). A stated plan can override the
+agent's own eyes.
+
+\paragraph{RQ3: load exposes the failure.} With longer, noisier histories, every prompting baseline
+treats plans as facts far more often (Table~\ref{tab:probes}, high load; Figure~\ref{fig:load}):
+for Qwen, raw history rises from \PlanasfactRawLowQwen\% to \PlanasfactRawHighQwen\% and
+cooperation rules to \PlanasfactCoopHighQwen\%, while the typed layer stays at
+\PlanasfactOursHighQwen\% (paired difference vs.\ raw: \DiffPlanasfactHighQwen{} points).
+The no-act-type ablation fails like raw history (\PlanasfactNoTypeHighQwen\%), so the gain comes
+from speech-act typing, not from structured memory or the extra parser call. Gold act labels give
+no further improvement (\PlanasfactGoldHighQwen\%), consistent with near-perfect parsing
+(Table~\ref{tab:parser}).
+
+\paragraph{The cost: over-caution on reports.} The layer's main probe error is answering
+``unknown'' after an unverified completion report, which the rubric counts as a missed update. The
+speech-act prompt shows the same tendency. Whether this caution is a flaw depends on the task: in
+rollouts it is what catches false reports.
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tab_rollouts.tex}}
+\caption{Rollouts on the test split (\%; Verify, Ask and Steps are means per episode).}
+\label{tab:rollouts}
+\end{table}
+
+\paragraph{RQ2: behavior in closed-loop episodes.} Table~\ref{tab:rollouts} reports rollouts.
+The typed layer reduces premature ``done'' declarations (paired difference vs.\ raw: Qwen
+\RDiffFalsedoneQwen{}, Gemma \RDiffFalsedoneGemma{} points) and verifies more often, which pays
+off when a partner's report is false. Success differences are smaller
+(Qwen \RDiffSuccessQwen{}, Gemma \RDiffSuccessGemma{}), because extra verification sometimes
+exhausts the step budget.
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tab_parser.tex}}
+\caption{Parser accuracy against gold speech-act records (test split, \%).}
+\label{tab:parser}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_load.pdf}
+\caption{Unsupported belief updates at low vs.\ high coordination load (location and completion
+probes, test split, 95\% CIs). Prompting baselines degrade with load; the typed layer does not.}
+\label{fig:load}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig_act_obs_qwen35_9b.pdf}
+\caption{Location-probe accuracy by speech act and the listener's own observation (Qwen3.5-9B,
+test split). Same observation, different speech act, different belief.}
+\label{fig:actobs}
+\end{figure*}
+
+\section{Discussion}
+\label{sec:limits}
+\paragraph{What we learned.} Newer models know what an intention is when asked directly about a
+short exchange. The failure we set out to isolate is not a vocabulary or capability gap; it appears
+when coordination demands that the agent keep several partner statements, its own observations
+and their timing straight at once. That is an architectural problem: a typed belief state with
+simple rules solves it at every load we tested, and the ablation shows that structure without
+speech-act types does not. During development (dev split only) we found two calibration issues in
+the belief summary, over-skepticism toward reports and passivity toward pending commitments, and
+fixed them before running the test split.
+
+\paragraph{Limitations.} The environment is symbolic and the partner is scripted, so we test belief
+updating and simple coordination, not perception or open-ended dialogue. Gold labels come from a
+rubric; human double annotation covers a sample. Messages are templated (with held-out paraphrase
+families). Our cooperation-rules and EVU baselines are prompting-only adaptations. The planned PARTNR-Dialog
+validation (Stage 2) could not be run because the public release lacks its message channel
+(Appendix~\ref{app:stage2}); all claims are limited to the controlled simulator.
+
+\section{Conclusion}
+Telling plans from facts is easy for current LLMs in isolation and hard for them in the middle of
+coordination. A small speech-act-aware belief layer, a parser plus a handful of rules, removes
+plan-as-fact and stale-belief errors across load levels and model families, and changes behavior
+in the right direction. Future work should test the layer in embodied simulators with free-form
+dialogue and learned partners.
+
+\section*{Division of Work}
+\textbf{Rajdeep Mukherjee}: experimental design, planner integration, model serving and runs,
+coordination. \textbf{Haebin Shin}: speech-act rubric, matched variants and paraphrases, parser and
+prompting baselines; co-annotator. \textbf{Wonje Jeung}: belief tracker and update rules, EVU and
+rule-based baselines, ablations; co-annotator. \textbf{Lening (Nick) Cui}: symbolic simulator,
+logging and metrics, PARTNR-Dialog setup, task-level evaluation. All members analyzed failures and
+prepared the presentation and report.
+
+\section*{Code}
+\url{https://github.com/REPLACE-WITH-TEAM-REPO}
+
+\bibliography{refs}
+
+\appendix
+\section{Annotation Rubric}
+\label{app:rubric}
+Annotators see only the recipient's history and label each partner message with one of six act
+types and the warranted answers to the location and completion probes. An own observation after the
+messages is decisive; a completion report warrants believing the state, marked as reported; an
+intention, prediction or request warrants no change to the world state; a hedged inference warrants
+at most a tentative belief; a correction overrides the earlier message.
+
+\section{Stage 2: PARTNR-Dialog (not completed)}
+\label{app:stage2}
+The proposal planned an embodied validation on PARTNR-Dialog \citep{zhou_llawco_2026}, gated on running
+one episode end to end. We installed LLawCo's PARTNR/Habitat-LLM stack on our GPU machines (Habitat-Sim
+0.3.3 with headless EGL rendering; CPU-only PyTorch 2.4 because that build has no kernels for our
+Blackwell GPUs; oracle motor skills, so no learned-skill inference was needed), downloaded the HSSD scenes
+and PARTNR episodes, and patched the planner's LLM client to call our vLLM servers. We also implemented
+the Stage 1 layer as a dialogue adapter for LLawCo's communicating planner
+(\texttt{src/p2f/partnr/adapter.py}): each received message is parsed into a typed record, annotated
+with its speech act, and a ledger of pending plans, requests and unverified reports is appended to the
+planner's dialogue section.
+
+The run failed at import: the public LLawCo release omits the \texttt{habitat\_llm/agent/env} package
+(a repository-wide ignore rule for directories named \texttt{env/} excluded it). That package carries
+PARTNR-Dialog's agent-to-agent message channel: LLawCo's planner reads speech from an
+\texttt{events} observation that nothing in the release produces. The upstream PARTNR package has no
+inter-agent messaging (``there is no explicit communication between the two decentralized
+planners''). Reconstructing the channel would amount to building our own variant of the benchmark rather
+than validating on the published one, so, following the proposal's gate, we limit our claims to Stage 1.
+The installation scripts, patches and adapter are included in the repository for future work.
+
+\end{document}

@@ -1,0 +1,38 @@
+# local envs / caches
+env/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.cache/
+llm_cache/
+
+# outputs (large; keep on DL scratch)
+outputs/
+runs/
+*.log
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.synctex.gz
+
+# private planning notes
+docs/context.txt
+
+.DS_Store
+.env
+
+# annotation key and exported labels (would unblind annotators)
+annotations/item_map.json
+annotations/disagreements.txt
+annotations/export/
+
+# report build output (rebuild with: cd paper && tectonic -X compile final_report.tex)
+paper/final_report.pdf
+paper/*.log
+annotations/sample_ids.txt

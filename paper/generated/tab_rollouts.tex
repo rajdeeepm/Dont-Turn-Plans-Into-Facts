@@ -1,0 +1,25 @@
+\begin{tabular}{lrrrrrr}
+\toprule
+Condition & Succ.$\uparrow$ & False done$\downarrow$ & Timeout & Verify & Ask & Steps \\
+\midrule
+\multicolumn{7}{l}{\textit{Qwen3.5-9B}} \\
+Raw history & 72.4 & 24.3 & 3.3 & 0.74 & 0.09 & 4.07 \\
+Speech-act prompt & 76.2 & 21.2 & 2.6 & 1.06 & 0.01 & 4.21 \\
+Tagged memory & 74.2 & 23.8 & 2.0 & 0.85 & 0.04 & 4.09 \\
+EVU prompt & 78.8 & 13.6 & 7.6 & 0.94 & 0.02 & 4.33 \\
+Coop.\ rules & 73.5 & 23.2 & 3.3 & 0.81 & 0.16 & 4.22 \\
+\textbf{Ours} & 68.9 & 19.6 & 11.5 & 0.99 & 0.03 & 4.88 \\
+\quad $-$ act types & 60.9 & 30.5 & 8.6 & 0.77 & 0.17 & 4.23 \\
+\quad + gold acts & 68.2 & 23.6 & 8.1 & 0.95 & 0.02 & 4.66 \\
+\midrule
+\multicolumn{7}{l}{\textit{Gemma-4-12B}} \\
+Raw history & 86.8 & 5.9 & 7.3 & 1.51 & 0.08 & 4.83 \\
+Speech-act prompt & 94.1 & 0.0 & 5.9 & 1.67 & 0.03 & 5.05 \\
+Tagged memory & 86.4 & 5.0 & 8.6 & 1.38 & 0.12 & 5.00 \\
+EVU prompt & 91.4 & 2.7 & 5.9 & 1.28 & 0.06 & 4.85 \\
+Coop.\ rules & 88.2 & 5.0 & 6.8 & 1.40 & 0.14 & 5.00 \\
+\textbf{Ours} & 88.2 & 0.9 & 10.9 & 2.11 & 0.17 & 5.35 \\
+\quad $-$ act types & 81.4 & 8.2 & 10.5 & 2.21 & 0.02 & 4.94 \\
+\quad + gold acts & 89.5 & 0.9 & 9.5 & 2.06 & 0.18 & 5.33 \\
+\bottomrule
+\end{tabular}

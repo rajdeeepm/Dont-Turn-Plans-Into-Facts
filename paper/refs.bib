@@ -1,0 +1,168 @@
+
+@misc{chang_partnr_2024,
+	title = {{PARTNR}: {A} {Benchmark} for {Planning} and {Reasoning} in {Embodied} {Multi}-agent {Tasks}},
+	shorttitle = {{PARTNR}},
+	url = {http://arxiv.org/abs/2411.00081},
+	doi = {10.48550/arXiv.2411.00081},
+	abstract = {We present a benchmark for Planning And Reasoning Tasks in humaN-Robot collaboration (PARTNR) designed to study human-robot coordination in household activities. PARTNR tasks exhibit characteristics of everyday tasks, such as spatial, temporal, and heterogeneous agent capability constraints. We employ a semi-automated task generation pipeline using Large Language Models (LLMs), incorporating simulation in the loop for grounding and verification. PARTNR stands as the largest benchmark of its kind, comprising 100,000 natural language tasks, spanning 60 houses and 5,819 unique objects. We analyze state-of-the-art LLMs on PARTNR tasks, across the axes of planning, perception and skill execution. The analysis reveals significant limitations in SoTA models, such as poor coordination and failures in task tracking and recovery from errors. When LLMs are paired with real humans, they require 1.5x as many steps as two humans collaborating and 1.1x more steps than a single human, underscoring the potential for improvement in these models. We further show that fine-tuning smaller LLMs with planning data can achieve performance on par with models 9 times larger, while being 8.6x faster at inference. Overall, PARTNR highlights significant challenges facing collaborative embodied agents and aims to drive research in this direction.},
+	urldate = {2026-11-02},
+	publisher = {arXiv},
+	author = {Chang, Matthew and Chhablani, Gunjan and Clegg, Alexander and Cote, Mikael Dallaire and Desai, Ruta and Hlavac, Michal and Karashchuk, Vladimir and Krantz, Jacob and Mottaghi, Roozbeh and Parashar, Priyam and Patki, Siddharth and Prasad, Ishita and Puig, Xavier and Rai, Akshara and Ramrakhya, Ram and Tran, Daniel and Truong, Joanne and Turner, John M. and Undersander, Eric and Yang, Tsung-Yen},
+	month = oct,
+	year = {2024},
+	note = {arXiv:2411.00081 [cs.RO]},
+	keywords = {Computer Science - Artificial Intelligence, Computer Science - Robotics},
+	annote = {Comment: Alphabetical author order},
+	file = {Preprint PDF:/Users/dnxjc/Zotero/storage/S3GMLGIY/Chang et al. - 2024 - PARTNR A Benchmark for Planning and Reasoning in Embodied Multi-agent Tasks.pdf:application/pdf;Snapshot:/Users/dnxjc/Zotero/storage/CKEGTICA/2411.html:text/html},
+}
+
+@misc{zhou_llawco_2026,
+	title = {{LLawCo}: {Learning} {Laws} of {Cooperation} for {Modeling} {Embodied} {Multi}-{Agent} {Behavior}},
+	shorttitle = {{LLawCo}},
+	url = {http://arxiv.org/abs/2606.28182},
+	doi = {10.48550/arXiv.2606.28182},
+	abstract = {Embodied agents operating in decentralized and partially observable environments have attracted growing attention in recent years. However, existing large language model (LLM)-based agents often exhibit behaviors that are misaligned with their partners or inconsistent with the environment state, leading to inefficient cooperation and poor task success. To address this challenge, we propose a novel framework, Learning Laws of Cooperation (LLawCo), that enables embodied agents to autonomously align with both their partners and task objectives. Our framework allows agents to reflect on past failures to extract misaligned behavioral patterns, which are used to derive high-level behavioral laws, such as "Talk when necessary" and "Wait for partner." These laws are explicitly incorporated into the agents' chains of thought via supervised fine-tuning, aligning their reasoning with task requirements and the behavior of other agents. To evaluate our approach, we introduce PARTNR-Dialog, a large-scale multi-agent communicative and cooperative planning benchmark built on the PARTNR environment. Experiments on existing tasks and our new benchmark demonstrate significant improvements in cooperative efficiency and task success rates. Across four backbone LLMs, our method achieves average success rate improvements of 4.5\% on the PARTNR-Dialog benchmark and 6.8\% on the TDW-MAT benchmark over state-of-the-art open-source communicative agent frameworks. See the LLawCo project page for details: https://www.merl.com/research/highlights/LLawCo},
+	urldate = {2026-11-02},
+	publisher = {arXiv},
+	author = {Zhou, Qinhong and Gan, Chuang and Cherian, Anoop},
+	month = jun,
+	year = {2026},
+	note = {arXiv:2606.28182 [cs.LG]},
+	keywords = {Computer Science - Artificial Intelligence, Computer Science - Computer Vision and Pattern Recognition, Computer Science - Machine Learning, Computer Science - Robotics},
+	annote = {Comment: Accepted to ICML 2026},
+	file = {Preprint PDF:/Users/dnxjc/Zotero/storage/QPQNZGFT/Zhou et al. - 2026 - LLawCo Learning Laws of Cooperation for Modeling Embodied Multi-Agent Behavior.pdf:application/pdf;Snapshot:/Users/dnxjc/Zotero/storage/8MGFGPCU/2606.html:text/html},
+}
+
+@misc{juneja_enacttom_2026,
+	title = {{EnactToM}: {An} {Evolving} {Benchmark} for {Functional} {Theory} of {Mind} in {Embodied} {Agents}},
+	shorttitle = {{EnactToM}},
+	url = {http://arxiv.org/abs/2605.09826},
+	doi = {10.48550/arXiv.2605.09826},
+	abstract = {Theory of Mind (ToM), the ability to track others epistemic state, makes humans efficient collaborators. AI agents need the same capacity in multi agent settings, yet existing benchmarks mostly test literal ToM by asking direct belief questions. The ability act optimally on implicit beliefs in embodied environments, called functional ToM, remains largely untested. We introduce EnactToM, an evolving benchmark of 300 embodied multi-agent tasks set in a 3D household with partial observability, private information, and constrained communication. Each task is formally verified for solvability and required epistemic depth, and new tasks are generated increase difficulty as models improve. On the hard split, all seven evaluated frontier models score 0.0\% Pass{\textasciicircum}3 on functional task completion, while averaging 45.0\% on literal belief probes. Manual analysis traces 93\% of sampled failures to epistemic coordination breakdowns such as withheld information, ignored partner constraints, and misallocated messages, providing a concrete target for future work.},
+	urldate = {2026-11-02},
+	publisher = {arXiv},
+	author = {Juneja, Gurusha and Lu, Dylan and Agashe, Saaket and Diwane, Parth and Gunn, Edward and Srinivasa, Jayanth and Liu, Gaowen and Wang, William Yang and Du, Yali and Wang, Xin Eric},
+	month = may,
+	year = {2026},
+	note = {arXiv:2605.09826 [cs.AI]},
+	keywords = {Computer Science - Artificial Intelligence, Computer Science - Multiagent Systems},
+	file = {Preprint PDF:/Users/dnxjc/Zotero/storage/3UGXZAEU/Juneja et al. - 2026 - EnactToM An Evolving Benchmark for Functional Theory of Mind in Embodied Agents.pdf:application/pdf;Snapshot:/Users/dnxjc/Zotero/storage/26XLPKFK/2605.html:text/html},
+}
+
+@misc{wang_seeing_2026,
+	title = {Seeing {Isn}'t {Believing}: {Mitigating} {Belief} {Inertia} via {Active} {Intervention} in {Embodied} {Agents}},
+	shorttitle = {Seeing {Isn}'t {Believing}},
+	url = {http://arxiv.org/abs/2604.17252},
+	doi = {10.48550/arXiv.2604.17252},
+	abstract = {Recent advancements in large language models (LLMs) have enabled agents to tackle complex embodied tasks through environmental interaction. However, these agents still make suboptimal decisions and perform ineffective actions, as they often overlook critical environmental feedback that differs from their internal beliefs. Through a formal probing analysis, we characterize this as belief inertia, a phenomenon where agents stubbornly adhere to prior beliefs despite explicit observations. To address this, we advocate active belief intervention, moving from passive understanding to active management. We introduce the Estimate-Verify-Update (EVU) mechanism, which empowers agents to predict expected outcomes, verify them against observations through explicit reasoning, and actively update prior beliefs based on the verification evidence. EVU is designed as a unified intervention mechanism that generates textual belief states explicitly, and can be integrated into both prompting-based and training-based agent reasoning methods. Extensive experiments across three embodied benchmarks demonstrate that EVU consistently yields substantial gains in task success rates. Further analyses validate that our approach effectively mitigates belief inertia, advancing the development of more robust embodied agents. Our code is available at https://github.com/WangHanLinHenry/EVU.},
+	urldate = {2026-11-02},
+	publisher = {arXiv},
+	author = {Wang, Hanlin and Leong, Chak Tou and Wang, Jian and Li, Wenjie},
+	month = apr,
+	year = {2026},
+	note = {arXiv:2604.17252 [cs.CL]},
+	keywords = {Computer Science - Artificial Intelligence, Computer Science - Computation and Language, Computer Science - Robotics},
+	annote = {Comment: Accepted by ACL2026 Fingdings},
+	file = {Preprint PDF:/Users/dnxjc/Zotero/storage/X2TX5388/Wang et al. - 2026 - Seeing Isn't Believing Mitigating Belief Inertia via Active Intervention in Embodied Agents.pdf:application/pdf;Snapshot:/Users/dnxjc/Zotero/storage/TCC9RFJR/2604.html:text/html},
+}
+
+@article{cohen_framework_2025,
+	title = {A framework for building explainable collaborative multimodal dialogue systems using a theory of mind},
+	volume = {39},
+	issn = {1573-7454},
+	url = {https://doi.org/10.1007/s10458-025-09717-5},
+	doi = {10.1007/s10458-025-09717-5},
+	abstract = {Eva is a multimodal conversational framework for building planning-based systems that help users accomplish their domain goals through collaborative dialogue. We argue that planning-based systems can do this by inferring users’ intentions, adopting goals to achieve them, developing plans to achieve those goals, detecting whether obstacles are present, finding plans to overcome them, and planning their actions, including speech acts. In the Eva framework, conversational agents can maintain and reason with their own beliefs, goals and intentions, and explicitly reason about those of their users. Belief reasoning is accomplished with a modal Horn-clause meta-interpreter. The planning and reasoning subsystems obey the principles of persistent goals and intentions, including the formation and decomposition of intentions to perform complex actions, as well as the conditions under which they can be given up. In virtue of its planning process, Eva treats its speech acts just like its other actions – physical acts affect physical states, digital acts affect digital states, and speech acts affect mental and social states. This general framework enables systems to plan a variety of speech acts including requests, informs, questions, confirmations, recommendations, offers, acceptances, greetings, and emotive expressions. Each of these has a formally specified semantics which is used during the planning and reasoning processes. Because Eva-based agents can keep track of different users’ mental states, they can engage in multi-party dialogues. Importantly, the framework supports systems’ explanations of their actions because they have created plans standing behind each of them. As a reaction to the near-universal focus on using large language models for every application, a trend has emerged recently towards integrated neuro-symbolic architectures. The Eva framework is an example of such an architecture in the area of collaborative dialogue systems.},
+	language = {en},
+	number = {2},
+	urldate = {2026-11-02},
+	journal = {Autonomous Agents and Multi-Agent Systems},
+	author = {Cohen, Philip R. and Galescu, Lucian and Shvo, Maayan},
+	month = nov,
+	year = {2025},
+	keywords = {Dialogue, I.2.11, I.2.3, I.2.4, I.2.7, I.2.8, Intention, Modal logic, Multiagent systems, Plan recognition, Planning, Reasoning, Theory of mind},
+	pages = {44},
+	file = {Full Text PDF:/Users/dnxjc/Zotero/storage/L3MVJUW8/Cohen et al. - 2025 - A framework for building explainable collaborative multimodal dialogue systems using a theory of min.pdf:application/pdf},
+}
+
+@inproceedings{kim_fantom_2023,
+	title = {{FANToM}: A Benchmark for Stress-testing Machine Theory of Mind in Interactions},
+	author = {Kim, Hyunwoo and Sclar, Melanie and Zhou, Xuhui and Le Bras, Ronan and Kim, Gunhee and Choi, Yejin and Sap, Maarten},
+	booktitle = {Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing},
+	publisher = {Association for Computational Linguistics},
+	year = {2023},
+}
+
+@inproceedings{wilf_think_2024,
+	title = {Think Twice: Perspective-Taking Improves Large Language Models' Theory-of-Mind Capabilities},
+	author = {Wilf, Alex and Lee, Sihyun Shawn and Liang, Paul Pu and Morency, Louis-Philippe},
+	booktitle = {Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+	publisher = {Association for Computational Linguistics},
+	year = {2024},
+}
+
+@inproceedings{zhang_coela_2024,
+	title = {Building Cooperative Embodied Agents Modularly with Large Language Models},
+	author = {Zhang, Hongxin and Du, Weihua and Shan, Jiaming and Zhou, Qinhong and Du, Yilun and Tenenbaum, Joshua B. and Shu, Tianmin and Gan, Chuang},
+	booktitle = {The Twelfth International Conference on Learning Representations},
+	year = {2024},
+}
+
+@misc{wang_cobel_2025,
+	title = {Collaborative Belief Reasoning with {LLMs} for Efficient Multi-Agent Collaboration},
+	author = {Wang, Zhimin and Wu, Duo and He, Shaokang and Wang, Jinghe and Kang, Linjia and Yu, Jing and Zhu, Kai and Li, Jiawei and Wang, Zhi},
+	year = {2025},
+	note = {arXiv preprint arXiv:2509.21981},
+}
+
+@inproceedings{zhou_sotopia_2024,
+	title = {{SOTOPIA}: Interactive Evaluation for Social Intelligence in Language Agents},
+	author = {Zhou, Xuhui and Zhu, Hao and Mathur, Leena and Zhang, Ruohong and Yu, Haofei and Qi, Zhengyang and Morency, Louis-Philippe and Bisk, Yonatan and Fried, Daniel and Neubig, Graham and Sap, Maarten},
+	booktitle = {The Twelfth International Conference on Learning Representations},
+	year = {2024},
+}
+
+@book{austin_how_1962,
+	title = {How to Do Things with Words},
+	author = {Austin, J. L.},
+	publisher = {Oxford University Press},
+	year = {1962},
+}
+
+@book{searle_speech_1969,
+	title = {Speech Acts: An Essay in the Philosophy of Language},
+	author = {Searle, John R.},
+	publisher = {Cambridge University Press},
+	year = {1969},
+}
+
+@article{cohen_perrault_1979,
+	title = {Elements of a Plan-Based Theory of Speech Acts},
+	author = {Cohen, Philip R. and Perrault, C. Raymond},
+	journal = {Cognitive Science},
+	volume = {3},
+	number = {3},
+	pages = {177--212},
+	year = {1979},
+}
+
+@inproceedings{kwon_vllm_2023,
+	title = {Efficient Memory Management for Large Language Model Serving with {PagedAttention}},
+	author = {Kwon, Woosuk and Li, Zhuohan and Zhuang, Siyuan and Sheng, Ying and Zheng, Lianmin and Yu, Cody Hao and Gonzalez, Joseph E. and Zhang, Hao and Stoica, Ion},
+	booktitle = {Proceedings of the 29th Symposium on Operating Systems Principles},
+	year = {2023},
+}
+
+@misc{qwen_qwen35_2026,
+	title = {Qwen3.5 Technical Report},
+	author = {{Qwen Team}},
+	year = {2026},
+	howpublished = {\url{https://huggingface.co/Qwen/Qwen3.5-9B}},
+}
+
+@misc{gemma_gemma4_2026,
+	title = {Gemma 4 Technical Report},
+	author = {{Gemma Team}},
+	year = {2026},
+	note = {arXiv preprint arXiv:2607.02770},
+}
