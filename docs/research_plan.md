@@ -32,7 +32,7 @@ agent's belief state.
 | E9 | Cost | Tokens, latency and calls of the layer vs. thinking mode and prompting | all | Rajdeep |
 | E10 | Statistics | Mixed-effects logistic regression (random effects for scenario and wording), paired bootstrap, multiple seeds; pre-registered test-split hypotheses | all | Wonje |
 
-## Model panel (E4: generality, not cherry-picking)
+## Model panel (E4: generality, not cherry-picking) — open-weight models only (decided Nov 18; fully reproducible)
 Every model runs a fixed stratified **panel subset** (all acts, low + high load, terse-wording set;
 conditions raw history, speech-act prompt, EVU, ours, ours − act types; 3 seeds when sampling/thinking).
 The full grid stays on the two main models (Qwen3.5-9B, Gemma-4-12B).
@@ -45,7 +45,6 @@ The full grid stays on the two main models (Qwen3.5-9B, Gemma-4-12B).
 | MoE | Qwen3.6-35B-A3B, Gemma-4-26B-A4B |
 | Quantization | Qwen3-8B BF16 / FP8 / AWQ-int4; Gemma-4-12B BF16 / QAT-int4 |
 | Reasoning | DeepSeek-R1-Distill-Qwen-7B, gpt-oss-20b, Qwen3.5 & Gemma-4 thinking on |
-| Frontier API | GPT, Claude, Gemini (needs keys + budget) |
 
 Headline analysis: error rate vs. model size / generation / reasoning, per condition. The thesis
 predicts baselines' plan-as-fact and stale errors do not vanish with scale or reasoning, while the
