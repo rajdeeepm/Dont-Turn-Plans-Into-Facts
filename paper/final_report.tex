@@ -33,12 +33,16 @@ household simulator with \NVariantsTest{} matched test variants that independent
 speech act of a partner's message, whether the described action actually happened, and what the
 listener later observes. We compare five prompting and memory baselines against a lightweight
 layer that parses each message into a typed record and updates a belief state with deterministic
-rules. With two current open models (Qwen3.5-9B, Gemma-4-12B), direct belief questions on short
-interactions are mostly answered correctly; but as coordination histories grow longer and noisier,
-prompting baselines increasingly treat plans as facts and keep stale beliefs, while the typed layer
-does not. An ablation that keeps the memory structure but removes act labels fails like the
-baselines, isolating speech-act typing as the active ingredient. In closed-loop rollouts the layer
-reduces premature ``done'' declarations, at the cost of more verification steps.
+rules. With two current open models (Qwen3.5-9B, Gemma-4-12B) and a method frozen before testing,
+every baseline makes unwarranted and stale belief updates, while the typed layer keeps both near
+zero. The plan-as-fact failure is strongly tied to wording: under coordination load, a terse
+``I'll put the cup in the cabinet'' is treated as done in up to 44\% of cases (Qwen, raw history),
+an explicitly marked plan almost never; on unseen scenarios the layer reduces this to
+\WPlanasfactOursQwen\%. An ablation that keeps the memory structure but removes act labels fails
+like the baselines, isolating speech-act typing as the active ingredient. In closed-loop episodes
+the layer cuts premature ``done'' declarations (Qwen \RFalsedoneRawQwen\% $\rightarrow$
+\RFalsedoneOursQwen\%) and raises task success, at the cost of extra verification and some
+over-caution toward unverified reports.
 \end{abstract}
 
 \section{Introduction}
@@ -203,44 +207,78 @@ location probe). Acc.: accuracy; Unsup.: unsupported updates; PaF: plan-as-fact 
 \label{tab:probes}
 \end{table*}
 
-\paragraph{RQ1: at low load, current models mostly keep the distinction.}
-Table~\ref{tab:probes} shows that on short interactions both models rarely convert plans into facts
-(plan-as-fact \PlanasfactRawLowQwen\% for Qwen and \PlanasfactRawLowGemma\% for Gemma with raw
-history). Errors concentrate elsewhere: Qwen keeps \emph{stale} beliefs after a correction or a
-contradicting observation (\StaleRawLowQwen\%). A matched contrast is revealing: after A says
-``I'll put the notebook in the dresser'' and B opens the dresser and sees it empty, Qwen often
-answers ``unknown'' or even ``yes'' (``the notebook is likely inside''), whereas the same observation
-after a \emph{request} is read correctly (Figure~\ref{fig:actobs}). A stated plan can override the
-agent's own eyes.
+\paragraph{RQ1: every baseline makes unwarranted updates; the typed layer almost never does.}
+Table~\ref{tab:probes} reports the held-out test split (\NVariantsTest{} variants from \NBasesTest{}
+unseen scenarios, method frozen on dev). With raw history, Qwen makes unsupported updates on
+\UnsupportedRawLowQwen--\UnsupportedRawHighQwen\% of location/completion probes and keeps
+\emph{stale} beliefs after a correction or a contradicting observation on
+\StaleRawLowQwen--\StaleRawHighQwen\%; tagged memory and the no-act-type ablation are worse (stale
+up to \StaleTagHighQwen\% and \StaleNoTypeHighQwen\%). Gemma's error rates are lower but nonzero for
+every baseline except the speech-act prompt. The typed layer keeps unsupported and stale updates at
+\UnsupportedOursHighQwen\% and \StaleOursHighQwen\% (Qwen) and \UnsupportedOursHighGemma\% and
+\StaleOursHighGemma\% (Gemma) at high load (paired difference vs.\ raw on unsupported updates:
+Qwen \DiffUnsupportedHighQwen, Gemma \DiffUnsupportedHighGemma{} points).
 
-\paragraph{RQ3: load exposes the failure.} With longer, noisier histories, every prompting baseline
-treats plans as facts far more often (Table~\ref{tab:probes}, high load; Figure~\ref{fig:load}):
-for Qwen, raw history rises from \PlanasfactRawLowQwen\% to \PlanasfactRawHighQwen\% and
-cooperation rules to \PlanasfactCoopHighQwen\%, while the typed layer stays at
-\PlanasfactOursHighQwen\% (paired difference vs.\ raw: \DiffPlanasfactHighQwen{} points).
-The no-act-type ablation fails like raw history (\PlanasfactNoTypeHighQwen\%), so the gain comes
-from speech-act typing, not from structured memory or the extra parser call. Gold act labels give
-no further improvement (\PlanasfactGoldHighQwen\%), consistent with near-perfect parsing
-(Table~\ref{tab:parser}).
+\paragraph{Matched contrasts: a partner's words can override the agent's own eyes.}
+Figure~\ref{fig:actobs} holds the observation fixed and varies only the message. When B looks and
+sees the target empty after a \emph{request}, Qwen answers correctly \LocRequestContradictRawLowQwen\%
+of the time; after an \emph{intention} about the same object, only \LocIntentionContradictRawLowQwen\%;
+and after a \emph{completion report}, only \LocReportContradictRawLowQwen\% at low load and
+\LocReportContradictRawHighQwen\% at high load: the partner's claim beats a direct observation in
+most cases. The typed layer, which lets a later own observation override a report, raises these to
+\LocIntentionContradictOursLowQwen\%, \LocReportContradictOursLowQwen\% and
+\LocReportContradictOursHighQwen\%.
 
-\paragraph{The cost: over-caution on reports.} The layer's main probe error is answering
-``unknown'' after an unverified completion report, which the rubric counts as a missed update. The
-speech-act prompt shows the same tendency. Whether this caution is a flaw depends on the task: in
-rollouts it is what catches false reports.
+\paragraph{RQ3: plan-as-fact depends on wording, and load amplifies it.}
+On the main test split plan-as-fact errors are rare (Qwen raw history \PlanasfactRawHighQwen\% at
+high load). Breaking them down by paraphrase family shows why: under load, the baselines treat the
+terse ``I'll put the X in the Y.'' as done in \PafFamZeroQwen\% (Qwen) and \PafFamZeroGemma\% (Gemma)
+of plan probes and ``I'm going to move the X to the Y.'' in \PafFamOneQwen\% / \PafFamOneGemma\%,
+but explicitly marked plans (``Leave the X to me, \ldots'', ``My plan is to \ldots next'') in at
+most \PafFamTwoQwen\%. The test split happened to hold out exactly the two terse forms, so we built a
+wording-robustness set: the \NBasesTest{} unseen test scenarios, high load, plan-type acts, rendered
+with the terse forms, run with the frozen method (Table~\ref{tab:wording}, Figure~\ref{fig:wording}).
+There, raw-history Qwen treats plans as facts in \WPlanasfactRawQwen\% of plan probes and the typed
+layer in \WPlanasfactOursQwen\% (paired difference \WDiffPlanasfactQwen{} points). Removing act
+labels brings the error back (\WPlanasfactNoTypeQwen\%), so the gain comes from speech-act typing,
+not from structured memory or the extra parser call; a speech-act prompt reduces it
+(\WPlanasfactSapQwen\%) but does not remove it. Strikingly, the EVU prompt, whose first step asks the
+model to estimate the expected state, makes Gemma treat plans as facts in \WPlanasfactEvuGemma\% of
+plan probes (raw history: \WPlanasfactRawGemma\%).
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tab_wording.tex}}
+\caption{Wording robustness: unseen test scenarios, high load, plan-type acts with the terse
+phrasings (``I'll put \ldots'', ``I'm going to move \ldots''), \%.}
+\label{tab:wording}
+\end{table}
+
+\paragraph{The cost: over-caution toward reports.} The layer's main probe error is answering
+``unknown'' after an unverified completion report, which the rubric counts as a missed update;
+the speech-act prompt shows the same tendency. On Gemma this lowers overall probe accuracy below raw
+history (\CorrectOursHighGemma\% vs.\ \CorrectRawHighGemma\% at high load). On the wording set, where
+plan-type messages dominate, the layer has the highest accuracy for both models.
 
 \begin{table}[t]
 \centering\small
 \resizebox{\columnwidth}{!}{\input{generated/tab_rollouts.tex}}
-\caption{Rollouts on the test split (\%; Verify, Ask and Steps are means per episode).}
+\caption{Closed-loop rollouts on the test split (\NRolloutsPerCond{} episodes per condition; \%;
+Verify, Ask and Steps are means per episode).}
 \label{tab:rollouts}
 \end{table}
 
-\paragraph{RQ2: behavior in closed-loop episodes.} Table~\ref{tab:rollouts} reports rollouts.
-The typed layer reduces premature ``done'' declarations (paired difference vs.\ raw: Qwen
-\RDiffFalsedoneQwen{}, Gemma \RDiffFalsedoneGemma{} points) and verifies more often, which pays
-off when a partner's report is false. Success differences are smaller
-(Qwen \RDiffSuccessQwen{}, Gemma \RDiffSuccessGemma{}), because extra verification sometimes
-exhausts the step budget.
+\paragraph{RQ2: behavior in closed-loop episodes.} In rollouts (Table~\ref{tab:rollouts}) the layer
+raises task success over raw history (Qwen \RSuccessRawQwen\% $\rightarrow$ \RSuccessOursQwen\%,
+paired \RDiffSuccessQwen; Gemma \RSuccessRawGemma\% $\rightarrow$ \RSuccessOursGemma\%, paired
+\RDiffSuccessGemma{} points) and roughly halves premature ``done'' declarations (Qwen
+\RFalsedoneRawQwen\% $\rightarrow$ \RFalsedoneOursQwen\%). It verifies and asks more, which is what
+catches false reports, and occasionally runs out of steps (timeouts \RTimeoutOursQwen\% vs.\
+\RTimeoutRawQwen\% for Qwen). The no-act-type ablation behaves like raw history. Among baselines, the
+EVU prompt is strongest for Qwen in rollouts (\RSuccessEvuQwen\% success), even though it produced
+the most plan-as-fact errors on Gemma probes; for Gemma the typed layer has the highest success.
+Gold act labels change nothing (parser act-type accuracy \ParserActQwen\% / \ParserActGemma\%,
+Table~\ref{tab:parser}).
 
 \begin{table}[t]
 \centering\small
@@ -249,46 +287,54 @@ exhausts the step budget.
 \label{tab:parser}
 \end{table}
 
-\begin{figure*}[t]
+\begin{figure}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig_load.pdf}
-\caption{Unsupported belief updates at low vs.\ high coordination load (location and completion
-probes, test split, 95\% CIs). Prompting baselines degrade with load; the typed layer does not.}
-\label{fig:load}
-\end{figure*}
+\includegraphics[width=\columnwidth]{figures/fig_wording.pdf}
+\caption{Plan-as-fact errors with terse wording under load on unseen scenarios (95\% CIs over
+scenarios).}
+\label{fig:wording}
+\end{figure}
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.85\textwidth]{figures/fig_act_obs_qwen35_9b.pdf}
 \caption{Location-probe accuracy by speech act and the listener's own observation (Qwen3.5-9B,
-test split). Same observation, different speech act, different belief.}
+test split, low load). Same observation, different speech act, different belief.}
 \label{fig:actobs}
 \end{figure*}
 
 \section{Discussion}
 \label{sec:limits}
-\paragraph{What we learned.} Newer models know what an intention is when asked directly about a
-short exchange. The failure we set out to isolate is not a vocabulary or capability gap; it appears
-when coordination demands that the agent keep several partner statements, its own observations
-and their timing straight at once. That is an architectural problem: a typed belief state with
-simple rules solves it at every load we tested, and the ablation shows that structure without
-speech-act types does not. During development (dev split only) we found two calibration issues in
-the belief summary, over-skepticism toward reports and passivity toward pending commitments, and
-fixed them before running the test split.
+\paragraph{What we learned.} Current models know what an intention is when asked directly about a
+short, explicitly worded exchange. The failures appear when everyday phrasing meets realistic
+coordination: a terse future statement among several partner messages, or a partner's report that
+conflicts with what the agent later sees. Prompting can reduce these errors but does not remove
+them, and a prompt that asks for expectation-driven reasoning (EVU) can make them much worse. A typed
+belief state with a handful of rules removes them across load levels, wordings and both model
+families, and the ablation shows that structure without speech-act types does not. This supports
+treating the problem as one of agent architecture rather than model capability.
+
+\paragraph{Development history.} All method development used the dev split. We fixed three issues
+in the belief summary before freezing the method: over-skepticism toward reports, passivity toward
+pending partner commitments (an agent waiting forever for a plan that never happens), and a missing
+record of the object the agent itself was holding. Earlier versions' outputs are kept with the code.
 
 \paragraph{Limitations.} The environment is symbolic and the partner is scripted, so we test belief
-updating and simple coordination, not perception or open-ended dialogue. Gold labels come from a
-rubric; human double annotation covers a sample. Messages are templated (with held-out paraphrase
-families). Our cooperation-rules and EVU baselines are prompting-only adaptations. The planned PARTNR-Dialog
-validation (Stage 2) could not be run because the public release lacks its message channel
-(Appendix~\ref{app:stage2}); all claims are limited to the controlled simulator.
+updating and simple coordination, not perception or open-ended dialogue. Messages come from
+templates (with held-out paraphrase families and a dedicated wording set), not free-form language.
+Gold labels come from a rubric whose implementation agrees with our rules on every item; human
+double annotation of a 220-item sample is in progress. The main grid uses thinking mode off;
+thinking-mode and model-panel results are reported separately. Our cooperation-rules and EVU
+baselines are prompting-only adaptations. The planned PARTNR-Dialog validation could not be run
+because the public release lacks its message channel (Appendix~\ref{app:stage2}).
 
 \section{Conclusion}
-Telling plans from facts is easy for current LLMs in isolation and hard for them in the middle of
-coordination. A small speech-act-aware belief layer, a parser plus a handful of rules, removes
-plan-as-fact and stale-belief errors across load levels and model families, and changes behavior
-in the right direction. Future work should test the layer in embodied simulators with free-form
-dialogue and learned partners.
+Telling plans from facts is easy for current LLMs in isolation and unreliable in the middle of
+coordination, especially for the most natural phrasings. A small speech-act-aware belief layer, a
+parser plus a handful of rules, keeps unwarranted and stale belief updates near zero, removes the
+wording-driven plan-as-fact failure on unseen scenarios, and improves closed-loop task success.
+Future work should test the layer with free-form dialogue, learned partners and embodied
+simulators.
 
 \section*{Division of Work}
 \textbf{Rajdeep Mukherjee}: experimental design, planner integration, model serving and runs,

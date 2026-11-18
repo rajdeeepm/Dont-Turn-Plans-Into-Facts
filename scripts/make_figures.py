@@ -170,6 +170,9 @@ def main() -> None:
     if args.split != "all":
         pdf = pdf[pdf.split == args.split] if not pdf.empty else pdf
         rdf = rdf[rdf.split == args.split] if not rdf.empty else rdf
+    wdf = pdf[pdf.vset == "wording"] if not pdf.empty else pdf
+    pdf = pdf[pdf.vset == "main"] if not pdf.empty else pdf
+    rdf = rdf[rdf.vset == "main"] if not rdf.empty else rdf
 
     if not pdf.empty:
         dot_plot(pdf[pdf.q.isin(["q_loc", "q_done"])], "unsupported", models,
@@ -186,6 +189,10 @@ def main() -> None:
                         "Belief-probe errors as coordination load grows", out, "fig_load_err")
         for m in models:
             act_obs_table(pdf, m, ["raw_history", "ours"], out, f"fig_act_obs_{m}")
+    if not wdf.empty:
+        dot_plot(wdf[wdf.q.isin(["q_loc", "q_done"])], "plan_as_fact", models,
+                 "Plan-as-fact with terse wording under load (unseen scenarios)", "% of plan-type probes",
+                 out, "fig_wording")
     if not rdf.empty:
         dot_plot(rdf, "success", models, "Task success within budget (higher is better)", "% of episodes",
                  out, "fig_rollout_success")

@@ -9,7 +9,7 @@ export HF_HOME="$ROOT/hf" HF_HUB_ENABLE_HF_TRANSFER=0
 for short in "$@"; do
   hf=$(../.venv/bin/python -c "from p2f.llm.backend import MODELS; print(MODELS['$short'][0])")
   echo "[$(date)] fetch $hf"
-  ionice -c3 nice -n 19 ../.venv/bin/hf download "$hf" --exclude "*.pth" "original/*" "*.gguf" > /dev/null 2>&1 \
+  ionice -c3 nice -n 19 ../.venv/bin/hf download "$hf" --exclude "*.pth" --exclude "original/*" --exclude "*.gguf" > /dev/null 2>&1 \
     && echo "[$(date)] ok $hf" || echo "[$(date)] FAILED $hf (gated or network)"
 done
 echo "[$(date)] PREFETCH DONE"
