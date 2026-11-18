@@ -260,6 +260,26 @@ the speech-act prompt shows the same tendency. On Gemma this lowers overall prob
 history (\CorrectOursHighGemma\% vs.\ \CorrectRawHighGemma\% at high load). On the wording set, where
 plan-type messages dominate, the layer has the highest accuracy for both models.
 
+\paragraph{A rubric-free gold.} Because the rubric is ours, we also score against a gold that uses
+no rubric at all (following our teammate's independent Stage 1 implementation): variants that differ
+only in the hidden fact, whether the partner's action actually happened, are indistinguishable to the
+agent, and the gold is ``yes'' if the proposition holds in all of them, ``no'' if in none, and
+``unknown'' otherwise. This gold agrees with the rubric on every item except unverified completion
+reports, where half of the indistinguishable worlds contain a false report and the gold is
+``unknown'' rather than the rubric's cooperative ``yes''. Under it the typed layer is the most
+accurate condition for both models (Table~\ref{tab:family}; Qwen \FamOursHighQwen\% vs.\
+\FamRawHighQwen\% for raw history, paired \FamDiffHighQwen; Gemma \FamOursHighGemma\% vs.\
+\FamRawHighGemma\%, paired \FamDiffHighGemma{} points at high load). The apparent over-caution is
+therefore a question of how much a partner should be trusted, not an error in belief updating.
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tab_family.tex}}
+\caption{Probe accuracy against the rubric-free family gold (test split, \%, location and
+completion probes).}
+\label{tab:family}
+\end{table}
+
 \begin{table}[t]
 \centering\small
 \resizebox{\columnwidth}{!}{\input{generated/tab_rollouts.tex}}
@@ -337,15 +357,18 @@ Future work should test the layer with free-form dialogue, learned partners and 
 simulators.
 
 \section*{Division of Work}
-\textbf{Rajdeep Mukherjee}: experimental design, planner integration, model serving and runs,
-coordination. \textbf{Haebin Shin}: speech-act rubric, matched variants and paraphrases, parser and
-prompting baselines; co-annotator. \textbf{Wonje Jeung}: belief tracker and update rules, EVU and
-rule-based baselines, ablations; co-annotator. \textbf{Lening (Nick) Cui}: symbolic simulator,
-logging and metrics, PARTNR-Dialog setup, task-level evaluation. All members analyzed failures and
-prepared the presentation and report.
+% TODO (team): replace with what each member actually did, and add any AI-assistance disclosure the
+% course requires. The proposal's planned roles were: Rajdeep (experimental design, planner
+% integration, model runs), Haebin (rubric, variants, parser and prompting baselines), Wonje
+% (belief tracker, update rules, EVU baselines, ablations), Nick (simulator, metrics, PARTNR setup).
+\textcolor{red}{[TEAM TO CONFIRM before submission.]} Lening (Nick) Cui independently implemented a
+second Stage~1 environment (simulator, three scenario templates, parser and tracker, family-based
+gold, oracle-state condition, Slurm runs) whose design informed the rubric-free gold, the oracle
+condition and the guidance-matched ablation reported here. Remaining contributions: to be completed
+by the team.
 
 \section*{Code}
-\url{https://github.com/REPLACE-WITH-TEAM-REPO}
+\url{https://github.com/rajdeeepm/Dont-Turn-Plans-Into-Facts} (private; access on request)
 
 \bibliography{refs}
 
