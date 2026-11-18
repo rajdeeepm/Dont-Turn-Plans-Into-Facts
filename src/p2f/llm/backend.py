@@ -88,7 +88,8 @@ class OpenAICompatLLM:
         self.cache_hits = 0
 
     def _key(self, messages: list[dict], schema: dict, max_tokens: int) -> str:
-        blob = json.dumps([self.model, messages, schema, max_tokens, self.seed, self.thinking], sort_keys=True)
+        blob = json.dumps([self.model, messages, schema, max_tokens, self.seed, self.thinking]
+                          + ([] if self.guided else ["unguided"]), sort_keys=True)
         return hashlib.sha256(blob.encode()).hexdigest()
 
     def chat_json(self, messages: list[dict], schema: dict, *, max_tokens: int = 300, tag: str = "") -> dict:
@@ -139,19 +140,55 @@ class ScriptedLLM:
         return self.policy(messages, schema, tag)
 
 
-# Short names -> (HF model id, has a thinking switch).
+# Short names -> (HF model id, has a thinking switch). Main models first, then the generality panel.
 MODELS = {
     "qwen35_9b": ("Qwen/Qwen3.5-9B", True),
     "gemma4_12b": ("google/gemma-4-12B-it", True),
-    "llama8b": ("meta-llama/Llama-3.1-8B-Instruct", False),
+    # --- panel: Qwen generations, sizes, MoE, quantization
+    "qwen25_7b": ("Qwen/Qwen2.5-7B-Instruct", False),
     "qwen3_8b": ("Qwen/Qwen3-8B", True),
+    "qwen3_8b_fp8": ("Qwen/Qwen3-8B-FP8", True),
+    "qwen3_8b_awq": ("Qwen/Qwen3-8B-AWQ", True),
+    "qwen35_0p8b": ("Qwen/Qwen3.5-0.8B", True),
+    "qwen35_2b": ("Qwen/Qwen3.5-2B", True),
+    "qwen35_4b": ("Qwen/Qwen3.5-4B", True),
+    "qwen35_27b": ("Qwen/Qwen3.5-27B", True),
+    "qwen36_27b": ("Qwen/Qwen3.6-27B", True),
+    "qwen36_35b_a3b": ("Qwen/Qwen3.6-35B-A3B", True),
+    # --- Gemma generations, sizes, MoE, quantization (gemma-3 is gated)
+    "gemma4_e4b": ("google/gemma-4-E4B-it", True),
+    "gemma4_31b": ("google/gemma-4-31B-it", True),
+    "gemma4_26b_a4b": ("google/gemma-4-26B-A4B-it", True),
+    "gemma4_12b_qat": ("google/gemma-4-12B-it-qat-w4a16-ct", True),
+    "gemma3_4b": ("google/gemma-3-4b-it", False),
+    "gemma3_12b": ("google/gemma-3-12b-it", False),
+    # --- other families
+    "mistral7b_v03": ("mistralai/Mistral-7B-Instruct-v0.3", False),
+    "ministral8b": ("mistralai/Ministral-8B-Instruct-2410", False),
+    "mistral_small32": ("mistralai/Mistral-Small-3.2-24B-Instruct-2506", False),
+    "granite42_8b": ("ibm-granite/granite-4.2-8b", False),
+    "olmo2_7b": ("allenai/OLMo-2-1124-7B-Instruct", False),
+    "olmo2_13b": ("allenai/OLMo-2-1124-13B-Instruct", False),
+    "phi4": ("microsoft/phi-4", False),
+    "phi4_mini": ("microsoft/Phi-4-mini-instruct", False),
+    "llama31_8b": ("meta-llama/Llama-3.1-8B-Instruct", False),
+    "llama33_70b": ("meta-llama/Llama-3.3-70B-Instruct", False),
+    # --- reasoning models (always reason; run with --thinking for budget and sampling)
+    "r1_qwen7b": ("deepseek-ai/DeepSeek-R1-Distill-Qwen-7B", False),
+    "gptoss_20b": ("openai/gpt-oss-20b", False),
+    # --- earlier choices kept for reference
+    "llama8b": ("meta-llama/Llama-3.1-8B-Instruct", False),
     "qwen7b": ("Qwen/Qwen2.5-7B-Instruct", False),
 }
 
 
-def make_llm(short: str, base_url: str, cache_dir: str | Path = ".cache", thinking: bool = False) -> OpenAICompatLLM:
+def make_llm(short: str, base_url: str, cache_dir: str | Path = ".cache", thinking: bool = False,
+             guided: bool = True, seed: int = 0, cache_name: str | None = None) -> OpenAICompatLLM:
+    """`name` encodes everything that changes outputs, so results and caches never mix:
+    <short>[-think][-free][-s<seed>]  (free = no JSON grammar)."""
     model, switch = MODELS.get(short, (short, False))
     think = thinking if switch else None
-    name = f"{short}-think" if thinking else short
-    return OpenAICompatLLM(model, base_url=base_url, cache_path=Path(cache_dir) / f"{name}.sqlite", name=name,
-                           thinking=think)
+    name = short + ("-think" if thinking else "") + ("" if guided or thinking else "-free") + (f"-s{seed}" if seed else "")
+    # One SQLite file per configuration: concurrent writers to one file over NFS can corrupt it.
+    return OpenAICompatLLM(model, base_url=base_url, cache_path=Path(cache_dir) / f"{cache_name or name}.sqlite",
+                           name=name, thinking=think, guided=guided, seed=seed)

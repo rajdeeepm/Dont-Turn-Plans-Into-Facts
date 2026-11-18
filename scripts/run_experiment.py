@@ -44,6 +44,8 @@ def main() -> None:
     ap.add_argument("--thinking", action="store_true", help="enable the model's thinking mode (subset experiment)")
     ap.add_argument("--load", choices=["low", "high"], default="low", help="coordination load of the variants")
     ap.add_argument("--variants", default="", help="explicit variants file name in --data (overrides --load)")
+    ap.add_argument("--no-guided", action="store_true", help="no JSON grammar for probes/actions (parser stays guided)")
+    ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
 
     bases = {b.id: b for b in load_jsonl(Path(args.data) / "bases.jsonl", BaseScenario)}
@@ -58,7 +60,11 @@ def main() -> None:
         variants = random.Random(0).sample(variants, min(args.limit, len(variants)))
     conds = list(CONDITIONS) if args.conditions == "all" else args.conditions.split(",")
 
-    llm = make_llm(args.model, args.base_url, args.cache, thinking=args.thinking)
+    llm = make_llm(args.model, args.base_url, args.cache, thinking=args.thinking, guided=not args.no_guided,
+                   seed=args.seed)
+    # The speech-act parser is part of the method and stays fixed: same model, thinking off, grammar on.
+    parser_llm = make_llm(args.model, args.base_url, args.cache, cache_name=f"{llm.name}-parser") \
+        if (args.thinking or args.no_guided or args.seed) else None
     suffix = ("_high" if args.load == "high" else "") + (f"_{args.tag}" if args.tag else "")
     out_path = Path(args.out) / llm.name / f"{args.mode}{suffix}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -76,7 +82,7 @@ def main() -> None:
 
     def work(v: Variant, c: str) -> dict:
         kw = {"budget": args.budget} if args.mode == "rollouts" else {}
-        return fn(bases[v.base_id], v, c, llm, **kw)
+        return fn(bases[v.base_id], v, c, llm, parser_llm=parser_llm, **kw)
 
     t0 = time.time()
     errors = 0

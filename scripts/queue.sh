@@ -12,7 +12,7 @@ echo "[$(date)] server on $PORT ready"
 for job in "$@"; do
   echo "[$(date)] START $MODEL $job"
   ../.venv/bin/python scripts/run_experiment.py --model "$MODEL" --base-url "http://127.0.0.1:$PORT/v1" \
-    --out ../outputs --cache ../cache --workers 96 $job
+    --out ../outputs --cache ../cache --workers ${WORKERS:-96} $job
   echo "[$(date)] END $MODEL $job (exit $?)"
 done
 echo "[$(date)] QUEUE DONE"

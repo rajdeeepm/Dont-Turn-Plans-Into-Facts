@@ -16,7 +16,7 @@ export CUDA_VISIBLE_DEVICES=$GPU OMP_NUM_THREADS=6 MKL_NUM_THREADS=6 HF_HOME="$R
 "$ROOT/.venv/bin/vllm" serve "$MODEL" \
   --host 127.0.0.1 --port "$PORT" \
   --gpu-memory-utilization "$MEM" \
-  --max-model-len 8192 --max-num-seqs 128 \
+  --max-model-len ${MAXLEN:-8192} --max-num-seqs ${MAXSEQ:-128} \
   --enable-prefix-caching --seed 0 \
   --generation-config vllm \
   ${EXTRA:-} \

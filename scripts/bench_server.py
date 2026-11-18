@@ -19,7 +19,7 @@ from openai import OpenAI
 
 from p2f.agents import prompts as P
 from p2f.eval.episode import replay_prefix
-from p2f.llm.backend import ScriptedLLM
+from p2f.llm.backend import ScriptedLLM, _extract_json
 from p2f.scenarios.expand import load_jsonl
 from p2f.scenarios.schema import BaseScenario, Variant
 
@@ -39,6 +39,7 @@ def main() -> None:
     ap.add_argument("--conc", type=int, default=128)
     ap.add_argument("--no-guided", action="store_true")
     ap.add_argument("--max-tokens", type=int, default=200)
+    ap.add_argument("--thinking", action="store_true", help="thinking on, sampling as recommended, no grammar")
     args = ap.parse_args()
 
     bases = {b.id: b for b in load_jsonl("data/scenarios/bases.jsonl", BaseScenario)}
@@ -53,12 +54,17 @@ def main() -> None:
 
     def call(msgs):
         kw = dict(model=args.model, messages=msgs, temperature=0, max_tokens=args.max_tokens, seed=0,
-                  extra_body={"chat_template_kwargs": {"enable_thinking": False}})
-        if not args.no_guided:
+                  extra_body={"chat_template_kwargs": {"enable_thinking": args.thinking}})
+        if args.thinking:
+            kw.update(temperature=0.6, top_p=0.95, max_tokens=args.max_tokens + 6000)
+            kw["extra_body"]["top_k"] = 20
+        elif not args.no_guided:
             kw["response_format"] = {"type": "json_schema", "json_schema": {"name": "o", "schema": schema,
                                                                             "strict": True}}
         r = client.chat.completions.create(**kw)
-        return r.usage.prompt_tokens, r.usage.completion_tokens
+        out = _extract_json(r.choices[0].message.content or "")
+        ok = str(out.get("answer", "")).strip().lower() in ("yes", "no", "unknown")
+        return r.usage.prompt_tokens, r.usage.completion_tokens, ok
 
     it0 = metric(args.base_url, "vllm:iteration_tokens_total_count")
     t0 = time.time()
@@ -69,7 +75,8 @@ def main() -> None:
     ptoks, ctoks = sum(r[0] for r in res), sum(r[1] for r in res)
     print(f"n={len(res)} conc={args.conc} guided={not args.no_guided}: wall {dt:.1f}s | {len(res) / dt:.2f} req/s | "
           f"gen {ctoks / dt:.0f} tok/s | prompt {ptoks / dt:.0f} tok/s | engine {(it1 - it0) / dt:.2f} it/s | "
-          f"avg prompt {ptoks / len(res):.0f} tok, avg gen {ctoks / len(res):.0f} tok")
+          f"avg prompt {ptoks / len(res):.0f} tok, avg gen {ctoks / len(res):.0f} tok | "
+          f"valid answers {sum(r[2] for r in res)}/{len(res)}")
 
 
 if __name__ == "__main__":
