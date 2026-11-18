@@ -9,7 +9,7 @@ export MAMBA_ROOT_PREFIX="$S2/mamba" PIP_CACHE_DIR="$ROOT/pip-cache" OMP_NUM_THR
 MM="$S2/bin/micromamba"
 cd "$E"
 "$MM" env list | grep -q enacttom-habitat || "$MM" create -y -n enacttom-habitat -c conda-forge python=3.9.2 cmake=3.14.0
-"$MM" install -y -n enacttom-habitat -c pytorch -c conda-forge pytorch==2.4.1 torchvision==0.19.1 torchaudio==2.4.1 cpuonly "mkl<2025" "intel-openmp<2025"
+"$MM" install -y -n enacttom-habitat -c pytorch -c conda-forge pytorch==2.4.1 torchvision==0.19.1 torchaudio==2.4.1 cpuonly "mkl<2025"
 "$MM" install -y -n enacttom-habitat -c conda-forge -c aihabitat habitat-sim=0.3.3 withbullet headless
 RUN="$MM run -n enacttom-habitat"
 C=094d6be2f9d057e4781a68ae792132895fd4d3d0

@@ -34,6 +34,8 @@ def replay_prefix(base: BaseScenario, variant: Variant, condition: str, llm: LLM
                   parser_llm: LLM | None = None) -> Checkpoint:
     world = world_from_base(base)
     agent = AgentB(base, condition, llm, parser_llm)
+    if condition == "oracle_state":
+        agent.world = world  # the planner is shown the true object locations at every step
     msg_i = 0
     events = []
     for st in variant.prefix:

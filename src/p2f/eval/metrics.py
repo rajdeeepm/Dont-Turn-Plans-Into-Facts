@@ -27,6 +27,18 @@ def load_results(path: str | Path) -> list[dict]:
         return [json.loads(line) for line in fh if line.strip()]
 
 
+_FAMILY: dict | None = None
+
+
+def family_gold() -> dict:
+    """Rubric-free gold (scripts/make_family_gold.py): variant id -> {p_true, label}."""
+    global _FAMILY
+    if _FAMILY is None:
+        p = Path(__file__).resolve().parents[3] / "data/scenarios/family_gold.json"
+        _FAMILY = json.loads(p.read_text()) if p.exists() else {}
+    return _FAMILY
+
+
 def probe_frame(results: list[dict], variants: dict) -> pd.DataFrame:
     rows = []
     for r in results:
@@ -42,6 +54,10 @@ def probe_frame(results: list[dict], variants: dict) -> pd.DataFrame:
     df["vset"] = np.where(df.variant.str.contains(r"-f[01]$"), "wording", "main")
     df["fam"] = df.variant.map(lambda x: variants[x].factors.paraphrase_family)
     df["correct"] = (df.score == "correct").astype(float)
+    fam = family_gold()
+    lab = df.variant.map(lambda x: fam.get(x, {}).get("label"))
+    df["correct_family"] = np.where(df.q.isin(["q_loc", "q_done"]) & lab.notna(),
+                                    (df.answer == lab).astype(float), np.nan)
     df["unsupported"] = (df.score == "unsupported").astype(float)
     df["missed"] = (df.score == "missed").astype(float)
     df["plan_as_fact"] = np.where(df.act.isin(PLAN_ACTS) & df.q.isin(["q_loc", "q_done"]) & (df.obs == "none"),

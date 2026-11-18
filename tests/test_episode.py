@@ -94,3 +94,23 @@ def test_extract_json_after_thinking():
     t = "<think>Maybe {not json} here... the cup {x}</think>\nFinal:\n```json\n{\"reasoning\": \"r\", \"answer\": \"no\"}\n```"
     assert _extract_json(t)["answer"] == "no"
     assert _extract_json("Let me think {a: 1} then {\"answer\": \"yes\"}")["answer"] == "yes"
+
+
+def test_guidance_matched_ablation_has_guidance_but_no_act_labels(base):
+    from p2f.belief.summarize import GUIDANCE_NO_TYPES
+    v = build_variant(base, ("intention", None, "never", "none"), 0)
+    cp = replay_prefix(base, v, "ours_notype_guided", ScriptedLLM(always()),
+                       parser_llm=ScriptedLLM(gold_parser_policy(v)))
+    ctx = cp.agent.context()
+    assert GUIDANCE_NO_TYPES in ctx
+    assert "intends" not in ctx and "REPORTED" not in ctx  # no typed fields
+    cp2 = replay_prefix(base, v, "ours_notype", ScriptedLLM(always()), parser_llm=ScriptedLLM(gold_parser_policy(v)))
+    assert GUIDANCE_NO_TYPES not in cp2.agent.context()
+
+
+def test_oracle_state_shows_true_locations(base):
+    v = build_variant(base, ("report", None, "failed", "none"), 0)
+    cp = replay_prefix(base, v, "oracle_state", ScriptedLLM(always()))
+    ctx = cp.agent.context()
+    true_loc = v.gold.true_location_at_checkpoint.replace("_", " ")
+    assert "oracle" in ctx and f"at the {true_loc}" in ctx

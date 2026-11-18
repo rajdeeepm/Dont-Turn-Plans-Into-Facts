@@ -69,7 +69,7 @@ def summarize(state: BeliefState, focus: list[str]) -> str:
     return "\n".join(lines)
 
 
-def summarize_untyped(state: BeliefState, focus: list[str]) -> str:
+def summarize_untyped(state: BeliefState, focus: list[str], guidance: bool = False) -> str:
     """No-type ablation: same object-keyed structure, time and source fields, no act labels."""
     lines = ["Memory (organized by object; each entry has time and source):", "Object locations you observed:"]
     for obj in focus:
@@ -93,4 +93,17 @@ def summarize_untyped(state: BeliefState, focus: list[str]) -> str:
                          f"\"{m.text}\"")
     if not any_msg:
         lines.append("- none")
+    if guidance:
+        lines.append(GUIDANCE_NO_TYPES)
     return "\n".join(lines)
+
+
+# Guidance-matched ablation: the same behavioural advice the typed summary gives (plans are not facts,
+# do not wait idly for a pending commitment, check before declaring done), stated without act labels,
+# so the typed condition differs from it only in the speech-act typing itself.
+GUIDANCE_NO_TYPES = (
+    "Guidance: a partner's statement may describe something already done, something it plans or predicts, "
+    "something it asks you to do, a guess, or a correction; a plan or prediction is NOT a fact. A planned "
+    "action may be delayed or never happen: do not wait idly for it; if it is still pending once your own work "
+    "is done, ask Agent A about it or do it yourself. Anything you have not observed yourself is worth checking "
+    "before you declare the task complete.")

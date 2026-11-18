@@ -9,6 +9,10 @@ Conditions (same planner LLM, same history, same output format):
   ours                 + typed belief state from the LLM parser and deterministic update rules
   ours_notype          + object-keyed memory with time/source but no act labels (same parser call)
   ours_gold            + typed belief state built from gold speech-act records (upper bound)
+  ours_notype_guided   ours_notype + the same behavioural guidance text as `ours`, minus act labels
+                       (guidance-matched ablation)
+  oracle_state         + the TRUE current location of each goal object (rollouts only; a competence
+                       check of the planner, not an upper bound on belief)
 """
 
 from __future__ import annotations
@@ -27,8 +31,9 @@ from ..sim.world import Action, World
 from . import prompts as P
 
 CONDITIONS = ("raw_history", "speech_act_prompt", "tagged_memory", "evu_prompt", "coop_rules_prompt",
-              "ours", "ours_notype", "ours_gold")
-PARSED = ("ours", "ours_notype")
+              "ours", "ours_notype", "ours_gold", "ours_notype_guided", "oracle_state")
+PARSED = ("ours", "ours_notype", "ours_notype_guided")
+UNTYPED = ("ours_notype", "ours_notype_guided")
 
 
 def _h(x: str) -> str:
@@ -54,6 +59,7 @@ class AgentB:
     belief: BeliefState = field(default_factory=BeliefState)
     parsed: list[ParsedMessage] = field(default_factory=list)
     invalid_actions: int = 0
+    world: World | None = None  # set only for the oracle_state condition
 
     def __post_init__(self) -> None:
         if self.condition not in CONDITIONS:
@@ -83,7 +89,7 @@ class AgentB:
                 rec = parse_message(self.parser_llm or self.llm, text, speaker, prev, self.objects,
                                     self.receptacles)
             self.parsed.append(ParsedMessage(obs.step, speaker, text, rec))
-            if self.condition == "ours_notype":
+            if self.condition in UNTYPED:
                 U.apply_untyped(self.belief, rec, speaker, obs.step, text)
             else:
                 U.apply_message(self.belief, rec, speaker, obs.step, text)
@@ -118,8 +124,12 @@ class AgentB:
         parts = [self.history_text()]
         if self.condition in ("ours", "ours_gold"):
             parts.append(summarize(self.belief, self.focus))
-        elif self.condition == "ours_notype":
-            parts.append(summarize_untyped(self.belief, self.focus))
+        elif self.condition in UNTYPED:
+            parts.append(summarize_untyped(self.belief, self.focus, guidance=self.condition == "ours_notype_guided"))
+        elif self.condition == "oracle_state" and self.world is not None:
+            parts.append("True current state of the task objects (given to you by an oracle): " + "; ".join(
+                f"the {_h(o)} is {'held by Agent ' + loc.split(':')[1] if loc.startswith('hand:') else 'at the ' + _h(loc)}"
+                for o in self.focus for loc in [self.world.location(o)]) + ".")
         if self.observations:
             parts.append(f"Current step: {self.observations[-1].step + 1}.")
         return "\n\n".join(parts)

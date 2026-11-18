@@ -26,9 +26,11 @@ MODELS = {"qwen35_9b": "Qwen3.5-9B", "gemma4_12b": "Gemma-4-12B"}
 MACRO_MODEL = {"qwen35_9b": "Qwen", "gemma4_12b": "Gemma"}
 CONDS = [("raw_history", "Raw history"), ("speech_act_prompt", "Speech-act prompt"),
          ("tagged_memory", "Tagged memory"), ("evu_prompt", "EVU prompt"), ("coop_rules_prompt", "Coop.\\ rules"),
-         ("ours", "\\textbf{Ours}"), ("ours_notype", "\\quad $-$ act types"), ("ours_gold", "\\quad + gold acts")]
+         ("ours", "\\textbf{Ours}"), ("ours_notype", "\\quad $-$ act types"), ("ours_gold", "\\quad + gold acts"),
+         ("ours_notype_guided", "\\quad $-$ act types, + guidance"), ("oracle_state", "Oracle state")]
 MACRO_COND = {"raw_history": "Raw", "speech_act_prompt": "Sap", "tagged_memory": "Tag", "evu_prompt": "Evu",
-              "coop_rules_prompt": "Coop", "ours": "Ours", "ours_notype": "NoType", "ours_gold": "Gold"}
+              "coop_rules_prompt": "Coop", "ours": "Ours", "ours_notype": "NoType", "ours_gold": "Gold",
+              "ours_notype_guided": "NoTypeGuided", "oracle_state": "Oracle"}
 
 
 def pct(x: float) -> str:
@@ -99,6 +101,28 @@ def main() -> None:
             lines.append(f"{cname} & " + " & ".join(cells) + " \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
     (out / "tab_probes.tex").write_text("\n".join(lines) + "\n")
+
+    # rubric-free family gold: accuracy per condition x load (macro FamOursHighQwen etc.) + table
+    if not core.empty and "correct_family" in core:
+        fl = ["\\begin{tabular}{l" + "r" * (len(loads) * len(MODELS)) + "}", "\\toprule",
+              " & " + " & ".join(f"\\multicolumn{{{len(loads)}}}{{c}}{{{n}}}" for n in MODELS.values()) + " \\\\",
+              "Condition & " + " & ".join(ld for _ in MODELS for ld in loads) + " \\\\", "\\midrule"]
+        for c, cname in CONDS:
+            cells = []
+            for m in MODELS:
+                for ld in loads:
+                    d = core[(core.model == m) & (core.condition == c) & (core.load == ld)]
+                    mean = bootstrap_mean(d, "correct_family")[0]
+                    cells.append(pct(mean))
+                    macro(f"Fam{MACRO_COND[c]}{ld.capitalize()}{MACRO_MODEL[m]}", pct(mean))
+            fl.append(f"{cname} & " + " & ".join(cells) + " \\\\")
+        fl += ["\\bottomrule", "\\end{tabular}"]
+        (out / "tab_family.tex").write_text("\n".join(fl) + "\n")
+        for m in MODELS:
+            for ld in loads:
+                d = core[(core.model == m) & (core.load == ld)]
+                diff, lo, hi = paired_diff(d, "correct_family", "ours", "raw_history")
+                macro(f"FamDiff{ld.capitalize()}{MACRO_MODEL[m]}", f"{pct(diff)} [{pct(lo)}, {pct(hi)}]")
 
     # matched contrasts: location-probe accuracy by act x observation (e.g. \LocIntentionContradictRawLowQwen)
     loc = pdf[pdf.q == "q_loc"] if not pdf.empty else pdf
