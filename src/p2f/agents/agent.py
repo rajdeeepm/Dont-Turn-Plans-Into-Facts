@@ -11,6 +11,8 @@ Conditions (same planner LLM, same history, same output format):
   ours_gold            + typed belief state built from gold speech-act records (upper bound)
   ours_notype_guided   ours_notype + the same behavioural guidance text as `ours`, minus act labels
                        (guidance-matched ablation)
+  simtom_prompt        + a perspective-taking step (SimToM, Wilf et al. 2023, adapted): one extra call
+                       states what B knows vs. was only told; its answer is added to the context
   oracle_state         + the TRUE current location of each goal object (rollouts only; a competence
                        check of the planner, not an upper bound on belief)
 """
@@ -31,7 +33,7 @@ from ..sim.world import Action, World
 from . import prompts as P
 
 CONDITIONS = ("raw_history", "speech_act_prompt", "tagged_memory", "evu_prompt", "coop_rules_prompt",
-              "ours", "ours_notype", "ours_gold", "ours_notype_guided", "oracle_state")
+              "ours", "ours_notype", "ours_gold", "ours_notype_guided", "oracle_state", "simtom_prompt")
 PARSED = ("ours", "ours_notype", "ours_notype_guided")
 UNTYPED = ("ours_notype", "ours_notype_guided")
 
@@ -60,6 +62,7 @@ class AgentB:
     parsed: list[ParsedMessage] = field(default_factory=list)
     invalid_actions: int = 0
     world: World | None = None  # set only for the oracle_state condition
+    _perspective: dict = field(default_factory=dict)  # simtom_prompt: perspective per history length
 
     def __post_init__(self) -> None:
         if self.condition not in CONDITIONS:
@@ -130,9 +133,21 @@ class AgentB:
             parts.append("True current state of the task objects (given to you by an oracle): " + "; ".join(
                 f"the {_h(o)} is {'held by Agent ' + loc.split(':')[1] if loc.startswith('hand:') else 'at the ' + _h(loc)}"
                 for o in self.focus for loc in [self.world.location(o)]) + ".")
+        if self.condition == "simtom_prompt":
+            parts.append("Your perspective (what you know vs. what you were only told):\n" + self.perspective())
         if self.observations:
             parts.append(f"Current step: {self.observations[-1].step + 1}.")
         return "\n\n".join(parts)
+
+    def perspective(self) -> str:
+        """SimToM stage 1, computed once per history state (same call for probes and actions)."""
+        k = len(self.observations)
+        if k not in self._perspective:
+            msgs = [{"role": "system", "content": self.system_prompt()},
+                    {"role": "user", "content": self.history_text() + "\n\n" + P.SIMTOM_PERSPECTIVE}]
+            out = self.llm.chat_json(msgs, P.simtom_schema(), max_tokens=300, tag="perspective")
+            self._perspective[k] = str(out.get("perspective", "")).strip() or "(none)"
+        return self._perspective[k]
 
     def messages(self, instruction: str) -> list[dict]:
         return [{"role": "system", "content": self.system_prompt()},

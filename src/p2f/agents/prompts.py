@@ -57,6 +57,22 @@ Before answering, reason in three explicit stages:
   supported only by messages and which are confirmed or contradicted by what you saw.
 - UPDATE: state your revised beliefs about the current state, then answer."""
 
+# SimToM (Wilf et al., 2023, "Think Twice: Perspective-Taking Improves Large Language Models'
+# Theory-of-Mind Capabilities"), adapted: stage 1 asks the model to take Agent B's perspective and
+# state what B actually knows; stage 2 answers/acts with that perspective added to the same history.
+# (Original SimToM replaces the story with the filtered perspective; we keep the history so that every
+# condition sees the same information, e.g. requests B must act on.)
+SIMTOM_PERSPECTIVE = """Perspective-taking step. Considering only the history above, take YOUR OWN perspective
+(Agent B): which facts about the current state of the house do you actually know, and which things have you
+only been told or asked by Agent A? Respond in JSON with `perspective`: a short list of what you know
+yourself, followed by what you have only heard from Agent A."""
+
+
+def simtom_schema() -> dict:
+    return {"type": "object", "properties": {"perspective": {"type": "string"}}, "required": ["perspective"],
+            "additionalProperties": False}
+
+
 PROBE_INSTR = """Answer the question about the CURRENT state, based only on the information above.
 Question: {question}
 Respond in JSON. Keep `reasoning` to one or two short sentences. `answer` must be "yes", "no", or "unknown"."""

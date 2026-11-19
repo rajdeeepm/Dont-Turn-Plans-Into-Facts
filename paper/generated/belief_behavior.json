@@ -1,0 +1,60 @@
+{
+ "qwen35_9b": {
+  "item": {
+   "correct": {
+    "right": {
+     "success": 0.8113671962407697,
+     "false_done": 0.14746028194226896
+    },
+    "wrong": {
+     "success": 0.2749445676274945,
+     "false_done": 0.6851441241685144
+    }
+   },
+   "correct_family": {
+    "right": {
+     "success": 0.8312788259958072,
+     "false_done": 0.1241090146750524
+    },
+    "wrong": {
+     "success": 0.5633729953440249,
+     "false_done": 0.41696844283497153
+    }
+   }
+  },
+  "condition": {
+   "n_conditions": 9,
+   "rho_family_success": 0.32636268941473195,
+   "rho_rubric_success": -0.2333333333333333
+  }
+ },
+ "gemma4_12b": {
+  "item": {
+   "correct": {
+    "right": {
+     "success": 0.9037780401416765,
+     "false_done": 0.0448642266824085
+    },
+    "wrong": {
+     "success": 0.6493506493506493,
+     "false_done": 0.1590909090909091
+    }
+   },
+   "correct_family": {
+    "right": {
+     "success": 0.919431279620853,
+     "false_done": 0.02231796639379578
+    },
+    "wrong": {
+     "success": 0.788470066518847,
+     "false_done": 0.17649667405764966
+    }
+   }
+  },
+  "condition": {
+   "n_conditions": 9,
+   "rho_family_success": 0.7949860383179369,
+   "rho_rubric_success": -0.4435185266405332
+  }
+ }
+}

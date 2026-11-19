@@ -114,3 +114,21 @@ def test_oracle_state_shows_true_locations(base):
     ctx = cp.agent.context()
     true_loc = v.gold.true_location_at_checkpoint.replace("_", " ")
     assert "oracle" in ctx and f"at the {true_loc}" in ctx
+
+
+def test_simtom_two_stage(base):
+    """SimToM adds one perspective call per history state and puts its answer in the context."""
+    from p2f.scenarios.schema import Factors
+    from p2f.agents.agent import AgentB
+    seen = []
+
+    def policy(messages, schema, tag):
+        seen.append(tag)
+        if tag == "perspective":
+            return {"perspective": "I know: nothing yet. Told: nothing."}
+        return {"reasoning": "", "answer": "unknown", "action": "wait"}
+    a = AgentB(base, "simtom_prompt", ScriptedLLM(policy))
+    m1 = a.messages("q?")
+    m2 = a.messages("q2?")
+    assert "Your perspective" in m1[1]["content"] and "I know: nothing yet" in m2[1]["content"]
+    assert seen == ["perspective"]  # cached: one stage-1 call per history state
