@@ -13,6 +13,7 @@ Conditions (same planner LLM, same history, same output format):
                        (guidance-matched ablation)
   simtom_prompt        + a perspective-taking step (SimToM, Wilf et al. 2023, adapted): one extra call
                        states what B knows vs. was only told; its answer is added to the context
+  ours_v5              ours with the post-hoc (dev-tuned) wording of pending partner commitments
   oracle_state         + the TRUE current location of each goal object (rollouts only; a competence
                        check of the planner, not an upper bound on belief)
 """
@@ -33,8 +34,8 @@ from ..sim.world import Action, World
 from . import prompts as P
 
 CONDITIONS = ("raw_history", "speech_act_prompt", "tagged_memory", "evu_prompt", "coop_rules_prompt",
-              "ours", "ours_notype", "ours_gold", "ours_notype_guided", "oracle_state", "simtom_prompt")
-PARSED = ("ours", "ours_notype", "ours_notype_guided")
+              "ours", "ours_notype", "ours_gold", "ours_notype_guided", "oracle_state", "simtom_prompt", "ours_v5")
+PARSED = ("ours", "ours_notype", "ours_notype_guided", "ours_v5")
 UNTYPED = ("ours_notype", "ours_notype_guided")
 
 
@@ -125,8 +126,8 @@ class AgentB:
 
     def context(self) -> str:
         parts = [self.history_text()]
-        if self.condition in ("ours", "ours_gold"):
-            parts.append(summarize(self.belief, self.focus))
+        if self.condition in ("ours", "ours_gold", "ours_v5"):
+            parts.append(summarize(self.belief, self.focus, v5=self.condition == "ours_v5"))
         elif self.condition in UNTYPED:
             parts.append(summarize_untyped(self.belief, self.focus, guidance=self.condition == "ours_notype_guided"))
         elif self.condition == "oracle_state" and self.world is not None:

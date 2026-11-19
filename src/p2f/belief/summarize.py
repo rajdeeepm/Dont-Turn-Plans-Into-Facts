@@ -17,7 +17,10 @@ _STATUS = {
 }
 
 
-def summarize(state: BeliefState, focus: list[str]) -> str:
+def summarize(state: BeliefState, focus: list[str], v5: bool = False) -> str:
+    """v5 (post-hoc, tuned on dev only): pending intentions are stated as commitments the partner is
+    expected to carry out, instead of plans that "may never happen" (v4 made planners answer "unknown"
+    to "will A do X?" after A said it would)."""
     lines = ["Belief state (your current best estimate of the world; partner plans are listed separately "
              "and are NOT facts):", "Object locations:"]
     for obj in focus:
@@ -49,11 +52,21 @@ def summarize(state: BeliefState, focus: list[str]) -> str:
     retracted = [r for r in state.partner if r.status == "retracted"]
     contradicted = [r for r in state.partner if r.status == "contradicted"]
     lines.append("Partner commitments NOT yet reported done (these are plans, not facts):")
-    lines += [f"- Agent {r.speaker} {'intends' if r.kind == 'intention' else 'predicts'} the {_h(r.object)} "
-              f"will be at the {_h(r.location)} (said at step {r.step})" for r in pending] or ["- none"]
-    if pending:
-        lines.append("  (A pending commitment may be delayed or never happen. Do not wait idly for it: if it is "
-                     "still pending once your own work is done, ask Agent A about it or do it yourself.)")
+    if v5:
+        lines += [(f"- Agent {r.speaker} has committed to put the {_h(r.object)} at the {_h(r.location)} themselves "
+                   f"(said at step {r.step}; expected, but NOT done yet)") if r.kind == "intention" else
+                  (f"- Agent {r.speaker} predicts the {_h(r.object)} will be at the {_h(r.location)} "
+                   f"(said at step {r.step}; a forecast, not a commitment)") for r in pending] or ["- none"]
+        if pending:
+            lines.append("  (Expect a partner to carry out its commitments, but nothing is done until it is reported "
+                         "or you observe it. Do not wait idly: if a commitment is still pending once your own work is "
+                         "done, ask Agent A about it or do it yourself.)")
+    else:
+        lines += [f"- Agent {r.speaker} {'intends' if r.kind == 'intention' else 'predicts'} the {_h(r.object)} "
+                  f"will be at the {_h(r.location)} (said at step {r.step})" for r in pending] or ["- none"]
+        if pending:
+            lines.append("  (A pending commitment may be delayed or never happen. Do not wait idly for it: if it is "
+                         "still pending once your own work is done, ask Agent A about it or do it yourself.)")
     lines.append("Requests addressed to you (not done by anyone yet):")
     lines += [f"- Agent {r.speaker} asked you to put the {_h(r.object)} at the {_h(r.location)} (step {r.step})"
               for r in requests] or ["- none"]
