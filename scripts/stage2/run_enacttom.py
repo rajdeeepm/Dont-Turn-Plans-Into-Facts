@@ -59,7 +59,7 @@ def run_one(args, cond: str, split: str, task: Path, gpu: str) -> dict:
                __EGL_VENDOR_LIBRARY_FILENAMES="/usr/share/glvnd/egl_vendor.d/10_nvidia.json",
                OPENAI_BASE_URL=f"http://127.0.0.1:{args.port}/v1", OPENAI_API_KEY="EMPTY",
                P2F_DECODING="1", P2F_THINKING="1" if args.thinking else "0",
-               P2F_SPEECH_ACTS=cond, P2F_SRC=str(ROOT / "repo/src"),
+               P2F_SPEECH_ACTS=cond, P2F_SRC=str(ROOT / "repo/src"), P2F_CHATTY="1" if args.chatty else "0",
                P2F_BASE_URL=f"http://127.0.0.1:{args.port}/v1", P2F_MODEL=args.model)
     cmd = [str(MM), "run", "-n", "enacttom-habitat", "./enacttom/run.sh", "benchmark", "--task", str(task),
            "--llm", "openai_chat", "--model", args.model, "--num-times", "1", "--output-dir", str(out)]
@@ -105,12 +105,15 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="first N tasks per split (0 = all)")
     ap.add_argument("--subset", choices=["paper", "all"], default="paper")
     ap.add_argument("--thinking", action="store_true")
+    ap.add_argument("--chatty", action="store_true", help="plan-announcing teammates (patch 4), all conditions")
     ap.add_argument("--timeout", type=int, default=5400)
     ap.add_argument("--out", default=str(ROOT / "stage2b/results"))
     ap.add_argument("--summary", action="store_true")
     args = ap.parse_args()
     if args.thinking:
         args.short += "-think"
+    if args.chatty:
+        args.short += "-chatty"
     if args.summary:
         return summarize(args)
     tasks = paper_subset(args.splits.split(","), args.subset)

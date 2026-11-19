@@ -9,6 +9,10 @@
 3. OpenAIChat (chat-completions path): when P2F_DECODING=1, decode as in Stage 1 -- temperature
    P2F_TEMPERATURE (default 0), seed 0, thinking switch from P2F_THINKING (default off) -- the
    same for every condition.
+4. run_habitat_benchmark: when P2F_CHATTY=1, append one communication-style instruction to every
+   agent's task instruction (identical across dialogue conditions): announce what you are about to do
+   and tell teammates when you think you have finished -- the way human teammates talk. Used for the
+   "plan-announcing" Stage 2 experiment, because stock EnactToM agents almost never announce plans.
 
     python scripts/stage2/patch_enacttom.py /path/to/EnactTom
 Runtime env: P2F_SPEECH_ACTS=1 P2F_SRC=<repo>/src P2F_BASE_URL=<vLLM /v1> P2F_MODEL=<served model>
@@ -98,8 +102,32 @@ def patch_decoding(root: Path) -> None:
     print("patched", p)
 
 
+CHATTY = ("[Teamwork]: Communicate with your teammates the way human teammates do: before you start a "
+          "subtask, tell the relevant teammate what you are about to do (for example, \"I'll put the box on the "
+          "bench\"), and tell them when you think you have finished it.")
+
+
+def patch_instruction(root: Path) -> None:
+    p = root / "enacttom/examples/run_habitat_benchmark.py"
+    s = p.read_text()
+    if MARK in s:
+        return
+    old = "        instruction = task_to_instruction(task, run_mode=run_mode)\n"
+    new = old + (
+        f"        {MARK}: communication-style intervention, identical across dialogue conditions\n"
+        '        if os.getenv("P2F_CHATTY") == "1":\n'
+        f"            instruction = {{k: v + \"\\n\\n\" + {CHATTY!r} for k, v in instruction.items()}}\n"
+    )
+    assert old in s, "run_habitat_benchmark.py changed; update the patch"
+    if "\nimport os\n" not in s:
+        s = "import os\n" + s
+    p.write_text(s.replace(old, new, 1))
+    print("patched", p)
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     patch_device(root)
     patch_planner(root)
     patch_decoding(root)
+    patch_instruction(root)
