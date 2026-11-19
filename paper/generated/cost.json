@@ -1,0 +1,180 @@
+{
+ "qwen35_9b": {
+  "raw_history": {
+   "episodes": 148,
+   "missing": 2,
+   "per_episode": {
+    "act": {
+     "calls": 3.635135135135135,
+     "prompt": 2426.0067567567567,
+     "completion": 185.22297297297297
+    }
+   }
+  },
+  "speech_act_prompt": {
+   "episodes": 149,
+   "missing": 1,
+   "per_episode": {
+    "act": {
+     "calls": 4.167785234899329,
+     "prompt": 3487.026845637584,
+     "completion": 217.79194630872485
+    }
+   }
+  },
+  "tagged_memory": {
+   "episodes": 150,
+   "missing": 0,
+   "per_episode": {
+    "act": {
+     "calls": 3.566666666666667,
+     "prompt": 2766.4733333333334,
+     "completion": 182.01333333333332
+    }
+   }
+  },
+  "evu_prompt": {
+   "episodes": 145,
+   "missing": 5,
+   "per_episode": {
+    "act": {
+     "calls": 3.7724137931034485,
+     "prompt": 2807.5310344827585,
+     "completion": 571.4551724137931
+    }
+   }
+  },
+  "coop_rules_prompt": {
+   "episodes": 147,
+   "missing": 3,
+   "per_episode": {
+    "act": {
+     "calls": 4.054421768707483,
+     "prompt": 3272.2244897959185,
+     "completion": 213.23809523809524
+    }
+   }
+  },
+  "ours": {
+   "episodes": 147,
+   "missing": 3,
+   "per_episode": {
+    "parse": {
+     "calls": 1.3197278911564625,
+     "prompt": 1357.9795918367347,
+     "completion": 58.93197278911565
+    },
+    "act": {
+     "calls": 4.374149659863946,
+     "prompt": 3585.6938775510203,
+     "completion": 244.60544217687075
+    }
+   }
+  },
+  "ours_notype": {
+   "episodes": 148,
+   "missing": 2,
+   "per_episode": {
+    "parse": {
+     "calls": 1.222972972972973,
+     "prompt": 1253.7432432432433,
+     "completion": 54.527027027027025
+    },
+    "act": {
+     "calls": 3.824324324324324,
+     "prompt": 2893.054054054054,
+     "completion": 199.91216216216216
+    }
+   }
+  }
+ },
+ "gemma4_12b": {
+  "raw_history": {
+   "episodes": 150,
+   "missing": 0,
+   "per_episode": {
+    "act": {
+     "calls": 4.36,
+     "prompt": 2889.7066666666665,
+     "completion": 228.04666666666665
+    }
+   }
+  },
+  "speech_act_prompt": {
+   "episodes": 147,
+   "missing": 3,
+   "per_episode": {
+    "act": {
+     "calls": 4.510204081632653,
+     "prompt": 3780.1360544217687,
+     "completion": 241.2108843537415
+    }
+   }
+  },
+  "tagged_memory": {
+   "episodes": 148,
+   "missing": 2,
+   "per_episode": {
+    "act": {
+     "calls": 4.412162162162162,
+     "prompt": 3411.108108108108,
+     "completion": 232.07432432432432
+    }
+   }
+  },
+  "evu_prompt": {
+   "episodes": 144,
+   "missing": 6,
+   "per_episode": {
+    "act": {
+     "calls": 4.548611111111111,
+     "prompt": 3379.1805555555557,
+     "completion": 534.3888888888889
+    }
+   }
+  },
+  "coop_rules_prompt": {
+   "episodes": 148,
+   "missing": 2,
+   "per_episode": {
+    "act": {
+     "calls": 4.72972972972973,
+     "prompt": 3823.108108108108,
+     "completion": 256.8581081081081
+    }
+   }
+  },
+  "ours": {
+   "episodes": 148,
+   "missing": 2,
+   "per_episode": {
+    "parse": {
+     "calls": 1.527027027027027,
+     "prompt": 1598.0202702702702,
+     "completion": 69.33108108108108
+    },
+    "act": {
+     "calls": 4.506756756756757,
+     "prompt": 3716.6486486486488,
+     "completion": 248.0472972972973
+    }
+   }
+  },
+  "ours_notype": {
+   "episodes": 148,
+   "missing": 2,
+   "per_episode": {
+    "parse": {
+     "calls": 1.2972972972972974,
+     "prompt": 1342.918918918919,
+     "completion": 58.83108108108108
+    },
+    "act": {
+     "calls": 4.195945945945946,
+     "prompt": 3204.114864864865,
+     "completion": 219.03378378378378
+    }
+   }
+  }
+ }
+}

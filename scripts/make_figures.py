@@ -28,7 +28,7 @@ MODEL_COLOR = {"qwen35_9b": "#2a78d6", "gemma4_12b": "#eb6834", "llama8b": "#1ba
 MODEL_LABEL = {"qwen35_9b": "Qwen3.5-9B", "gemma4_12b": "Gemma-4-12B", "llama8b": "Llama-3.1-8B"}
 COND_LABEL = {
     "raw_history": "Raw history", "speech_act_prompt": "Speech-act prompt", "tagged_memory": "Tagged memory",
-    "evu_prompt": "EVU prompt", "coop_rules_prompt": "Coop. rules", "ours": "Ours",
+    "evu_prompt": "EVU prompt", "coop_rules_prompt": "Coop. rules", "simtom_prompt": "SimToM", "ours": "Ours",
     "ours_notype": "Ours − act types", "ours_gold": "Ours + gold acts",
 }
 ORDER = list(COND_LABEL)

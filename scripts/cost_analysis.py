@@ -52,6 +52,10 @@ class CacheOnly:
 
 
 def main() -> None:
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == "--macros":  # rebuild macros from a saved cost.json
+        write_macros(json.loads(Path(sys.argv[2]).read_text()), Path(sys.argv[2]).with_name("cost_macros.tex"))
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", default="qwen35_9b,gemma4_12b")
     ap.add_argument("--cache", default="../cache")
@@ -87,7 +91,24 @@ def main() -> None:
                   f"prompt tok/ep={tot['prompt']:.0f}  completion tok/ep={tot['completion']:.0f}  "
                   f"parse calls/ep={per.get('parse', {}).get('calls', 0):.1f}")
     Path(args.out).write_text(json.dumps(res, indent=1))
+    write_macros(res, Path(args.out).with_name("cost_macros.tex"))
     print("wrote", args.out)
+
+
+def write_macros(res: dict, path: Path) -> None:
+    tag = {"qwen35_9b": "Qwen", "gemma4_12b": "Gemma"}
+    ct = {"raw_history": "Raw", "speech_act_prompt": "Sap", "tagged_memory": "Tag", "evu_prompt": "Evu",
+          "coop_rules_prompt": "Coop", "ours": "Ours", "ours_notype": "NoType"}
+    mac = {}
+    for m, d in res.items():
+        tot = {c: {k: sum(t.get(k, 0) for t in v["per_episode"].values()) for k in ("calls", "prompt", "completion")}
+               for c, v in d.items()}
+        for c, t in tot.items():
+            mac[f"Cost{ct[c]}{tag.get(m, m)}Prompt"] = f"{t['prompt']:,.0f}"
+            mac[f"Cost{ct[c]}{tag.get(m, m)}Calls"] = f"{t['calls']:.1f}"
+        mac[f"CostRatio{tag.get(m, m)}"] = f"{tot['ours']['prompt'] / tot['raw_history']['prompt']:.1f}"
+        mac[f"CostParse{tag.get(m, m)}"] = f"{d['ours']['per_episode'].get('parse', {}).get('calls', 0):.1f}"
+    path.write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in mac.items()))
 
 
 if __name__ == "__main__":

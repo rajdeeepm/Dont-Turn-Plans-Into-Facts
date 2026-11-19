@@ -26,10 +26,11 @@ MODELS = {"qwen35_9b": "Qwen3.5-9B", "gemma4_12b": "Gemma-4-12B"}
 MACRO_MODEL = {"qwen35_9b": "Qwen", "gemma4_12b": "Gemma"}
 CONDS = [("raw_history", "Raw history"), ("speech_act_prompt", "Speech-act prompt"),
          ("tagged_memory", "Tagged memory"), ("evu_prompt", "EVU prompt"), ("coop_rules_prompt", "Coop.\\ rules"),
+         ("simtom_prompt", "SimToM"),
          ("ours", "\\textbf{Ours}"), ("ours_notype", "\\quad $-$ act types"), ("ours_gold", "\\quad + gold acts"),
          ("ours_notype_guided", "\\quad $-$ act types, + guidance"), ("oracle_state", "Oracle state")]
 MACRO_COND = {"raw_history": "Raw", "speech_act_prompt": "Sap", "tagged_memory": "Tag", "evu_prompt": "Evu",
-              "coop_rules_prompt": "Coop", "ours": "Ours", "ours_notype": "NoType", "ours_gold": "Gold",
+              "coop_rules_prompt": "Coop", "simtom_prompt": "Simtom", "ours": "Ours", "ours_notype": "NoType", "ours_gold": "Gold",
               "ours_notype_guided": "NoTypeGuided", "oracle_state": "Oracle"}
 
 
