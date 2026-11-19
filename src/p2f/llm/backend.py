@@ -155,6 +155,8 @@ MODELS = {
     "qwen35_27b": ("Qwen/Qwen3.5-27B", True),
     "qwen36_27b": ("Qwen/Qwen3.6-27B", True),
     "qwen36_35b_a3b": ("Qwen/Qwen3.6-35B-A3B", True),
+    "qwen35_122b_a10b": ("Qwen/Qwen3.5-122B-A10B-FP8", True),   # largest: 122B MoE, FP8, TP=2
+    "qwen25_72b": ("Qwen/Qwen2.5-72B-Instruct", False),          # dense 72B, TP=2
     # --- Gemma generations, sizes, MoE, quantization (gemma-3 is gated)
     "gemma4_e4b": ("google/gemma-4-E4B-it", True),
     "gemma4_31b": ("google/gemma-4-31B-it", True),
@@ -176,6 +178,7 @@ MODELS = {
     # --- reasoning models (always reason; run with --thinking for budget and sampling)
     "r1_qwen7b": ("deepseek-ai/DeepSeek-R1-Distill-Qwen-7B", False),
     "gptoss_20b": ("openai/gpt-oss-20b", False),
+    "gptoss_120b": ("openai/gpt-oss-120b", False),               # 117B MoE, MXFP4, one GPU
     # --- earlier choices kept for reference
     "llama8b": ("meta-llama/Llama-3.1-8B-Instruct", False),
     "qwen7b": ("Qwen/Qwen2.5-7B-Instruct", False),

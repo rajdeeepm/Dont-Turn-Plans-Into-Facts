@@ -31,7 +31,8 @@ META = {
     "qwen35_0p8b": ("Qwen", "Qwen3.5-0.8B", 0.8, ""), "qwen35_2b": ("Qwen", "Qwen3.5-2B", 2, ""),
     "qwen35_4b": ("Qwen", "Qwen3.5-4B", 4, ""), "qwen35_9b": ("Qwen", "Qwen3.5-9B", 9, ""),
     "qwen35_27b": ("Qwen", "Qwen3.5-27B", 27, ""), "qwen36_27b": ("Qwen", "Qwen3.6-27B", 27, ""),
-    "qwen36_35b_a3b": ("Qwen", "Qwen3.6-35B-A3B", 35, "MoE"), "qwen25_7b": ("Qwen", "Qwen2.5-7B", 7, "older"),
+    "qwen36_35b_a3b": ("Qwen", "Qwen3.6-35B-A3B", 35, "MoE"),
+    "qwen35_122b_a10b": ("Qwen", "Qwen3.5-122B-A10B", 122, "MoE, FP8"), "qwen25_72b": ("Qwen", "Qwen2.5-72B", 72, "older"), "qwen25_7b": ("Qwen", "Qwen2.5-7B", 7, "older"),
     "qwen3_8b": ("Qwen", "Qwen3-8B", 8, "older"), "qwen3_8b_fp8": ("Qwen", "Qwen3-8B", 8, "FP8"),
     "qwen3_8b_awq": ("Qwen", "Qwen3-8B", 8, "AWQ 4-bit"),
     "gemma4_e4b": ("Gemma", "Gemma-4-E4B", 4, ""), "gemma4_12b": ("Gemma", "Gemma-4-12B", 12, ""),
@@ -43,6 +44,7 @@ META = {
     "granite42_8b": ("Granite", "Granite-4.2-8B", 8, ""),
     "olmo2_7b": ("OLMo", "OLMo-2-7B", 7, "older"), "olmo2_13b": ("OLMo", "OLMo-2-13B", 13, "older"),
     "r1_qwen7b": ("DeepSeek", "R1-Distill-Qwen-7B", 7, "reasoning"), "gptoss_20b": ("OpenAI", "gpt-oss-20b", 21, "reasoning, MoE"),
+    "gptoss_120b": ("OpenAI", "gpt-oss-120b", 117, "reasoning, MoE"),
     "llama31_8b": ("Llama", "Llama-3.1-8B", 8, "older"), "llama33_70b": ("Llama", "Llama-3.3-70B", 70, ""),
     "gemma3_4b": ("Gemma", "Gemma-3-4B", 4, "older"), "gemma3_12b": ("Gemma", "Gemma-3-12B", 12, "older"),
 }
