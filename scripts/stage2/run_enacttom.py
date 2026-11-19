@@ -31,16 +31,16 @@ MM = ROOT / "stage2/bin/micromamba"
 SYS_GL = "/lib/x86_64-linux-gnu"
 
 
-def paper_subset(splits: list[str]) -> list[tuple[str, Path]]:
-    """The 40+40 tasks EnactToM's paper evaluates (manifest.json), as (split, task file)."""
+def paper_subset(splits: list[str], subset: str = "paper") -> list[tuple[str, Path]]:
+    """subset="paper": the 40+40 tasks EnactToM's paper evaluates (manifest.json); "all": all 150+150.
+    Paper-subset tasks come first, so a partial "all" run still contains the paper subset."""
     man = json.loads((DATA / "manifest.json").read_text())["paper_evaluation_subsets"]
-    out = []
+    first, rest = [], []
     for sp in splits:
         ids = set(man[sp]["task_ids"])
         for f in sorted((DATA / sp).glob("*.json")):
-            if json.loads(f.read_text())["task_id"] in ids:
-                out.append((sp, f))
-    return out
+            (first if json.loads(f.read_text())["task_id"] in ids else rest).append((sp, f))
+    return first + (rest if subset == "all" else [])
 
 
 def run_one(args, cond: str, split: str, task: Path, gpu: str) -> dict:
@@ -103,6 +103,7 @@ def main() -> None:
     ap.add_argument("--gpus", default="7", help="comma list of GPUs to render on (ours only)")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--limit", type=int, default=0, help="first N tasks per split (0 = all)")
+    ap.add_argument("--subset", choices=["paper", "all"], default="paper")
     ap.add_argument("--thinking", action="store_true")
     ap.add_argument("--timeout", type=int, default=5400)
     ap.add_argument("--out", default=str(ROOT / "stage2b/results"))
@@ -112,7 +113,7 @@ def main() -> None:
         args.short += "-think"
     if args.summary:
         return summarize(args)
-    tasks = paper_subset(args.splits.split(","))
+    tasks = paper_subset(args.splits.split(","), args.subset)
     if args.limit:
         tasks = [t for sp in args.splits.split(",") for t in [x for x in tasks if x[0] == sp][:args.limit]]
     gpus = args.gpus.split(",")

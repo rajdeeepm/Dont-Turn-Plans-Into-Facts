@@ -1,128 +1,128 @@
 {
  "coverage": {
   "qwen35_9b": {
-   "probes_high_items": 23677,
-   "wording_items": 8890,
-   "rollouts": 1430
+   "probes_high_items": 26458,
+   "wording_items": 19600,
+   "rollouts": 2100
   },
   "gemma4_12b": {
-   "probes_high_items": 25791,
-   "wording_items": 19236,
-   "rollouts": 2061
+   "probes_high_items": 26460,
+   "wording_items": 19600,
+   "rollouts": 2100
   }
  },
  "table": {
   "qwen35_9b": {
    "raw_history": {
     "off": {
-     "paf_high": 0.028716216216216218,
-     "fam_err_high": 0.236101083032491,
-     "paf_wording": 0.04773869346733668,
-     "success": 0.768595041322314,
-     "false_done": 0.19008264462809918
+     "paf_high": 0.03142857142857143,
+     "fam_err_high": 0.2525974025974026,
+     "paf_wording": 0.15142857142857144,
+     "success": 0.6866666666666666,
+     "false_done": 0.27
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.15920577617328524,
-     "paf_wording": 0.005025125628140704,
-     "success": 0.9049586776859504,
-     "false_done": 0.08677685950413223
+     "fam_err_high": 0.1633116883116883,
+     "paf_wording": 0.019285714285714285,
+     "success": 0.9,
+     "false_done": 0.08666666666666667
     }
    },
    "speech_act_prompt": {
     "off": {
-     "paf_high": 0.001736111111111111,
-     "fam_err_high": 0.23909830007390986,
-     "paf_wording": 0.02962962962962963,
-     "success": 0.8817204301075269,
-     "false_done": 0.10215053763440861
+     "paf_high": 0.007142857142857143,
+     "fam_err_high": 0.2779220779220779,
+     "paf_wording": 0.035,
+     "success": 0.77,
+     "false_done": 0.16666666666666666
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.14781966001478197,
+     "fam_err_high": 0.18571428571428572,
      "paf_wording": 0.0,
-     "success": 0.9408602150537635,
-     "false_done": 0.05913978494623656
+     "success": 0.9233333333333333,
+     "false_done": 0.05333333333333334
     }
    },
    "tagged_memory": {
     "off": {
-     "paf_high": 0.0035714285714285713,
-     "fam_err_high": 0.23479853479853485,
-     "paf_wording": 0.0397489539748954,
-     "success": 0.7943548387096774,
-     "false_done": 0.18548387096774194
+     "paf_high": 0.004285714285714286,
+     "fam_err_high": 0.24610389610389616,
+     "paf_wording": 0.09071428571428572,
+     "success": 0.7133333333333334,
+     "false_done": 0.2633333333333333
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.16959706959706955,
-     "paf_wording": 0.0041841004184100415,
-     "success": 0.9112903225806451,
-     "false_done": 0.08064516129032258
+     "fam_err_high": 0.1785714285714286,
+     "paf_wording": 0.010714285714285714,
+     "success": 0.9033333333333333,
+     "false_done": 0.08333333333333333
     }
    },
    "evu_prompt": {
     "off": {
-     "paf_high": 0.016975308641975308,
-     "fam_err_high": 0.22025052192066807,
-     "paf_wording": 0.041044776119402986,
-     "success": 0.8617886178861789,
-     "false_done": 0.13821138211382114
+     "paf_high": 0.017142857142857144,
+     "fam_err_high": 0.2371669915529565,
+     "paf_wording": 0.09142857142857143,
+     "success": 0.8333333333333334,
+     "false_done": 0.14666666666666667
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.1597077244258872,
-     "paf_wording": 0.013059701492537313,
-     "success": 0.8943089430894309,
-     "false_done": 0.10569105691056911
+     "fam_err_high": 0.16959064327485385,
+     "paf_wording": 0.03857142857142857,
+     "success": 0.9133333333333333,
+     "false_done": 0.06666666666666667
     }
    },
    "coop_rules_prompt": {
     "off": {
-     "paf_high": 0.008278145695364239,
-     "fam_err_high": 0.25963559915907497,
-     "paf_wording": 0.03375527426160337,
-     "success": 0.8142076502732241,
-     "false_done": 0.16393442622950818
+     "paf_high": 0.011428571428571429,
+     "fam_err_high": 0.2681818181818182,
+     "paf_wording": 0.09071428571428572,
+     "success": 0.7466666666666667,
+     "false_done": 0.19333333333333333
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.17834618079887876,
-     "paf_wording": 0.002109704641350211,
-     "success": 0.9016393442622951,
-     "false_done": 0.09836065573770492
+     "fam_err_high": 0.18214285714285716,
+     "paf_wording": 0.007142857142857143,
+     "success": 0.9066666666666666,
+     "false_done": 0.07666666666666666
     }
    },
    "ours": {
     "off": {
      "paf_high": 0.0,
-     "fam_err_high": 0.09712773998488289,
-     "paf_wording": 0.0016129032258064516,
-     "success": 0.8597285067873304,
-     "false_done": 0.11764705882352941
+     "fam_err_high": 0.10487012987012989,
+     "paf_wording": 0.0007142857142857143,
+     "success": 0.7966666666666666,
+     "false_done": 0.17
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.10052910052910058,
+     "fam_err_high": 0.125,
      "paf_wording": 0.0,
-     "success": 0.995475113122172,
-     "false_done": 0.004524886877828055
+     "success": 0.9966666666666667,
+     "false_done": 0.0033333333333333335
     }
    },
    "ours_notype": {
     "off": {
-     "paf_high": 0.008333333333333333,
-     "fam_err_high": 0.2335948644793152,
-     "paf_wording": 0.05138339920948617,
-     "success": 0.788546255506608,
-     "false_done": 0.18502202643171806
+     "paf_high": 0.011428571428571429,
+     "fam_err_high": 0.24935064935064932,
+     "paf_wording": 0.12714285714285714,
+     "success": 0.7133333333333334,
+     "false_done": 0.25
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.17082738944365194,
-     "paf_wording": 0.001976284584980237,
-     "success": 0.9030837004405287,
-     "false_done": 0.09691629955947137
+     "fam_err_high": 0.175974025974026,
+     "paf_wording": 0.009285714285714286,
+     "success": 0.9,
+     "false_done": 0.07666666666666666
     }
    }
   },
@@ -130,94 +130,94 @@
    "raw_history": {
     "off": {
      "paf_high": 0.0,
-     "fam_err_high": 0.21485148514851482,
-     "paf_wording": 0.009730538922155689,
-     "success": 0.8673469387755102,
-     "false_done": 0.08163265306122448
+     "fam_err_high": 0.21590909090909094,
+     "paf_wording": 0.01,
+     "success": 0.8566666666666667,
+     "false_done": 0.08666666666666667
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.21980198019801978,
-     "paf_wording": 0.006736526946107785,
-     "success": 0.9081632653061225,
-     "false_done": 0.05782312925170068
+     "fam_err_high": 0.22012987012987018,
+     "paf_wording": 0.012142857142857143,
+     "success": 0.9066666666666666,
+     "false_done": 0.06
     }
    },
    "speech_act_prompt": {
     "off": {
      "paf_high": 0.0,
-     "fam_err_high": 0.19073569482288832,
+     "fam_err_high": 0.19512987012987015,
      "paf_wording": 0.0,
-     "success": 0.9283276450511946,
-     "false_done": 0.017064846416382253
+     "success": 0.92,
+     "false_done": 0.016666666666666666
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.194141689373297,
+     "fam_err_high": 0.20844155844155843,
      "paf_wording": 0.0,
-     "success": 0.9692832764505119,
-     "false_done": 0.0034129692832764505
+     "success": 0.96,
+     "false_done": 0.0033333333333333335
     }
    },
    "tagged_memory": {
     "off": {
      "paf_high": 0.0,
-     "fam_err_high": 0.23007367716008043,
-     "paf_wording": 0.033973412112259974,
-     "success": 0.8169491525423729,
-     "false_done": 0.09830508474576272
+     "fam_err_high": 0.23279220779220777,
+     "paf_wording": 0.035,
+     "success": 0.81,
+     "false_done": 0.10666666666666667
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.23409243134628266,
-     "paf_wording": 0.004431314623338257,
-     "success": 0.9152542372881356,
-     "false_done": 0.0576271186440678
+     "fam_err_high": 0.2344155844155844,
+     "paf_wording": 0.0064285714285714285,
+     "success": 0.9033333333333333,
+     "false_done": 0.06
     }
    },
    "evu_prompt": {
     "off": {
-     "paf_high": 0.007374631268436578,
-     "fam_err_high": 0.19542136695421364,
-     "paf_wording": 0.20606060606060606,
-     "success": 0.9060402684563759,
-     "false_done": 0.040268456375838924
+     "paf_high": 0.008571428571428572,
+     "fam_err_high": 0.1967532467532468,
+     "paf_wording": 0.23214285714285715,
+     "success": 0.9066666666666666,
+     "false_done": 0.04
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.23755806237558064,
-     "paf_wording": 0.05227272727272727,
-     "success": 0.912751677852349,
-     "false_done": 0.053691275167785234
+     "fam_err_high": 0.23766233766233769,
+     "paf_wording": 0.07071428571428572,
+     "success": 0.9066666666666666,
+     "false_done": 0.056666666666666664
     }
    },
    "coop_rules_prompt": {
     "off": {
      "paf_high": 0.0,
-     "fam_err_high": 0.22962226640159045,
-     "paf_wording": 0.011560693641618497,
-     "success": 0.8724137931034482,
-     "false_done": 0.06896551724137931
+     "fam_err_high": 0.23279220779220777,
+     "paf_wording": 0.011428571428571429,
+     "success": 0.86,
+     "false_done": 0.07666666666666666
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.22962226640159045,
-     "paf_wording": 0.004335260115606936,
-     "success": 0.9137931034482759,
-     "false_done": 0.041379310344827586
+     "fam_err_high": 0.23084415584415585,
+     "paf_wording": 0.005714285714285714,
+     "success": 0.9066666666666666,
+     "false_done": 0.043333333333333335
     }
    },
    "ours": {
     "off": {
      "paf_high": 0.0,
-     "fam_err_high": 0.09547571523619425,
+     "fam_err_high": 0.0941558441558441,
      "paf_wording": 0.0,
-     "success": 0.9261744966442953,
-     "false_done": 0.04697986577181208
+     "success": 0.92,
+     "false_done": 0.05
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.1274118429807053,
+     "fam_err_high": 0.13571428571428568,
      "paf_wording": 0.0,
      "success": 1.0,
      "false_done": 0.0
@@ -226,17 +226,17 @@
    "ours_notype": {
     "off": {
      "paf_high": 0.0,
-     "fam_err_high": 0.2640706806282722,
+     "fam_err_high": 0.2655844155844156,
      "paf_wording": 0.0,
-     "success": 0.856655290102389,
-     "false_done": 0.08873720136518772
+     "success": 0.8433333333333334,
+     "false_done": 0.09
     },
     "on": {
      "paf_high": 0.0,
-     "fam_err_high": 0.24116492146596857,
-     "paf_wording": 0.0007288629737609329,
-     "success": 0.9044368600682594,
-     "false_done": 0.05802047781569966
+     "fam_err_high": 0.2422077922077922,
+     "paf_wording": 0.0014285714285714286,
+     "success": 0.8966666666666666,
+     "false_done": 0.06
     }
    }
   }
