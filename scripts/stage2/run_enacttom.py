@@ -10,7 +10,7 @@ Decoding is identical across conditions (greedy, seed 0, thinking off; see patch
 
     python3 scripts/stage2/run_enacttom.py --model google/gemma-4-12B-it --port 8011 \
         --short gemma4_12b --conditions raw,ours --gpus 7 --workers 8
-Results: <out>/<short>/<cond>/<split>/<task_id>/benchmark_summary.json; summarise with --summary.
+Results: <out>/<short>/<cond>/<split>/<task_id>/results/benchmark_summary.json; summarise with --summary.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ def paper_subset(splits: list[str]) -> list[tuple[str, Path]]:
 def run_one(args, cond: str, split: str, task: Path, gpu: str) -> dict:
     tid = json.loads(task.read_text())["task_id"]
     out = Path(args.out) / args.short / cond / split / tid
-    summ = out / "benchmark_summary.json"
+    summ = out / "results/benchmark_summary.json"  # EnactToM writes under <output-dir>/results
     if summ.exists():
         return {"cond": cond, "task": tid, "cached": True}
     out.mkdir(parents=True, exist_ok=True)
@@ -74,8 +74,8 @@ def run_one(args, cond: str, split: str, task: Path, gpu: str) -> dict:
 
 def summarize(args) -> None:
     rows = []
-    for f in Path(args.out, args.short).glob("*/*/*/benchmark_summary.json"):
-        cond, split, tid = f.parts[-4], f.parts[-3], f.parts[-2]
+    for f in Path(args.out, args.short).glob("*/*/*/results/benchmark_summary.json"):
+        cond, split, tid = f.parts[-5], f.parts[-4], f.parts[-3]
         for r in json.loads(f.read_text()).get("results", []):
             ev = r.get("evaluation") or {}
             rows.append({"cond": cond, "split": split, "task": tid, "category": r.get("category"),

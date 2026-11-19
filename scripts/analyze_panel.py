@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -160,6 +161,43 @@ def main() -> None:
     (GEN / "tab_panel.tex").write_text("\n".join(lines) + "\n")
     (GEN / "panel_macros.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in w.items()))
     print("wrote", GEN / "tab_panel.tex", GEN / "panel_macros.tex", GEN / "panel.csv")
+    figure(t)
+
+
+def figure(t: pd.DataFrame) -> None:
+    """Dumbbell per model: raw history (gray) -> ours (blue); best baseline as a hollow tick."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from make_figures import GRID, INK, INK2, save, style
+
+    style()
+    RAW, OURS = "#8a8984", "#2a78d6"
+    t = t.iloc[::-1]
+    labels = [f"{r['name']} ({r['note']})" if r["note"] else r["name"] for _, r in t.iterrows()]
+    y = np.arange(len(t))
+    fig, axes = plt.subplots(1, 2, figsize=(6.6, 0.2 * len(t) + 0.9), sharey=True,
+                             gridspec_kw={"width_ratios": [1.25, 1], "wspace": 0.08})
+    for ax, m, title in ((axes[0], "fam_error", "Belief error, family gold (%)"),
+                         (axes[1], "plan_as_fact", "Plan-as-fact rate (%)")):
+        raw, ours = 100 * t[f"raw_history_{m}"].to_numpy(), 100 * t[f"ours_{m}"].to_numpy()
+        best = 100 * t[[f"{c}_{m}" for c in BASELINES]].min(axis=1).to_numpy()
+        ax.hlines(y, np.minimum(raw, ours), np.maximum(raw, ours), color=GRID, lw=2, zorder=1)
+        ax.scatter(best, y, marker="|", s=40, color=INK2, lw=1, zorder=2, label="best baseline")
+        ax.scatter(raw, y, s=22, color=RAW, zorder=3, edgecolor="white", lw=0.6, label="raw history")
+        ax.scatter(ours, y, s=22, color=OURS, zorder=4, edgecolor="white", lw=0.6, label="ours")
+        ax.set_title(title, fontsize=8.5, color=INK, loc="left")
+        ax.set_xlim(left=0)
+        ax.grid(axis="y", visible=False)
+        # separate families
+        fam = t.family.to_numpy()
+        for i in range(1, len(fam)):
+            if fam[i] != fam[i - 1]:
+                ax.axhline(i - 0.5, color=GRID, lw=0.6)
+    axes[0].set_yticks(y, labels, fontsize=7)
+    axes[1].legend(loc="center right", fontsize=7, handletextpad=0.2)
+    save(fig, ROOT / "paper/figures", "fig_panel")
 
 
 if __name__ == "__main__":
