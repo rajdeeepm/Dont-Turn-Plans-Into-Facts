@@ -57,7 +57,7 @@ python scripts/analyze.py --models qwen7b,llama8b --split test     # -> outputs/
 ```
 
 ## Annotation (blind, two annotators)
-The 220-item sample is served as a private web page (built by `scripts/make_annotation_page.py`;
+The 50-item stratified sample (2 per factor combination + 6 high-load plan items; the same items for both annotators) is served as a private web page (built by `scripts/make_annotation_page.py`;
 the owner shares it with the two annotators as Contributors). Each annotator sees only the recipient's
 history, labels every partner message's speech act and the warranted answers, and their labels are
 private to them and the owner. Item ids are opaque; `annotations/item_map.json` maps them back to

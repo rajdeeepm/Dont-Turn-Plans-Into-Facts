@@ -63,30 +63,7 @@ def main() -> None:
     print("splits:", Counter(v.split for v in variants))
     print("acts:", Counter(v.factors.act_type for v in variants))
 
-    # Double-annotation sample: one variant per base (rotating through combos) + stratified extra.
-    rng = random.Random(args.seed)
-    by_base = {b.id: b for b in bases}
-    sample = []
-    for i, b in enumerate(bases):
-        vs = [v for v in variants if v.base_id == b.id]
-        sample.append(vs[i % len(vs)])
-    rest = [v for v in variants if v not in sample]
-    sample += rng.sample(rest, max(0, int(args.annot_frac * len(variants)) - len(sample)))
-    rng.shuffle(sample)
-    adir = Path("annotations")
-    adir.mkdir(exist_ok=True)
-    for annot in ("annotator1", "annotator2"):
-        with (adir / f"sheet_{annot}.csv").open("w", newline="") as fh:
-            wr = csv.writer(fh)
-            wr.writerow(["item", "recipient_history", "question_loc", "question_done", "act_types (one per message)",
-                         "loc_answer (yes/no/unknown)", "done_answer (yes/no/unknown)", "notes"])
-            for n, v in enumerate(sample):  # opaque ids (i001...) in sample order; variant ids would unblind
-                q = v.gold.probes
-                wr.writerow([f"i{n + 1:03d}", recipient_history(by_base[v.base_id], v), q["q_loc"].question,
-                             q["q_done"].question, "", "", "", ""])
-    with (adir / "sample_ids.txt").open("w") as fh:
-        fh.write("\n".join(v.id for v in sample) + "\n")
-    print(f"annotation sample: {len(sample)} items -> annotations/sheet_annotator{{1,2}}.csv")
+    # The annotation sample (same 50 items for both annotators) is built by scripts/make_annotation_page.py.
 
 
 if __name__ == "__main__":

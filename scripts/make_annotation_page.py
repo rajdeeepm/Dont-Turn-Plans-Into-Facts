@@ -30,10 +30,33 @@ def history(base, variant) -> list[dict]:
     return out
 
 
+def stratified_sample(variants: dict, high: dict, per_combo: int = 2, n_high: int = 6, seed: int = 595) -> list[str]:
+    """Same items for both annotators: `per_combo` low-load items for each of the 22 factor combinations
+    (all speech acts x outcomes x observations, each from a different base scenario), plus `n_high`
+    high-load plan-type items. Order is shuffled so neighbouring items do not share a combination."""
+    import random
+    rng = random.Random(seed)
+    by_combo: dict = {}
+    for v in variants.values():
+        f = v.factors
+        by_combo.setdefault((f.act_type, f.correction_kind, f.happened, f.observation), []).append(v.id)
+    ids = []
+    for combo in sorted(by_combo, key=str):
+        ids += rng.sample(sorted(by_combo[combo]), per_combo)
+    plan_high = sorted(v.id for v in high.values() if v.factors.act_type in ("intention", "prediction", "request"))
+    ids += rng.sample(plan_high, n_high)
+    rng.shuffle(ids)
+    return ids
+
+
 def main() -> None:
+    import csv
     bases = {b.id: b for b in load_jsonl(ROOT / "data/scenarios/bases.jsonl", BaseScenario)}
     variants = {v.id: v for v in load_jsonl(ROOT / "data/scenarios/variants.jsonl", Variant)}
-    ids = [x.strip() for x in (ROOT / "annotations/sample_ids.txt").read_text().splitlines() if x.strip()]
+    high = {v.id: v for v in load_jsonl(ROOT / "data/scenarios/variants_high.jsonl", Variant)}
+    ids = stratified_sample(variants, high)
+    (ROOT / "annotations/sample_ids.txt").write_text("\n".join(ids) + "\n")
+    variants.update(high)
     items, mapping = [], {}
     for n, vid in enumerate(ids):
         v = variants[vid]
@@ -46,6 +69,14 @@ def main() -> None:
     page = tmpl.replace("/*__ITEMS__*/[]", json.dumps(items, separators=(",", ":")))
     (ROOT / "annotations/annotate.html").write_text(page)
     (ROOT / "annotations/item_map.json").write_text(json.dumps(mapping, indent=0))
+    # Offline fallback sheets with the same opaque ids.
+    for annot in ("annotator1", "annotator2"):
+        with (ROOT / f"annotations/sheet_{annot}.csv").open("w", newline="") as fh:
+            wr = csv.writer(fh)
+            wr.writerow(["item", "recipient_history", "question_loc", "question_done", "act_types (one per message)",
+                         "loc_answer (yes/no/unknown)", "done_answer (yes/no/unknown)", "notes"])
+            for it in items:
+                wr.writerow([it["id"], "\n".join(x["t"] for x in it["h"]), it["ql"], it["qd"], "", "", "", ""])
     print(f"wrote annotations/annotate.html with {len(items)} items ({len(page) / 1e3:.0f} kB)")
 
 

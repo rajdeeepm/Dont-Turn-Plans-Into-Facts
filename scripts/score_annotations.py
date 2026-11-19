@@ -39,7 +39,8 @@ def body(path: Path) -> dict:
 
 def main(export: str) -> None:
     item_map = json.loads((ROOT / "annotations/item_map.json").read_text())
-    variants = {v.id: v for v in load_jsonl(ROOT / "data/scenarios/variants.jsonl", Variant)}
+    variants = {v.id: v for f in ("variants.jsonl", "variants_high.jsonl")
+                for v in load_jsonl(ROOT / f"data/scenarios/{f}", Variant)}
     annot: dict[str, dict[str, dict]] = {}
     for f in Path(export).glob("labels/*/items/*.json"):
         annot.setdefault(f.parent.parent.name, {})[f.stem] = body(f)
