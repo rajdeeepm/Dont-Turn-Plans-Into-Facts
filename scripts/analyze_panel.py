@@ -88,6 +88,10 @@ def main() -> None:
                "invalid": d.invalid.mean(), "n_probe_items": int((d.condition == "raw_history").sum())}
         for c in CONDS:
             dc = d[d.condition == c]
+            if len(dc) and dc.invalid.mean() > 0.5:  # this condition's prompt broke the model's output format
+                row.setdefault("format_failures", []).append(c)
+                d = d[d.condition != c]
+                dc = dc.iloc[0:0]
             for m in METRICS:
                 row[f"{c}_{m}"] = dc[m].mean() if len(dc) else np.nan
         for m in METRICS[:4]:
