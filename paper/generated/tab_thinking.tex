@@ -1,0 +1,15 @@
+\begin{tabular}{lrrrrrrrrrrrr}
+\toprule
+ & \multicolumn{6}{c}{Qwen3.5-9B} & \multicolumn{6}{c}{Gemma-4-12B} \\
+ & \multicolumn{2}{c}{PaF wording$\downarrow$} & \multicolumn{2}{c}{Success$\uparrow$} & \multicolumn{2}{c}{False done$\downarrow$} & \multicolumn{2}{c}{PaF wording$\downarrow$} & \multicolumn{2}{c}{Success$\uparrow$} & \multicolumn{2}{c}{False done$\downarrow$} \\
+Condition & off & on & off & on & off & on & off & on & off & on & off & on \\
+\midrule
+Raw history & 4.8 & 0.5 & 76.9 & 90.5 & 19.0 & 8.7 & 1.0 & 0.7 & 86.7 & 90.8 & 8.2 & 5.8 \\
+Speech-act prompt & 3.0 & 0.0 & 88.2 & 94.1 & 10.2 & 5.9 & 0.0 & 0.0 & 92.8 & 96.9 & 1.7 & 0.3 \\
+Tagged memory & 4.0 & 0.4 & 79.4 & 91.1 & 18.5 & 8.1 & 3.4 & 0.4 & 81.7 & 91.5 & 9.8 & 5.8 \\
+EVU prompt & 4.1 & 1.3 & 86.2 & 89.4 & 13.8 & 10.6 & 20.6 & 5.2 & 90.6 & 91.3 & 4.0 & 5.4 \\
+Coop.\ rules & 3.4 & 0.2 & 81.4 & 90.2 & 16.4 & 9.8 & 1.2 & 0.4 & 87.2 & 91.4 & 6.9 & 4.1 \\
+\textbf{Ours} & 0.2 & 0.0 & 86.0 & 99.5 & 11.8 & 0.5 & 0.0 & 0.0 & 92.6 & 100.0 & 4.7 & 0.0 \\
+\quad $-$ act types & 5.1 & 0.2 & 78.9 & 90.3 & 18.5 & 9.7 & 0.0 & 0.1 & 85.7 & 90.4 & 8.9 & 5.8 \\
+\bottomrule
+\end{tabular}
