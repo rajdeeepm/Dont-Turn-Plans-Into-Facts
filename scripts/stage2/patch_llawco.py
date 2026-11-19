@@ -57,8 +57,14 @@ def patch_openai_chat(root: Path) -> None:
 def patch_dialogue(root: Path, p2f_src: str) -> None:
     p = root / "habitat_llm/planner/roco_planner_comm.py"
     s = p.read_text()
-    if MARK in s:
+    v1 = '        if _os.getenv("P2F_SPEECH_ACTS") == "1":\n'
+    if MARK in s and v1 not in s:
         return
+    if MARK in s:  # upgrade the v1 hook (ours only) to the 3-condition hook
+        a = s.index("        " + MARK)
+        b = s.index('return self._p2f.render(events, getattr(self, "_p2f_entities", None))\n', a)
+        b = s.index("\n", b) + 1
+        s = s[:a] + s[b:]
     old = '''    @property
     def new_dialogue(self):
         """Returns a string listing the agent's unused dialogue history."""
@@ -68,16 +74,22 @@ def patch_dialogue(root: Path, p2f_src: str) -> None:
         """Returns a string listing the agent's unused dialogue history."""
         {MARK}
         import os as _os
-        if _os.getenv("P2F_SPEECH_ACTS") == "1":
+        _mode = _os.getenv("P2F_SPEECH_ACTS", "0")
+        if _mode in ("1", "ours", "prompt"):
             import sys as _sys
             if {p2f_src!r} not in _sys.path:
                 _sys.path.insert(0, {p2f_src!r})
-            from p2f.partnr.adapter import SpeechActDialogue
-            if not hasattr(self, "_p2f"):
-                self._p2f = SpeechActDialogue.from_env()
+            from p2f.partnr.adapter import REMINDER, SpeechActDialogue
             events = []
             while len(self.speech_events_history) > 0:
                 events.append(self.speech_events_history.pop(0))
+            if _mode == "prompt":  # prompt-only control: stock rendering + one fixed reminder
+                if not events:
+                    return "Empty."
+                return "\\n".join(f"Step {{e['step']}}, {{e['source']}}:\\"\\"{{e['content']}}\\"\\"" for e in events) \\
+                    + "\\n" + REMINDER
+            if not hasattr(self, "_p2f"):
+                self._p2f = SpeechActDialogue.from_env()
             return self._p2f.render(events, getattr(self, "_p2f_entities", None))
 '''
     assert old in s, "new_dialogue signature changed; update the patch"
