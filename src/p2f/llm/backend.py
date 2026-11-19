@@ -191,4 +191,6 @@ def make_llm(short: str, base_url: str, cache_dir: str | Path = ".cache", thinki
     name = short + ("-think" if thinking else "") + ("" if guided or thinking else "-free") + (f"-s{seed}" if seed else "")
     # One SQLite file per configuration: concurrent writers to one file over NFS can corrupt it.
     return OpenAICompatLLM(model, base_url=base_url, cache_path=Path(cache_dir) / f"{cache_name or name}.sqlite",
-                           name=name, thinking=think, guided=guided, seed=seed)
+                           name=name, thinking=think, guided=guided, seed=seed,
+                           # a thinking call can generate ~6k tokens; under 96-way concurrency that exceeds 120 s
+                           timeout=float(os.environ.get("P2F_TIMEOUT", 900 if thinking else 120)))

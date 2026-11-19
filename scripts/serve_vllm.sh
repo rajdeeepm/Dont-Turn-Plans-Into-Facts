@@ -13,6 +13,7 @@ PORT=${PORT:-8000}
 MEM=${MEM:-0.35}   # 0.35 x 96 GB ~ 34 GB: weights (~16 GB) + KV cache for many parallel requests
 ROOT=${ROOT:-/mnt/brain5/scratch/$USER/cse595_project}
 export CUDA_VISIBLE_DEVICES=$GPU OMP_NUM_THREADS=6 MKL_NUM_THREADS=6 HF_HOME="$ROOT/hf"
+export PATH="$ROOT/.venv/bin:$PATH"   # JIT kernels (e.g. gpt-oss) need ninja from the venv
 "$ROOT/.venv/bin/vllm" serve "$MODEL" \
   --host 127.0.0.1 --port "$PORT" \
   --gpu-memory-utilization "$MEM" \

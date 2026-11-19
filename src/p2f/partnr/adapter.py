@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, field
 
 ACTS = ["report", "intention", "prediction", "request", "inference", "correction"]
@@ -28,7 +29,7 @@ LABEL = {
     "correction": "CORRECTION (overrides the partner's earlier statement)",
 }
 
-SYSTEM = """You analyze messages between two household robots cooperating on a rearrangement task.
+SYSTEM = """You analyze messages between household robots cooperating on a rearrangement task.
 For each message, identify the main speech act and the proposition it is about.
 Act types: report (states as fact that an action was completed or a state holds), intention (the speaker
 commits to doing something themselves), prediction (forecasts a future state without committing), request
@@ -43,6 +44,15 @@ def _schema(entities: list[str] | None) -> dict:
             "required": ["act_type", "object", "location", "corrects_previous"],
             "properties": {"act_type": {"type": "string", "enum": ACTS}, "object": ent, "location": ent,
                            "corrects_previous": {"type": "boolean"}}}
+
+
+def same_entity(a: str, b: str) -> bool:
+    """'fridge' ~ 'fridge_84' ~ 'the fridge': simulator instance ids vs. names used in dialogue."""
+    def norm(x: str) -> str:
+        x = re.sub(r"_\d+$", "", str(x).strip().lower()).replace("_", " ")
+        return re.sub(r"^(the|a|an) ", "", x)
+    a, b = norm(a), norm(b)
+    return a not in ("", "none") and b not in ("", "none") and (a == b or a in b or b in a)
 
 
 @dataclass
@@ -98,7 +108,7 @@ class SpeechActDialogue:
         rec = self.parse(source, text, entities)
         if rec.get("corrects_previous") or rec["act_type"] == "correction":
             for e in reversed(self.ledger):
-                if e.source == source and e.status == "active" and e.object == rec.get("object"):
+                if e.source == source and e.status == "active" and same_entity(e.object, rec.get("object", "")):
                     e.status = "retracted"
                     break
         entry = LedgerEntry(step, source, text, rec["act_type"], str(rec.get("object", "none")),
@@ -106,7 +116,7 @@ class SpeechActDialogue:
         # A report about an object fulfils the speaker's earlier plan about it.
         if entry.act == "report":
             for e in self.ledger:
-                if e.source == source and e.object == entry.object and e.act in ("intention", "prediction") \
+                if e.source == source and same_entity(e.object, entry.object) and e.act in ("intention", "prediction") \
                         and e.status == "active":
                     e.status = "retracted"
         self.ledger.append(entry)
@@ -120,15 +130,43 @@ class SpeechActDialogue:
         for ev in events:
             e = self.add(int(ev["step"]), str(ev["source"]), str(ev["content"]), entities)
             lines.append(f"Step {e.step}, {e.source}:\"\"{e.text}\"\"  [speech act: {LABEL[e.act]}]")
+        lines += [l.replace("Teammate", "Partner") for l in self.ledger_lines()]
+        return "\n".join(lines)
+
+    def render_messages(self, msgs: list[dict], step: int = 0, entities: list[str] | None = None) -> str:
+        """EnactToM format. msgs: [{'from': uid, 'message': text}] newly delivered to one agent."""
+        lines = []
+        for m in msgs:
+            src = f"Agent_{m['from']}"
+            e = self.add(step, src, str(m["message"]), entities)
+            lines.append(f"{src} said: {e.text}  [speech act: {LABEL[e.act]}]")
+        lines += self.ledger_lines()
+        return "\n".join(lines)
+
+    def ledger_lines(self) -> list[str]:
         pending = [e for e in self.ledger if e.status == "active" and e.act in ("intention", "prediction")]
         reqs = [e for e in self.ledger if e.status == "active" and e.act == "request"]
         reports = [e for e in self.ledger if e.status == "active" and e.act in ("report", "correction")]
-        lines.append("Partner plans NOT yet done (do not treat as facts; if still pending when you are free, "
-                     "ask or do it yourself): " + ("; ".join(f"{e.source}: {e.text}" for e in pending) or "none"))
-        lines.append("Requests addressed to you: " + ("; ".join(f"{e.source}: {e.text}" for e in reqs) or "none"))
-        lines.append("Partner reports you have not verified yourself (check before declaring the task done): "
-                     + ("; ".join(f"{e.source}: {e.text}" for e in reports) or "none"))
-        return "\n".join(lines)
+        return [
+            "Teammate plans NOT yet done (do not treat as facts; if still pending when you are free, "
+            "ask or do it yourself): " + ("; ".join(f"{e.source}: {e.text}" for e in pending) or "none"),
+            "Requests addressed to you: " + ("; ".join(f"{e.source}: {e.text}" for e in reqs) or "none"),
+            "Teammate reports you have not verified yourself (check before relying on them or declaring "
+            "the task done): " + ("; ".join(f"{e.source}: {e.text}" for e in reports) or "none")]
 
     def reset(self) -> None:
         self.ledger.clear()
+
+
+REMINDER = ("(Note: teammates' messages may be plans, predictions, requests or unverified claims; "
+            "a stated plan is not a completed action.)")
+
+
+def render_enacttom(store: dict, uid, msgs: list[dict], mode: str) -> str:
+    """EnactToM conditions for one receiving agent. `store` persists per planner (one ledger per uid).
+    mode: "ours"/"1" = typed speech acts + ledger; "prompt" = stock text + a fixed reminder."""
+    if mode == "prompt":
+        return "\n".join(f"Agent_{m['from']} said: {m['message']}" for m in msgs) + "\n" + REMINDER
+    if uid not in store:
+        store[uid] = SpeechActDialogue.from_env()
+    return store[uid].render_messages(msgs)

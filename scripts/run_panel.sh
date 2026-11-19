@@ -18,6 +18,9 @@ for short in "$@"; do
     *) X='' ;;
   esac
   case "$short" in r1_*|gptoss_*) MODE="--thinking"; LEN=16384 ;; *) MODE="--no-guided"; LEN=8192 ;; esac
+  case "$short" in olmo2_*) LEN=4096 ;; esac   # OLMo-2 has a 4k context
+  # models whose free-form output is not parseable JSON run with the grammar (the main protocol)
+  case "$short" in granite*) MODE="" ;; esac
   [ "$TP" -gt 1 ] && X="$X --tensor-parallel-size $TP"
   echo "[$(date)] PANEL $short ($hf) on GPU $GPU:$PORT mode=$MODE"
   sess="panel_srv_$PORT"
