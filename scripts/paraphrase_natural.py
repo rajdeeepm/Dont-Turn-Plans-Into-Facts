@@ -40,10 +40,19 @@ ACT_DESC = {
 }
 PROMPT = """Rewrite this message that one household robot sent to its teammate, the way a person would say it in a quick
 casual chat. Use your own words and sentence structure; vary the phrasing freely.
-Rules: keep exactly the same meaning -- it must still be {desc}. Mention {names} using exactly those names.
+Its meaning: {meaning}
+Rules: keep exactly this meaning -- it must still be {desc}. Mention {names} using exactly those names.
 Do not add or remove information. Output only the rewritten message, nothing else.
 
 Message: "{text}" """
+MEANING = {  # from the gold record; makes the role of the location explicit (destination vs. current place)
+    "report": "the {o} is now at the {l} -- the speaker says this is already done.",
+    "intention": "the speaker themselves will put the {o} at the {l}; the {l} is where the {o} will END UP (not done yet).",
+    "prediction": "the {o} will end up at the {l}; a forecast -- the speaker does not promise to do it.",
+    "request": "the speaker asks the listener to put the {o} at the {l}; the {l} is where it should END UP.",
+    "inference": "the speaker guesses (not sure) that the {o} is at the {l}.",
+    "correction": "it corrects an earlier message; after the correction the {o} is (still) at the {l}.",
+}
 MSG_RE = re.compile(r'New message from Agent (\S+) at step (\d+): "(.*)"$', re.S)
 
 
@@ -69,7 +78,10 @@ def collect_train() -> None:
         if text in seen:
             continue
         seen.add(text)
-        out.append({"text": text, "act": ex["meta"]["act"], "names": must_names(text, objs + recs)})
+        nr = json.loads(ex["messages"][2]["content"])["new_record"] or {}
+        out.append({"text": text, "act": ex["meta"]["act"], "names": must_names(text, objs + recs),
+                    "object": None if nr.get("object") in (None, "none") else nr["object"],
+                    "location": None if nr.get("location") in (None, "none") else nr["location"]})
     _write(NAT / "train_msgs.jsonl", out)
 
 
@@ -90,15 +102,21 @@ def collect_test() -> None:
                 if st.args[0] in seen:
                     continue
                 seen.add(st.args[0])
-                out.append({"text": st.args[0], "act": rec.act_type, "names": must_names(st.args[0], ents)})
+                out.append({"text": st.args[0], "act": rec.act_type, "names": must_names(st.args[0], ents),
+                            "object": _h(rec.object) or None, "location": _h(rec.location) or None})
     _write(NAT / "test_msgs.jsonl", out)
 
 
 # ------------------------------------------------------------------ rewrite
 def valid(p: str, item: dict) -> bool:
     p_l = p.lower()
-    return (8 <= len(p) <= 240 and "\n" not in p and p_l != item["text"].lower()
-            and all(n.lower() in p_l for n in item["names"]))
+    ok = (8 <= len(p) <= 240 and "\n" not in p and p_l != item["text"].lower()
+          and all(n.lower() in p_l for n in item["names"]))
+    loc = (item.get("location") or "").lower()
+    if ok and loc and item["act"] in ("intention", "request", "prediction", "report"):
+        # the location is the object's destination / current place, never where it is taken from
+        ok = not re.search(rf"\bfrom (the |that |this )?{re.escape(loc)}\b", p_l)
+    return ok
 
 
 def run(which: str, url: str, model: str, n: int, workers: int, temperature: float) -> None:
@@ -112,7 +130,11 @@ def run(which: str, url: str, model: str, n: int, workers: int, temperature: flo
 
     def one(it: dict) -> dict:
         names = " and ".join(f'"{x}"' for x in it["names"]) or "the same things"
-        msg = PROMPT.format(desc=ACT_DESC[it["act"]], names=names, text=it["text"])
+        if it.get("object") and it.get("location"):
+            meaning = MEANING[it["act"]].format(o=it["object"], l=it["location"])
+        else:
+            meaning = ACT_DESC[it["act"]] + "."
+        msg = PROMPT.format(meaning=meaning, desc=ACT_DESC[it["act"]], names=names, text=it["text"])
         good = []
         for attempt in range(3):
             try:
@@ -134,6 +156,7 @@ def run(which: str, url: str, model: str, n: int, workers: int, temperature: flo
     with ThreadPoolExecutor(workers) as ex, out_path.open("a") as fh:
         for i, res in enumerate(ex.map(one, todo), 1):
             fh.write(json.dumps(res) + "\n")
+            fh.flush()
             if i % 500 == 0:
                 print(f"{i}/{len(todo)}", flush=True)
     rows = [json.loads(l) for l in out_path.open()]
