@@ -47,3 +47,11 @@ def test_protocol_filler_is_not_typed():
     out = d.render([{"step": 1, "source": "task giver", "content": "I am listening."},
                     {"step": 2, "source": "task giver", "content": "I'll put the box on the bench."}])
     assert len(d.ledger) == 1 and "I am listening." in out.splitlines()[0] and "speech act" not in out.splitlines()[0]
+
+
+def test_ledger_repeated_only_when_changed():
+    d = scripted([rec("intention", "box", "bench")])
+    first = d.render([{"step": 1, "source": "task giver", "content": "I'll put the box on the bench."}])
+    again = d.render([{"step": 3, "source": "task giver", "content": "I am listening."}])
+    assert "Partner plans NOT yet done" in first and "Partner plans NOT yet done" not in again
+    assert "unchanged since your last update" in again

@@ -78,6 +78,7 @@ class SpeechActDialogue:
     api_key: str = "EMPTY"
     ledger: list[LedgerEntry] = field(default_factory=list)
     _client: object = None
+    _last_ledger: list = field(default_factory=list)
 
     @classmethod
     def from_env(cls) -> "SpeechActDialogue":
@@ -138,7 +139,14 @@ class SpeechActDialogue:
                 continue
             e = self.add(int(ev["step"]), str(ev["source"]), str(ev["content"]), entities)
             lines.append(f"Step {e.step}, {e.source}:\"\"{e.text}\"\"  [speech act: {LABEL[e.act]}]")
-        lines += [l.replace("Teammate", "Partner") for l in self.ledger_lines()]
+        ledger = [l.replace("Teammate", "Partner") for l in self.ledger_lines()]
+        # planners that append each dialogue rendering to a growing prompt (RoCo) would otherwise
+        # accumulate identical copies of the ledger: repeat it only when it changed
+        if ledger == self._last_ledger:
+            lines.append("(Partner plans, requests and unverified reports: unchanged since your last update.)")
+        else:
+            lines += ledger
+            self._last_ledger = ledger
         return "\n".join(lines)
 
     def render_messages(self, msgs: list[dict], step: int = 0, entities: list[str] | None = None) -> str:
@@ -164,6 +172,7 @@ class SpeechActDialogue:
 
     def reset(self) -> None:
         self.ledger.clear()
+        self._last_ledger = []
 
 
 REMINDER = ("(Note: teammates' messages may be plans, predictions, requests or unverified claims; "
