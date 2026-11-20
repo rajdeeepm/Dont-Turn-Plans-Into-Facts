@@ -88,10 +88,14 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
 
 
 def summarize(args) -> None:
-    rows = []
+    rows, errors = [], {}
     for log in Path(args.out, args.short).glob("*/*/run.log"):
         cond = log.parts[-3]
-        for ep, m in parse_log(log.read_text(errors="replace")).items():
+        text = log.read_text(errors="replace")
+        # episodes that crashed (e.g. context overflow) print this and are skipped: report per condition,
+        # since a condition-dependent crash rate would bias the comparison
+        errors[cond] = errors.get(cond, 0) + text.count("An error occurred while running the episode")
+        for ep, m in parse_log(text).items():
             rows.append({"cond": cond, "episode": ep, "success": m.get("task_state_success"),
                          "progress": m.get("task_percent_complete")})
     Path(args.out, args.short, "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
@@ -103,6 +107,7 @@ def summarize(args) -> None:
         p = [r["progress"] for r in rs if r["progress"] is not None]
         print(f"{args.short} {cond}: n={len(rs)} success={sum(s) / max(1, len(s)):.3f} "
               f"progress={sum(p) / max(1, len(p)):.3f}")
+    print("episode errors by condition:", errors)
     common = set.intersection(*[{r["episode"] for r in rs} for rs in by.values()]) if by else set()
     print(f"episodes finished under every condition: {len(common)}")
 

@@ -12,12 +12,15 @@ L="$ROOT/logs"
 start() { tmux has-session -t "$1" 2>/dev/null || tmux new-session -d -s "$1" "$2"; }
 up() { echo "until curl -s -o /dev/null -w %{http_code} 127.0.0.1:$1/v1/models | grep -q 200; do sleep 20; done"; }
 
-start vllm_qwen_think2 "GPU=4 PORT=8012 MODEL=Qwen/Qwen3.5-9B MEM=0.88 MAXSEQ=256 MAXLEN=12288 EXTRA='--limit-mm-per-prompt {\"image\":0,\"video\":0}' bash scripts/serve_vllm.sh"
-start vllm_enact_gemma "GPU=5 PORT=8030 MODEL=google/gemma-4-12B-it MEM=0.85 MAXSEQ=192 MAXLEN=16384 EXTRA='--limit-mm-per-prompt {\"image\":0,\"audio\":0}' bash scripts/serve_vllm.sh"
+start vllm_qwen_pd "GPU=4 PORT=8012 MODEL=Qwen/Qwen3.5-9B MEM=0.85 MAXSEQ=128 MAXLEN=32768 EXTRA='--limit-mm-per-prompt {\"image\":0,\"video\":0}' bash scripts/serve_vllm.sh"
+start vllm_gemma_pd "GPU=5 PORT=8030 MODEL=google/gemma-4-12B-it MEM=0.85 MAXSEQ=128 MAXLEN=32768 EXTRA='--limit-mm-per-prompt {\"image\":0,\"audio\":0}' bash scripts/serve_vllm.sh"
 
 start enact_qwen_all "$(up 8012); python3 scripts/stage2/run_enacttom.py --model Qwen/Qwen3.5-9B --short qwen35_9b --port 8012 --gpus 4 --workers 24 --subset all 2>&1 | tee -a $L/enact_qwen35_9b.log"
 start enact_gemma_all "$(up 8030); python3 scripts/stage2/run_enacttom.py --model google/gemma-4-12B-it --short gemma4_12b --port 8030 --gpus 5 --workers 24 --subset all 2>&1 | tee -a $L/enact_gemma4_12b.log"
 
+# PARTNR-Dialog (restored) Stage 2: 150 val_mini episodes x raw/prompt/ours (32k context: RoCo prompts grow)
+start pd_qwen "$(up 8012); python3 scripts/stage2/run_partnr_dialog.py --model Qwen/Qwen3.5-9B --short qwen35_9b --port 8012 --gpus 4 --workers 12 --split val_mini --n 150 --chunk 5 2>&1 | tee -a $L/pd_qwen35_9b.log"
+start pd_gemma "$(up 8030); python3 scripts/stage2/run_partnr_dialog.py --model google/gemma-4-12B-it --short gemma4_12b --port 8030 --gpus 5 --workers 12 --split val_mini --n 150 --chunk 5 2>&1 | tee -a $L/pd_gemma4_12b.log"
 S=simtom_prompt
 for m in "qwen35_9b 8012" "gemma4_12b 8030"; do
   set -- $m
