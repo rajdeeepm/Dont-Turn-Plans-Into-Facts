@@ -55,6 +55,11 @@ def same_entity(a: str, b: str) -> bool:
     return a not in ("", "none") and b not in ("", "none") and (a == b or a in b or b in a)
 
 
+# Fixed utterances the dialogue protocol itself emits (RoCo's listening turns); they carry no content,
+# so they are shown untyped and kept out of the ledger.
+PROTOCOL_FILLERS = {"i am listening", "i'm listening"}
+
+
 @dataclass
 class LedgerEntry:
     step: int
@@ -128,6 +133,9 @@ class SpeechActDialogue:
             return "Empty."
         lines = []
         for ev in events:
+            if str(ev["content"]).strip().lower().rstrip(".") in PROTOCOL_FILLERS:  # RoCo turn-taking token
+                lines.append(f"Step {ev['step']}, {ev['source']}:\"\"{ev['content']}\"\"")
+                continue
             e = self.add(int(ev["step"]), str(ev["source"]), str(ev["content"]), entities)
             lines.append(f"Step {e.step}, {e.source}:\"\"{e.text}\"\"  [speech act: {LABEL[e.act]}]")
         lines += [l.replace("Teammate", "Partner") for l in self.ledger_lines()]

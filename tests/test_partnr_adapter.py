@@ -40,3 +40,10 @@ def test_correction_retracts_only_same_speaker():
 def test_prompt_condition_is_stock_text_plus_reminder():
     out = render_enacttom({}, 0, [{"from": 2, "message": "I'll grab it."}], "prompt")
     assert out.startswith("Agent_2 said: I'll grab it.\n(Note:")
+
+
+def test_protocol_filler_is_not_typed():
+    d = scripted([rec("intention", "box", "bench")])
+    out = d.render([{"step": 1, "source": "task giver", "content": "I am listening."},
+                    {"step": 2, "source": "task giver", "content": "I'll put the box on the bench."}])
+    assert len(d.ledger) == 1 and "I am listening." in out.splitlines()[0] and "speech act" not in out.splitlines()[0]
