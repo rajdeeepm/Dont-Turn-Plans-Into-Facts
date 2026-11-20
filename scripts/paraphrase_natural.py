@@ -61,8 +61,15 @@ def _h(x: str | None) -> str:
 
 
 def must_names(text: str, entities: list[str]) -> list[str]:
-    t = text.lower()
-    return sorted({_h(e) for e in entities if _h(e).lower() in t}, key=len, reverse=True)
+    """Entity names the message actually mentions, as whole words; a name that only occurs inside a longer
+    matched name ("book" in "notebook") is not a mention."""
+    t, found = text.lower(), []
+    for name in sorted({_h(e).lower() for e in entities}, key=len, reverse=True):
+        pat = rf"\b{re.escape(name)}\b"
+        if re.search(pat, t):
+            found.append(name)
+            t = re.sub(pat, " ", t)
+    return found
 
 
 # ------------------------------------------------------------------ collect
@@ -111,7 +118,7 @@ def collect_test() -> None:
 def valid(p: str, item: dict) -> bool:
     p_l = p.lower()
     ok = (8 <= len(p) <= 240 and "\n" not in p and p_l != item["text"].lower()
-          and all(n.lower() in p_l for n in item["names"]))
+          and all(re.search(rf"\b{re.escape(n.lower())}\b", p_l) for n in item["names"]))
     loc = (item.get("location") or "").lower()
     if ok and loc and item["act"] in ("intention", "request", "prediction", "report"):
         # the location is the object's destination / current place, never where it is taken from
@@ -141,7 +148,9 @@ def run(which: str, url: str, model: str, n: int, workers: int, temperature: flo
                 r = client.chat.completions.create(
                     model=model, messages=[{"role": "user", "content": msg}], n=n + 2, temperature=temperature,
                     top_p=0.95, max_tokens=90, seed=attempt,
-                    extra_body={"chat_template_kwargs": {"enable_thinking": False}})
+                    # Mistral tokenizers reject chat_template kwargs (and have no thinking mode anyway)
+                    extra_body={} if "mistral" in model.lower() else
+                    {"chat_template_kwargs": {"enable_thinking": False}})
             except Exception as e:  # server hiccup
                 print("retry", type(e).__name__, flush=True)
                 continue
