@@ -83,6 +83,11 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
            "evaluation.agents.agent_0.planner.plan_config.constrained_generation=False",
            "evaluation.agents.agent_1.planner.plan_config.constrained_generation=False",
            f"habitat.simulator.habitat_sim_v0.gpu_device_id={gpu}",
+           # habitat's defaults shuffle episodes, group them by scene and switch scenes after 10k sim steps, so
+           # start_id/end_id would select a step-count-dependent (hence condition-dependent) set of episodes
+           "habitat.environment.iterator_options.shuffle=False",
+           "habitat.environment.iterator_options.group_by_scene=False",
+           "habitat.environment.iterator_options.max_scene_repeat_steps=-1",
            f"hydra.run.dir={out}", f"evaluation.start_id={sid}", f"evaluation.end_id={eid}"]
     with open(log, "w") as f:
         try:
@@ -108,6 +113,11 @@ def summarize(args) -> None:
     by = {}
     for r in rows:
         by.setdefault(r["cond"], []).append(r)
+    for cond, rs in by.items():  # each episode must run once per condition (fixed iteration order)
+        eps = [r["episode"] for r in rs]
+        dup = sorted({e for e in eps if eps.count(e) > 1})
+        if dup:
+            print(f"WARNING {cond}: {len(eps) - len(set(eps))} repeated episodes, e.g. {dup[:5]}")
     for cond, rs in sorted(by.items()):
         s = [r["success"] for r in rs if r["success"] is not None]
         p = [r["progress"] for r in rs if r["progress"] is not None]

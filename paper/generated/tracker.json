@@ -1,0 +1,410 @@
+{
+ "dev_seen_wording/rules": {
+  "all": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2880
+  },
+  "report": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 1140
+  },
+  "intention": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 900
+  },
+  "prediction": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 120
+  },
+  "inference": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  },
+  "correction": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  }
+ },
+ "dev_seen_wording/tpl": {
+  "all": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2880
+  },
+  "report": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 1140
+  },
+  "intention": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 900
+  },
+  "prediction": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 120
+  },
+  "inference": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  },
+  "correction": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  }
+ },
+ "dev_unseen_wording/rules": {
+  "all": {
+   "exact": 0.9865,
+   "record": 0.9865,
+   "world": 0.9865,
+   "updates": 1.0,
+   "n": 2880
+  },
+  "report": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 1140
+  },
+  "intention": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 900
+  },
+  "prediction": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 120
+  },
+  "inference": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  },
+  "correction": {
+   "exact": 0.8375,
+   "record": 0.8375,
+   "world": 0.8375,
+   "updates": 1.0,
+   "n": 240
+  }
+ },
+ "dev_unseen_wording/tpl": {
+  "all": {
+   "exact": 0.933,
+   "record": 0.933,
+   "world": 0.9431,
+   "updates": 1.0,
+   "n": 2880
+  },
+  "report": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 1140
+  },
+  "intention": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 900
+  },
+  "prediction": {
+   "exact": 0.8792,
+   "record": 0.8792,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 120
+  },
+  "inference": {
+   "exact": 0.5083,
+   "record": 0.5083,
+   "world": 0.5083,
+   "updates": 1.0,
+   "n": 240
+  },
+  "correction": {
+   "exact": 0.8083,
+   "record": 0.8083,
+   "world": 0.8083,
+   "updates": 1.0,
+   "n": 240
+  }
+ },
+ "test_templates/rules": {
+  "all": {
+   "exact": 0.9852,
+   "record": 0.9852,
+   "world": 0.9852,
+   "updates": 1.0,
+   "n": 6676
+  },
+  "report": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2616
+  },
+  "intention": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2100
+  },
+  "prediction": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 560
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 280
+  },
+  "inference": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 560
+  },
+  "correction": {
+   "exact": 0.8232,
+   "record": 0.8232,
+   "world": 0.8232,
+   "updates": 1.0,
+   "n": 560
+  }
+ },
+ "test_templates/tpl": {
+  "all": {
+   "exact": 0.938,
+   "record": 0.938,
+   "world": 0.9483,
+   "updates": 1.0,
+   "n": 6676
+  },
+  "report": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2616
+  },
+  "intention": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2100
+  },
+  "prediction": {
+   "exact": 0.8768,
+   "record": 0.8768,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 560
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 280
+  },
+  "inference": {
+   "exact": 0.5839,
+   "record": 0.5839,
+   "world": 0.5839,
+   "updates": 1.0,
+   "n": 560
+  },
+  "correction": {
+   "exact": 0.8,
+   "record": 0.8,
+   "world": 0.8,
+   "updates": 1.0,
+   "n": 560
+  }
+ },
+ "test_natural/rules": {
+  "all": {
+   "exact": 0.9969,
+   "record": 0.9969,
+   "world": 0.9969,
+   "updates": 1.0,
+   "n": 6676
+  },
+  "report": {
+   "exact": 0.9939,
+   "record": 0.9939,
+   "world": 0.9939,
+   "updates": 1.0,
+   "n": 2616
+  },
+  "intention": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2100
+  },
+  "prediction": {
+   "exact": 0.9946,
+   "record": 0.9946,
+   "world": 0.9946,
+   "updates": 1.0,
+   "n": 560
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 280
+  },
+  "inference": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 560
+  },
+  "correction": {
+   "exact": 0.9964,
+   "record": 0.9964,
+   "world": 0.9964,
+   "updates": 1.0,
+   "n": 560
+  }
+ },
+ "test_natural/tpl": {
+  "all": {
+   "exact": 0.9061,
+   "record": 0.9061,
+   "world": 0.9417,
+   "updates": 1.0,
+   "n": 6676
+  },
+  "report": {
+   "exact": 0.9954,
+   "record": 0.9954,
+   "world": 0.9954,
+   "updates": 1.0,
+   "n": 2616
+  },
+  "intention": {
+   "exact": 0.9086,
+   "record": 0.9086,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2100
+  },
+  "prediction": {
+   "exact": 0.4518,
+   "record": 0.4518,
+   "world": 0.5339,
+   "updates": 1.0,
+   "n": 560
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 280
+  },
+  "inference": {
+   "exact": 0.9661,
+   "record": 0.9661,
+   "world": 0.9661,
+   "updates": 1.0,
+   "n": 560
+  },
+  "correction": {
+   "exact": 0.8268,
+   "record": 0.8268,
+   "world": 0.8268,
+   "updates": 1.0,
+   "n": 560
+  }
+ }
+}
