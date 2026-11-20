@@ -76,6 +76,8 @@ def main() -> None:
     from huggingface_hub import snapshot_download
     src = Path(snapshot_download(args.base, local_files_only=True))
     for f in src.glob("*.json"):
+        if f.name.endswith(".index.json"):  # the base's shard index would point at shards the merge did not write
+            continue
         if not (out / f.name).exists():
             shutil.copy(f, out / f.name)
     print("merged model ->", out)
