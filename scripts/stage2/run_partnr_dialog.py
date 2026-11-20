@@ -67,6 +67,8 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
     log = out / "run.log"
     if log.exists() and "Metrics Across All Runs" in log.read_text(errors="replace"):
         return {"cond": cond, "chunk": (sid, eid), "cached": True}
+    if args.skip_started and log.exists():  # another driver (second server replica) owns this chunk
+        return {"cond": cond, "chunk": (sid, eid), "skipped": "started elsewhere"}
     out.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, MAMBA_ROOT_PREFIX=str(ROOT / "stage2/mamba"), OMP_NUM_THREADS="6", MKL_NUM_THREADS="6",
                LD_PRELOAD=":".join(f"{SYS_GL}/{l}" for l in
@@ -143,12 +145,18 @@ def main() -> None:
     ap.add_argument("--timeout", type=int, default=4 * 3600)
     ap.add_argument("--out", default=str(ROOT / "stage2/results_dialog"))
     ap.add_argument("--summary", action="store_true")
+    # a second driver on a second server replica: take chunks from the end, starting at --from-episode
+    ap.add_argument("--from-episode", type=int, default=0)
+    ap.add_argument("--reverse", action="store_true")
+    ap.add_argument("--skip-started", action="store_true", help="leave chunks whose log already exists")
     args = ap.parse_args()
     if args.summary:
         return summarize(args)
     total = n_episodes(args.split)
     n = min(args.n or total, total)
-    chunks = [(s, min(s + args.chunk, n)) for s in range(0, n, args.chunk)]
+    chunks = [(s, min(s + args.chunk, n)) for s in range(0, n, args.chunk) if s >= args.from_episode]
+    if args.reverse:
+        chunks = chunks[::-1]
     gpus = args.gpus.split(",")
     jobs = [(c, s, e) for s, e in chunks for c in args.conditions.split(",")]  # interleaved: paired early
     print(f"{len(jobs)} jobs: {n} of {total} {args.split} episodes x {args.conditions}, chunks of {args.chunk}, "
