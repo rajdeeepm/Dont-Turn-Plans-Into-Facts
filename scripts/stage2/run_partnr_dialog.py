@@ -30,6 +30,7 @@ LLAWCO = ROOT / "stage2/llawco/LLawCo_partnr"
 MM = ROOT / "stage2/bin/micromamba"
 SYS_GL = "/lib/x86_64-linux-gnu"
 EP = re.compile(r"Metrics For Run 0 Episode (\d+):")
+SKIP = re.compile(r"Skipping evaluating episode: (\d+)")
 MET = re.compile(r"(task_percent_complete|task_state_success): ([0-9.]+)")
 
 
@@ -43,6 +44,11 @@ def parse_log(text: str) -> dict[int, dict]:
     out, cur = {}, None
     for line in text.splitlines():
         line = re.sub(r"\x1b\[[0-9;]*m", "", line)
+        m = SKIP.search(line)
+        if m:  # the planner crashed on the model's own output (bad node name, ...): a failed episode
+            out[int(m.group(1))] = {"task_state_success": 0.0, "crashed": True}
+            cur = None
+            continue
         m = EP.search(line)
         if m:
             cur = int(m.group(1))
@@ -97,7 +103,7 @@ def summarize(args) -> None:
         errors[cond] = errors.get(cond, 0) + text.count("An error occurred while running the episode")
         for ep, m in parse_log(text).items():
             rows.append({"cond": cond, "episode": ep, "success": m.get("task_state_success"),
-                         "progress": m.get("task_percent_complete")})
+                         "progress": m.get("task_percent_complete"), "crashed": bool(m.get("crashed"))})
     Path(args.out, args.short, "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     by = {}
     for r in rows:
@@ -105,8 +111,9 @@ def summarize(args) -> None:
     for cond, rs in sorted(by.items()):
         s = [r["success"] for r in rs if r["success"] is not None]
         p = [r["progress"] for r in rs if r["progress"] is not None]
-        print(f"{args.short} {cond}: n={len(rs)} success={sum(s) / max(1, len(s)):.3f} "
-              f"progress={sum(p) / max(1, len(p)):.3f}")
+        crashed = sum(r["crashed"] for r in rs)
+        print(f"{args.short} {cond}: n={len(rs)} success={sum(s) / max(1, len(s)):.3f} (crashed episodes count as "
+              f"failures; {crashed} crashed) progress={sum(p) / max(1, len(p)):.3f} (completed episodes)")
     print("episode errors by condition:", errors)
     common = set.intersection(*[{r["episode"] for r in rs} for rs in by.values()]) if by else set()
     print(f"episodes finished under every condition: {len(common)}")
