@@ -32,14 +32,30 @@ from p2f.sim.world import Action
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def items(families: tuple[int, ...], seed: int = 0) -> list[dict]:
-    """One item per partner message: state before (object), message, gold change, scene names."""
-    rng, out = random.Random(seed), []
+def _dev_variants(families: tuple[int, ...], seed: int = 0):
+    rng = random.Random(seed)
     for base in (b for b in load_jsonl(ROOT / "data/scenarios/bases.jsonl", BaseScenario) if b.split == "dev"):
-        objects, recs = sorted(base.layout.objects), [r.name for r in base.layout.receptacles]
         for load in ("low", "high"):
             for combo in VALID_COMBOS:
-                v = build_variant(base, combo, rng.choice(families), load=load)
+                yield base, build_variant(base, combo, rng.choice(families), load=load), load
+
+
+def _file_variants(files: tuple[str, ...]):
+    from p2f.scenarios.schema import Variant
+    bases = {b.id: b for b in load_jsonl(ROOT / "data/scenarios/bases.jsonl", BaseScenario)}
+    for f in files:
+        for v in load_jsonl(ROOT / f"data/scenarios/{f}", Variant):
+            if v.split == "test":
+                yield bases[v.base_id], v, v.factors.load
+
+
+def items(families: tuple[int, ...] = (), files: tuple[str, ...] = ()) -> list[dict]:
+    """One item per partner message: state before (object), message, gold change, scene names."""
+    out = []
+    for base, v, load in (_file_variants(files) if files else _dev_variants(families)):
+        objects, recs = sorted(base.layout.objects), [r.name for r in base.layout.receptacles]
+        if True:
+            if True:
                 world, state, i = world_from_base(base), BeliefState(), 0
                 for st in v.prefix:
                     ev = world.apply(Action(st.agent, st.verb, tuple(st.args)), force_fail=st.fail,
@@ -123,8 +139,11 @@ def main() -> None:
     client = OpenAI(base_url=args.tracker_url, api_key="EMPTY", timeout=300)
     parser = make_llm(args.parser_model, args.parser_url, args.cache) if args.parser_url else None
     res = {}
-    for name, fams in (("seen_wording", (0, 1)), ("unseen_wording", (2, 3))):
-        its = items(fams)
+    sets = (("dev_seen_wording", dict(families=(0, 1))), ("dev_unseen_wording", dict(families=(2, 3))),
+            ("test_templates", dict(files=("variants.jsonl", "variants_high.jsonl"))),
+            ("test_natural", dict(files=("variants_natural.jsonl", "variants_natural_high.jsonl"))))
+    for name, kw in sets:
+        its = items(**kw)
         for method in ("learned", "rules") if parser else ("learned",):
             fn = (lambda it: predict_learned(client, args.tracker_model, it)) if method == "learned" \
                 else (lambda it: predict_rules(parser, it))
