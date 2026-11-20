@@ -47,6 +47,8 @@ def main() -> None:
     ap.add_argument("--no-guided", action="store_true", help="no JSON grammar for probes/actions (parser stays guided)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--cache-tag", default="", help="separate cache file, for runs sharing a config in parallel")
+    ap.add_argument("--tracker-url", default="", help="ours_learned: endpoint serving the learned tracker")
+    ap.add_argument("--tracker-model", default="tracker", help="ours_learned: served name of the tracker")
     args = ap.parse_args()
 
     bases = {b.id: b for b in load_jsonl(Path(args.data) / "bases.jsonl", BaseScenario)}
@@ -70,6 +72,11 @@ def main() -> None:
     parser_llm = make_llm(args.model, args.base_url, args.cache,
                           cache_name=f"{llm.name}-parser" + (f"-{args.cache_tag}" if args.cache_tag else "")) \
         if (args.thinking or args.no_guided or args.seed) else None
+    if args.tracker_url:  # the learned tracker takes the parser's slot (thinking off, no grammar)
+        from p2f.llm.backend import OpenAICompatLLM
+        parser_llm = OpenAICompatLLM(args.tracker_model, base_url=args.tracker_url, guided=False, thinking=False,
+                                     cache_path=Path(args.cache) / f"tracker-{args.tracker_model}.sqlite",
+                                     name=f"tracker-{args.tracker_model}")
     suffix = ("_high" if args.load == "high" else "") + (f"_{args.tag}" if args.tag else "")
     out_path = Path(args.out) / llm.name / f"{args.mode}{suffix}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)

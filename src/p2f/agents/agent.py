@@ -14,6 +14,8 @@ Conditions (same planner LLM, same history, same output format):
   simtom_prompt        + a perspective-taking step (SimToM, Wilf et al. 2023, adapted): one extra call
                        states what B knows vs. was only told; its answer is added to the context
   ours_v5              ours with the post-hoc (dev-tuned) wording of pending partner commitments
+  ours_learned         ours with parser + update rules replaced by one learned tracker (belief/learned.py);
+                       the tracker LLM is passed as `parser_llm`
   oracle_state         + the TRUE current location of each goal object (rollouts only; a competence
                        check of the planner, not an upper bound on belief)
 """
@@ -24,6 +26,7 @@ import re
 from dataclasses import dataclass, field
 
 from ..belief import update as U
+from ..belief.learned import learned_update
 from ..belief.parser import parse_message
 from ..belief.store import BeliefState
 from ..belief.summarize import summarize, summarize_untyped
@@ -34,8 +37,8 @@ from ..sim.world import Action, World
 from . import prompts as P
 
 CONDITIONS = ("raw_history", "speech_act_prompt", "tagged_memory", "evu_prompt", "coop_rules_prompt",
-              "ours", "ours_notype", "ours_gold", "ours_notype_guided", "oracle_state", "simtom_prompt", "ours_v5")
-PARSED = ("ours", "ours_notype", "ours_notype_guided", "ours_v5")
+              "ours", "ours_notype", "ours_gold", "ours_notype_guided", "oracle_state", "simtom_prompt", "ours_v5", "ours_learned")
+PARSED = ("ours", "ours_notype", "ours_notype_guided", "ours_v5", "ours_learned")
 UNTYPED = ("ours_notype", "ours_notype_guided")
 
 
@@ -82,6 +85,11 @@ class AgentB:
             U.observe(self.belief, obs.step, obs.seen, tracked=set(self.focus))
         if obs.held:
             U.hold(self.belief, obs.step, obs.held)
+        if obs.message and self.condition == "ours_learned":
+            speaker, text = obs.message
+            learned_update(self.parser_llm or self.llm, self.belief, speaker, obs.step, text, self.objects,
+                           self.receptacles)
+            return
         if obs.message:
             speaker, text = obs.message
             if self.condition == "ours_gold":
@@ -126,7 +134,7 @@ class AgentB:
 
     def context(self) -> str:
         parts = [self.history_text()]
-        if self.condition in ("ours", "ours_gold", "ours_v5"):
+        if self.condition in ("ours", "ours_gold", "ours_v5", "ours_learned"):
             parts.append(summarize(self.belief, self.focus, v5=self.condition == "ours_v5"))
         elif self.condition in UNTYPED:
             parts.append(summarize_untyped(self.belief, self.focus, guidance=self.condition == "ours_notype_guided"))

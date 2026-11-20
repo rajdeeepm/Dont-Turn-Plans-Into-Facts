@@ -36,3 +36,4 @@ annotations/export/
 paper/final_report.pdf
 paper/*.log
 annotations/sample_ids.txt
+data/tracker/
