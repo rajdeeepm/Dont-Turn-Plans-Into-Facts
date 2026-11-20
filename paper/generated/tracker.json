@@ -101,6 +101,57 @@
    "n": 240
   }
  },
+ "dev_seen_wording/nat": {
+  "all": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2880
+  },
+  "report": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 1140
+  },
+  "intention": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 900
+  },
+  "prediction": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 120
+  },
+  "inference": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  },
+  "correction": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  }
+ },
  "dev_unseen_wording/rules": {
   "all": {
    "exact": 0.9865,
@@ -200,6 +251,57 @@
    "record": 0.8083,
    "world": 0.8083,
    "updates": 1.0,
+   "n": 240
+  }
+ },
+ "dev_unseen_wording/nat": {
+  "all": {
+   "exact": 0.6677,
+   "record": 0.6677,
+   "world": 0.9795,
+   "updates": 0.9795,
+   "n": 2880
+  },
+  "report": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 1140
+  },
+  "intention": {
+   "exact": 0.0022,
+   "record": 0.0022,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 900
+  },
+  "prediction": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 120
+  },
+  "inference": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 240
+  },
+  "correction": {
+   "exact": 0.7542,
+   "record": 0.7542,
+   "world": 0.7542,
+   "updates": 0.7542,
    "n": 240
   }
  },
@@ -305,6 +407,57 @@
    "n": 560
   }
  },
+ "test_templates/nat": {
+  "all": {
+   "exact": 0.6649,
+   "record": 0.6649,
+   "world": 0.9781,
+   "updates": 0.9781,
+   "n": 6676
+  },
+  "report": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2616
+  },
+  "intention": {
+   "exact": 0.0043,
+   "record": 0.0043,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2100
+  },
+  "prediction": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 560
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 280
+  },
+  "inference": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 560
+  },
+  "correction": {
+   "exact": 0.7393,
+   "record": 0.7393,
+   "world": 0.7393,
+   "updates": 0.7393,
+   "n": 560
+  }
+ },
  "test_natural/rules": {
   "all": {
    "exact": 0.9969,
@@ -404,6 +557,57 @@
    "record": 0.8268,
    "world": 0.8268,
    "updates": 1.0,
+   "n": 560
+  }
+ },
+ "test_natural/nat": {
+  "all": {
+   "exact": 0.7593,
+   "record": 0.7593,
+   "world": 0.9855,
+   "updates": 0.9994,
+   "n": 6676
+  },
+  "report": {
+   "exact": 0.9778,
+   "record": 0.9778,
+   "world": 0.9778,
+   "updates": 1.0,
+   "n": 2616
+  },
+  "intention": {
+   "exact": 0.281,
+   "record": 0.281,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 2100
+  },
+  "prediction": {
+   "exact": 0.9375,
+   "record": 0.9375,
+   "world": 0.9375,
+   "updates": 1.0,
+   "n": 560
+  },
+  "request": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 280
+  },
+  "inference": {
+   "exact": 1.0,
+   "record": 1.0,
+   "world": 1.0,
+   "updates": 1.0,
+   "n": 560
+  },
+  "correction": {
+   "exact": 0.9929,
+   "record": 0.9929,
+   "world": 0.9929,
+   "updates": 0.9929,
    "n": 560
   }
  }

@@ -37,18 +37,20 @@ def main() -> None:
     cols = [("rules", "Parser + rules (ours)", "Rules", rules, "rules")] + \
            [(k, LABEL.get(k, k), k.capitalize(), r, "learned") for k, r in runs.items()]
     mac, out = {}, {}
-    lines = ["\\begin{tabular}{l" + "r" * len(cols) + "}", "\\toprule",
-             "Messages & " + " & ".join(c[1] for c in cols) + " \\\\", "\\midrule"]
+    # two numbers per method: exact match of the whole change / world beliefs only (what plan-as-fact is about)
+    lines = ["\\begin{tabular}{l" + "rr" * len(cols) + "}", "\\toprule",
+             " & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{c[1]}}}" for c in cols) + " \\\\",
+             "Messages & " + " & ".join(["Exact & World"] * len(cols)) + " \\\\", "\\midrule"]
     for s, sname, st in SETS:
         cells, n = [], None
         for key, _, ct, res, method in cols:
             full = res.get(f"{s}/{method}")
             r = full and full.get("all")
-            cells.append(pct(r["exact"]) if r else "--")
+            cells += [pct(r["exact"]), pct(r["world"])] if r else ["--", "--"]
             if not r:
                 continue
             n = r["n"]
-            mac[f"Tr{ct}{st}"] = pct(r["exact"])
+            mac[f"Tr{ct}{st}"], mac[f"Tr{ct}{st}World"] = pct(r["exact"]), pct(r["world"])
             out[f"{s}/{key}"] = full
             for a in ACTS:
                 if a in full:

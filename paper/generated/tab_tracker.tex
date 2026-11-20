@@ -1,10 +1,11 @@
-\begin{tabular}{lrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-Messages & Parser + rules (ours) & Learned (templates) \\
+ & \multicolumn{2}{c}{Parser + rules (ours)} & \multicolumn{2}{c}{Learned (templates)} & \multicolumn{2}{c}{Learned (+ natural)} \\
+Messages & Exact & World & Exact & World & Exact & World \\
 \midrule
-Dev, training wordings ($n{=}2880$) & 100.0 & 100.0 \\
-Dev, held-out wordings ($n{=}2880$) & 98.7 & 93.3 \\
-Test, templates ($n{=}6676$) & 98.5 & 93.8 \\
-Test, natural (Mistral) ($n{=}6676$) & 99.7 & 90.6 \\
+Dev, training wordings ($n{=}2880$) & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 \\
+Dev, held-out wordings ($n{=}2880$) & 98.7 & 98.7 & 93.3 & 94.3 & 66.8 & 98.0 \\
+Test, templates ($n{=}6676$) & 98.5 & 98.5 & 93.8 & 94.8 & 66.5 & 97.8 \\
+Test, natural (Mistral) ($n{=}6676$) & 99.7 & 99.7 & 90.6 & 94.2 & 75.9 & 98.6 \\
 \bottomrule
 \end{tabular}
