@@ -58,7 +58,7 @@ def main() -> None:
         model = AutoModelForCausalLM.from_pretrained(args.base, dtype=torch.bfloat16)
     cfg = SFTConfig(output_dir=args.out, num_train_epochs=args.epochs, learning_rate=args.lr,
                     per_device_train_batch_size=args.bs, per_device_eval_batch_size=args.bs,
-                    gradient_accumulation_steps=1, lr_scheduler_type="cosine", warmup_ratio=0.03,
+                    gradient_accumulation_steps=1, lr_scheduler_type="cosine", warmup_steps=max(1, int(0.03 * args.epochs * len(train) / args.bs)),
                     logging_steps=25, eval_strategy="steps", eval_steps=250, save_strategy="no",
                     bf16=True, max_length=2048, completion_only_loss=True, report_to=[], seed=0)
     lora = LoraConfig(r=args.rank, lora_alpha=2 * args.rank, lora_dropout=0.05, task_type="CAUSAL_LM",
@@ -71,6 +71,13 @@ def main() -> None:
     out = Path(args.out) / "merged"
     merged.save_pretrained(out, safe_serialization=True)
     tok.save_pretrained(out)
+    # vLLM needs the base checkpoint's processor/template files to serve a Qwen3.5 (VL) model
+    import shutil
+    from huggingface_hub import snapshot_download
+    src = Path(snapshot_download(args.base, local_files_only=True))
+    for f in src.glob("*.json"):
+        if not (out / f.name).exists():
+            shutil.copy(f, out / f.name)
     print("merged model ->", out)
 
 
