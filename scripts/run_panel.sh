@@ -8,7 +8,9 @@ set -uo pipefail
 ROOT=${ROOT:-/mnt/brain5/scratch/$USER/cse595_project}
 cd "$ROOT/repo"
 export OMP_NUM_THREADS=6 MKL_NUM_THREADS=6
-CONDS=raw_history,speech_act_prompt,evu_prompt,ours,ours_notype
+CONDS=${CONDS:-raw_history,speech_act_prompt,evu_prompt,ours,ours_notype}
+# RUNX: extra run_experiment flags, e.g. CONDS=ours_learned RUNX='--tracker-url http://127.0.0.1:8041/v1'
+RUNX=${RUNX:-}
 for short in "$@"; do
   hf=$(../.venv/bin/python -c "from p2f.llm.backend import MODELS; print(MODELS['$short'][0])")
   case "$hf" in
@@ -34,7 +36,7 @@ for short in "$@"; do
   done
   if [ $ok = 1 ]; then
     ../.venv/bin/python scripts/run_experiment.py --model "$short" --base-url "http://127.0.0.1:$PORT/v1" \
-      --mode probes --split all --variants variants_panel.jsonl --tag panel --conditions $CONDS $MODE \
+      --mode probes --split all --variants variants_panel.jsonl --tag panel --conditions $CONDS $MODE $RUNX \
       --workers 192 --out ../outputs --cache ../cache
     echo "[$(date)] PANEL DONE $short"
   else

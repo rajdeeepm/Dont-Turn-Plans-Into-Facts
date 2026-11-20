@@ -167,7 +167,44 @@ def main() -> None:
     (GEN / "tab_panel.tex").write_text("\n".join(lines) + "\n")
     (GEN / "panel_macros.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in w.items()))
     print("wrote", GEN / "tab_panel.tex", GEN / "panel_macros.tex", GEN / "panel.csv")
+    learned_plugin(df, t)
     figure(t)
+
+
+def learned_plugin(df: pd.DataFrame, t: pd.DataFrame) -> None:
+    """One trained tracker (Qwen3.5-2B) plugged into other planners: ours_learned vs. ours vs. raw, per model."""
+    runs = set(t.run)
+    d = df[df.run.isin(runs)]
+    have = sorted(set(d[d.condition == "ours_learned"].run))
+    if not have:
+        return
+    lines = [r"\begin{tabular}{l rrr rrr}", r"\toprule",
+             r" & \multicolumn{3}{c}{Belief error, family gold (\%)} & \multicolumn{3}{c}{Plan-as-fact (\%)} \\",
+             r"\cmidrule(lr){2-4}\cmidrule(lr){5-7}",
+             r"Planner & Raw & Ours & Learned & Raw & Ours & Learned \\", r"\midrule"]
+    mac, wins = {}, 0
+    rows = t.set_index("run").loc[have]
+    for run, r in rows.iterrows():
+        dr = d[d.run == run]
+        vals = {c: (dr[dr.condition == c].fam_error.mean(), dr[dr.condition == c].plan_as_fact.mean())
+                for c in ("raw_history", "ours", "ours_learned")}
+        mu, lo, hi = paired_diff(dr, "fam_error", "ours_learned", "raw_history")
+        wins += int(hi < 0)
+        f = lambda x: "--" if pd.isna(x) else f"{100 * x:.1f}"
+        lines.append(f"{r['name']} & " + " & ".join(f(vals[c][0]) for c in vals) + " & "
+                     + " & ".join(f(vals[c][1]) for c in vals) + " \\\\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    sub = d[d.run.isin(have)]
+    per = sub.groupby(["run", "condition"]).fam_error.mean().unstack()
+    mac["PanelLearnedN"] = len(have)
+    mac["PanelLearnedSigRaw"] = wins
+    for c, k in (("raw_history", "Raw"), ("ours", "Ours"), ("ours_learned", "Learned")):
+        mac[f"PanelLearnedMean{k}Fam"] = f"{100 * per[c].mean():.1f}"
+        mac[f"PanelLearnedMean{k}Paf"] = f"{100 * sub[sub.condition == c].groupby('run').plan_as_fact.mean().mean():.1f}"
+    (GEN / "tab_panel_learned.tex").write_text("\n".join(lines) + "\n")
+    (GEN / "panel_learned_macros.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in mac.items()))
+    print("\n".join(lines))
+    print(mac)
 
 
 def figure(t: pd.DataFrame) -> None:
