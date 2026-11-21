@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# After the two LLawCo fixes (patch_llawco.py: per-episode ledger reset, non-fatal graph bookkeeping), per model:
-#   1. quarantine every `ours` chunk that started before the fix and re-run `ours` on the 150 episodes
-#      (raw / prompt never used the ledger, so they stand), and
-#   2. re-run, one process each, the raw / prompt episodes that crashed in LLawCo's bookkeeping; with greedy
-#      decoding the non-crashed episodes would replay identically under the fix, so only these change.
-# Each GPU queue waits for that GPU's ladder queue to end.  bash repo/scripts/stage2/fix_rerun_partnr_dialog.sh gpu5
+# Full PARTNR-Dialog re-run of all 8 planners x {raw, prompt, ours} x the first 150 val_mini episodes after the two
+# LLawCo fixes (patch_llawco.py: per-episode ledger reset; non-fatal graph bookkeeping). Chunks that started before
+# the fixes are moved to stage2/results_dialog_v1/pre_fix first (quarantine_prefix.py); chunks finished after the
+# fixes are kept (cached). One GPU queue per argument:
+#   bash repo/scripts/stage2/fix_rerun_partnr_dialog.sh gpu4   (gpu5 / gpu6 / gpu7), from the project root on dl23
 cd /mnt/brain5/scratch/rajdeepm/cse595_project
 export OMP_NUM_THREADS=6 MKL_NUM_THREADS=6
 D=repo/scripts/stage2/run_partnr_dialog.py
@@ -14,7 +13,7 @@ fixrun() {  # gpu port hf short extra_vllm extra_driver
 cd /mnt/brain5/scratch/rajdeepm/cse595_project/repo
 GPU=$gpu PORT=$port MODEL=$hf MEM=0.90 MAXSEQ=64 MAXLEN=65536 EXTRA='$xv' bash scripts/serve_vllm.sh
 EOF
-  python3 repo/scripts/stage2/quarantine_leaky_ours.py "$short"
+  python3 repo/scripts/stage2/quarantine_prefix.py "$short"
   tmux new -d -s "vllm_fix_$short" "bash /tmp/rajdeepm_fix_$short.sh"
   local ok=0
   for i in $(seq 1 240); do
@@ -24,19 +23,8 @@ EOF
   done
   if [ $ok = 1 ]; then
     echo "[$(date)] FIX START $short on GPU $gpu"
-    python3 $D --short "$short" --summary > /dev/null
-    for c in raw prompt; do
-      eps=$(python3 -c "import json,sys; print(','.join(str(r['episode']) for r in map(json.loads, open(sys.argv[1])) \
-        if r['cond']==sys.argv[2] and r['crashed'] and r['episode']<150))" \
-        stage2/results_dialog/$short/results.jsonl $c)
-      echo "[$(date)] $short $c crashed episodes to re-run: ${eps:-none}"
-      [ -n "$eps" ] && python3 $D --model "$hf" --short "$short" --port "$port" --gpus "$gpu" --workers 2 \
-        --split val_mini --conditions $c --episodes "$eps" --out stage2/results_dialog_crashfix $xd &
-    done
-    python3 $D --model "$hf" --short "$short" --port "$port" --gpus "$gpu" --workers 10 \
-      --split val_mini --n 150 --chunk 5 --conditions ours $xd
-    wait
-    python3 $D --short "$short" --summary
+    python3 $D --model "$hf" --short "$short" --port "$port" --gpus "$gpu" --workers 12 \
+      --split val_mini --n 150 --chunk 5 $xd
     echo "[$(date)] FIX DONE $short"
   else
     echo "[$(date)] FIX SERVER FAILED $short"
@@ -49,8 +37,7 @@ EOF
 QV='--limit-mm-per-prompt {"image":0,"video":0}'
 GV='--limit-mm-per-prompt {"image":0,"audio":0}'
 MV='--limit-mm-per-prompt {"image":0}'
-while tmux has-session -t "ladder_$1" 2>/dev/null; do sleep 60; done
-case "$1" in
+case "$1" in  # balanced by the ladder's wall-clock times (~15-16 h per queue)
   gpu4) fixrun 4 8050 mistralai/Mistral-Small-3.2-24B-Instruct-2506 mistral_small32 "$MV" "--no-template-kwargs"
         fixrun 4 8050 google/gemma-4-E4B-it gemma4_e4b "$GV" "" ;;
   gpu5) fixrun 5 8051 Qwen/Qwen3.6-35B-A3B qwen36_35b_a3b "$QV" ""

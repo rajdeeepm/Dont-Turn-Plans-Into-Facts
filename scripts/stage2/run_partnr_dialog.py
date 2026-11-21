@@ -28,7 +28,6 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get("ROOT", f"/mnt/brain5/scratch/{os.environ.get('USER', 'rajdeepm')}/cse595_project"))
 LLAWCO = ROOT / "stage2/llawco/LLawCo_partnr"
-CRASHFIX = ROOT / "stage2/results_dialog_crashfix"
 MM = ROOT / "stage2/bin/micromamba"
 SYS_GL = "/lib/x86_64-linux-gnu"
 EP = re.compile(r"Metrics For Run 0 Episode (\d+):")
@@ -110,33 +109,22 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
 
 def summarize(args) -> None:
     rows, errors = {}, {}
-    # main run first, then single-episode reruns of crashed episodes (--episodes ... --out CRASHFIX), which
-    # replace the crashed row: with greedy decoding an episode that did not crash is unaffected by the
-    # bookkeeping fix (patch_llawco.patch_bookkeeping changes only code paths that used to raise)
-    for root, rerun in ((Path(args.out, args.short), False), (Path(CRASHFIX, args.short), True)):
-        for log in sorted(root.glob("*/*/run.log")):
-            cond = log.parts[-3]
-            text = log.read_text(errors="replace")
-            # episodes that crashed print this and are skipped: report per condition,
-            # since a condition-dependent crash rate would bias the comparison
-            errors[cond] = errors.get(cond, 0) + text.count("An error occurred while running the episode")
-            for ep, m in parse_log(text).items():
-                if not rerun and (cond, ep) in rows:  # each episode must run once per condition (fixed order)
-                    print(f"WARNING {cond}: episode {ep} appears in more than one chunk log")
-                if rerun and (cond, ep) not in rows:
-                    continue  # only replaces an episode of the main run
-                if rerun and not rows[(cond, ep)]["crashed"]:
-                    continue
-                rows[(cond, ep)] = {"cond": cond, "episode": ep, "success": m.get("task_state_success"),
-                                    "progress": m.get("task_percent_complete"), "crashed": bool(m.get("crashed")),
-                                    "rerun_after_crash": rerun}
+    for log in sorted(Path(args.out, args.short).glob("*/*/run.log")):
+        cond = log.parts[-3]
+        text = log.read_text(errors="replace")
+        # episodes that crashed print this and are skipped: report per condition,
+        # since a condition-dependent crash rate would bias the comparison
+        errors[cond] = errors.get(cond, 0) + text.count("An error occurred while running the episode")
+        for ep, m in parse_log(text).items():
+            if (cond, ep) in rows:  # each episode must run once per condition (fixed iteration order)
+                print(f"WARNING {cond}: episode {ep} appears in more than one chunk log")
+            rows[(cond, ep)] = {"cond": cond, "episode": ep, "success": m.get("task_state_success"),
+                                "progress": m.get("task_percent_complete"), "crashed": bool(m.get("crashed"))}
     rows = list(rows.values())
     Path(args.out, args.short, "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     by = {}
     for r in rows:
         by.setdefault(r["cond"], []).append(r)
-    print("crashed episodes rerun after the bookkeeping fix:",
-          {c: sum(r["rerun_after_crash"] for r in rs) for c, rs in by.items()})
     for cond, rs in sorted(by.items()):
         s = [r["success"] for r in rs if r["success"] is not None]
         p = [r["progress"] for r in rs if r["progress"] is not None]
@@ -167,7 +155,7 @@ def main() -> None:
     ap.add_argument("--reverse", action="store_true")
     ap.add_argument("--skip-started", action="store_true", help="leave chunks whose log already exists")
     ap.add_argument("--no-template-kwargs", action="store_true", help="do not send chat_template_kwargs")
-    ap.add_argument("--episodes", default="", help="comma-separated episode ids, one process each")
+    ap.add_argument("--episodes", default="", help="comma-separated episode ids, one process each (debugging)")
     args = ap.parse_args()
     if args.summary:
         return summarize(args)

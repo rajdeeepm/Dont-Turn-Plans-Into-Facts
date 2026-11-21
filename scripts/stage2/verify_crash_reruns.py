@@ -1,4 +1,5 @@
-"""Check the premise behind re-running only crashed episodes after the bookkeeping fix: with greedy decoding the
+"""Replay check (result: FAILS -- 0/6 re-runs replay their original past the first 1-5 actions, because vLLM greedy
+decoding is not batch-invariant; hence the full re-run in fix_rerun_partnr_dialog.sh). The premise tested: the
 re-run must replay the original episode action-for-action up to the point where the original crashed (the fix
 changes nothing before that point). Prints, per re-run episode, how much of the original action sequence the
 re-run reproduces exactly. Runs on the DL box.
@@ -36,10 +37,10 @@ def actions(log: Path, ep: int) -> list[str]:
 
 def main() -> None:
     res = []
-    for new in sorted((ROOT / "results_dialog_crashfix").glob("*/*/*/run.log")):
+    for new in sorted((ROOT / "results_dialog_v1/crashfix_attempt_nondeterministic").glob("*/*/*/run.log")):
         m, cond, chunk = new.parts[-4], new.parts[-3], new.parts[-2]
         ep = int(chunk.split("-")[0])
-        old = next((p / "run.log" for p in (ROOT / "results_dialog" / m / cond).glob("*")
+        old = next((p / "run.log" for p in (ROOT / "results_dialog_v1/pre_fix" / m / cond).glob("*")
                     if p.is_dir() and int(p.name.split("-")[0]) <= ep < int(p.name.split("-")[1])), None)
         if old is None or not old.exists():
             continue
