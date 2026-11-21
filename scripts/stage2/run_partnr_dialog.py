@@ -78,6 +78,8 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
                OPENAI_BASE_URL=f"http://127.0.0.1:{args.port}/v1", OPENAI_API_KEY="EMPTY", OPENAI_ENDPOINT="dummy",
                P2F_MODEL=args.model, P2F_BASE_URL=f"http://127.0.0.1:{args.port}/v1",
                P2F_SPEECH_ACTS={"raw": "0", "prompt": "prompt", "ours": "1"}[cond])
+    if args.no_template_kwargs:  # e.g. Mistral: its chat template rejects chat_template_kwargs
+        env["P2F_NO_TEMPLATE_KWARGS"] = "1"
     cmd = [str(MM), "run", "-n", "habitat-llm", "python", "-m", "habitat_llm.examples.planner_demo",
            "--config-name", "baselines/roco_comm.yaml",
            f"habitat.dataset.data_path=data/datasets/partnr_episodes/v0_0/{args.split}.json.gz",
@@ -154,6 +156,7 @@ def main() -> None:
     ap.add_argument("--from-episode", type=int, default=0)
     ap.add_argument("--reverse", action="store_true")
     ap.add_argument("--skip-started", action="store_true", help="leave chunks whose log already exists")
+    ap.add_argument("--no-template-kwargs", action="store_true", help="do not send chat_template_kwargs")
     args = ap.parse_args()
     if args.summary:
         return summarize(args)

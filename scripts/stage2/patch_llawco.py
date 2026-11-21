@@ -19,7 +19,13 @@ MARK = "# >>> p2f patch"
 def patch_openai_chat(root: Path) -> None:
     p = root / "habitat_llm/llm/openai_chat.py"
     s = p.read_text()
-    if MARK in s:
+    if MARK in s:  # already patched: upgrade the thinking-off kwarg to be optional (no-op if done)
+        old_eb = '                extra_body={"chat_template_kwargs": {"enable_thinking": False}})\n'
+        if old_eb in s:
+            p.write_text(s.replace(old_eb, '''                extra_body={} if os.getenv("P2F_NO_TEMPLATE_KWARGS") else
+                {"chat_template_kwargs": {"enable_thinking": False}})  # Mistral's template rejects the kwarg
+'''))
+            print("upgraded", p)
         return
     old_client = """        self.client = AzureOpenAI(
             api_version="2024-06-01",
@@ -44,7 +50,8 @@ def patch_openai_chat(root: Path) -> None:
             text_response = self.client.chat.completions.create(
                 model=os.getenv("P2F_MODEL", params["model"]), messages=messages, temperature=0, seed=0,
                 max_tokens=params.get("max_tokens", 250), stop=[stop] if stop else None,
-                extra_body={"chat_template_kwargs": {"enable_thinking": False}})
+                extra_body={} if os.getenv("P2F_NO_TEMPLATE_KWARGS") else
+                {"chat_template_kwargs": {"enable_thinking": False}})  # Mistral's template rejects the kwarg
         else:
             text_response = self.client.chat.completions.create(model=params["model"], messages=messages)
 """
