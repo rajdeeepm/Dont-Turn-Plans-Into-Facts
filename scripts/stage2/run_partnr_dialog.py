@@ -20,6 +20,7 @@ import gzip
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -92,10 +93,14 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
            "habitat.environment.iterator_options.max_scene_repeat_steps=-1",
            f"hydra.run.dir={out}", f"evaluation.start_id={sid}", f"evaluation.end_id={eid}"]
     with open(log, "w") as f:
+        # own process group: on timeout kill micromamba AND the python it spawned (killing only the
+        # wrapper left the planner running as an orphan)
+        p = subprocess.Popen(cmd, cwd=LLAWCO, env=env, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
         try:
-            rc = subprocess.run(cmd, cwd=LLAWCO, env=env, stdout=f, stderr=subprocess.STDOUT,
-                                timeout=args.timeout).returncode
+            rc = p.wait(timeout=args.timeout)
         except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
             rc = "timeout"
     return {"cond": cond, "chunk": (sid, eid), "rc": rc, "episodes": len(parse_log(log.read_text(errors="replace")))}
 
