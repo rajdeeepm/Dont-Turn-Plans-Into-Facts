@@ -35,6 +35,65 @@ def pct(x: float) -> str:
     return f"{100 * x:.1f}"
 
 
+LADDER = [("qwen35_4b", "Qwen3.5-4B", "Qwen", 4), ("qwen35_9b", "Qwen3.5-9B", "Qwen", 9),
+          ("qwen35_27b", "Qwen3.5-27B", "Qwen", 27), ("qwen36_35b_a3b", "Qwen3.6-35B-A3B (MoE)", "Qwen", 35),
+          ("gemma4_e4b", "Gemma-4-E4B", "Gemma", 4), ("gemma4_12b", "Gemma-4-12B", "Gemma", 12),
+          ("gemma4_31b", "Gemma-4-31B", "Gemma", 31), ("mistral_small32", "Mistral-Small-3.2-24B", "Mistral", 24)]
+
+
+def paired(m: str, n_max: int = 150) -> pd.DataFrame | None:
+    """Episode x condition success (crash = failure) on the first n_max episodes run under all conditions."""
+    f = ROOT / f"outputs/partnr_dialog/{m}.jsonl"
+    if not f.exists():
+        return None
+    df = pd.DataFrame([json.loads(l) for l in open(f)])
+    assert not df.duplicated(["cond", "episode"]).any(), f"{m}: repeated (cond, episode) rows"
+    df["success"] = df.success.fillna(0).astype(float)
+    w = df[df.episode < n_max].pivot_table(index="episode", columns="cond", values="success").dropna()
+    return w if {c for c, _, _ in CONDS} <= set(w.columns) else None
+
+
+def ladder() -> None:
+    """All planners on the same episodes: success per condition, ours - raw and ours - prompt (paired)."""
+    rows, mac, deltas = [], {}, {}
+    lines = [r"\begin{tabular}{l r rrr rr}", r"\toprule",
+             r"Planner & $n$ & Raw & Prompt & \textbf{Ours} & Ours$-$Raw & Ours$-$Prompt \\", r"\midrule"]
+    last = None
+    for m, name, fam, _ in LADDER:
+        w = paired(m)
+        if w is None:
+            continue
+        if last is not None and fam != last:
+            lines.append(r"\addlinespace[2pt]")
+        last = fam
+        d1, d2 = boot((w.ours - w.raw).to_numpy()), boot((w.ours - w.prompt).to_numpy())
+        deltas[m] = (w.ours - w.raw).to_numpy()
+        f = lambda t: (r"\textbf{" if t[1] > 0 else "") + f"{100 * t[0]:+.1f} [{100 * t[1]:+.1f}, {100 * t[2]:+.1f}]" \
+            + ("}" if t[1] > 0 else "")
+        lines.append(f"{name} & {len(w)} & {pct(w.raw.mean())} & {pct(w.prompt.mean())} & {pct(w.ours.mean())} & "
+                     f"{f(d1)} & {f(d2)} \\\\")
+        rows.append({"model": m, "n": len(w), "raw": w.raw.mean(), "prompt": w.prompt.mean(), "ours": w.ours.mean(),
+                     "ours-raw": d1, "ours-prompt": d2})
+    if not rows:
+        return
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    # pooled over planners: resample episodes within each planner (stratified bootstrap)
+    rng = np.random.default_rng(0)
+    allv = np.concatenate(list(deltas.values()))
+    boots = [np.concatenate([rng.choice(v, len(v)) for v in deltas.values()]).mean() for _ in range(5000)]
+    pooled = (float(allv.mean()), float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5)))
+    mac["PdLadderN"] = len(rows)
+    mac["PdLadderPositive"] = sum(r["ours-raw"][0] > 0 for r in rows)
+    mac["PdLadderSig"] = sum(r["ours-raw"][1] > 0 for r in rows)
+    mac["PdLadderSigWorse"] = sum(r["ours-raw"][2] < 0 for r in rows)
+    mac["PdLadderPooled"] = f"{100 * pooled[0]:+.1f} [{100 * pooled[1]:+.1f}, {100 * pooled[2]:+.1f}]"
+    (GEN / "tab_partnr_dialog_ladder.tex").write_text("\n".join(lines) + "\n")
+    (GEN / "pd_ladder_macros.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in mac.items()))
+    (GEN / "partnr_dialog_ladder.json").write_text(json.dumps({"rows": rows, "pooled": pooled}, indent=1, default=float))
+    print("\n".join(lines))
+    print(mac)
+
+
 def main() -> None:
     mac, res = {}, {}
     lines = ["\\begin{tabular}{l" + "rrr" * len(MODELS) + "}", "\\toprule",
@@ -95,6 +154,7 @@ def main() -> None:
     (GEN / "partnr_dialog.json").write_text(json.dumps(res, indent=1, default=float))
     print("\n".join(lines))
     print(json.dumps(res, indent=1, default=float))
+    ladder()
 
 
 if __name__ == "__main__":
