@@ -105,7 +105,69 @@ def patch_dialogue(root: Path, p2f_src: str) -> None:
     print("patched", p)
 
 
+def patch_reset(root: Path) -> None:
+    """The planner object lives for a whole chunk of episodes and LLawCo calls planner.reset() between them;
+    our ledger must be cleared there too, or partner plans from the previous episode leak into the next."""
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if f"{MARK}: per-episode ledger reset" in s:
+        return
+    old = "        self.talk_counter = 0\n        self.speech_events_history = []\n"
+    assert s.count(old) == 1, "roco_planner_comm.reset changed; update the patch"
+    s = s.replace(old, old + f"        if hasattr(self, \"_p2f\"):  {MARK}: per-episode ledger reset\n"
+                              "            del self._p2f\n")
+    p.write_text(s)
+    print("patched", p)
+
+
+def patch_bookkeeping(root: Path) -> None:
+    """LLawCo's own world-graph bookkeeping crashes the episode on some model outputs that the simulator has
+    already handled: e.g. a free-text 'Thought: I have successfully placed ...[x]' parses as a tool name, the
+    simulator answers 'Tool "Thought: I have successfully placed ..." not found', and update_by_action, which
+    tests `"success" in response` and `"place" in name`, then splits the arguments as a Place and raises.
+    Likewise get_world_descr raises for an object with no parent in an agent's partial graph. Both now
+    degrade (skip that graph update / describe the object as "unknown"). Only code paths that previously
+    raised are affected, so every episode that did not crash runs exactly as before."""
+    p = root / "habitat_llm/world_model/dynamic_world_graph.py"
+    s = p.read_text()
+    if f"{MARK}: bookkeeping" not in s:
+        s += f'''
+
+{MARK}: bookkeeping -- a failed action-based graph update is skipped (and logged), not fatal
+def _p2f_safe(fn):
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(self, *a, **k):
+        try:
+            return fn(self, *a, **k)
+        except Exception as e:  # noqa: BLE001 -- previously this aborted the whole episode
+            self._logger.warning(f"[p2f] skipped world-graph update {{fn.__name__}}{{a[:2]}}: {{e!r}}")
+            return None
+    return wrapper
+
+
+for _n in ("update_by_action", "update_by_other_agent_action", "update_non_privileged_graph_by_action",
+           "update_non_privileged_graph_by_other_agent_action"):
+    if hasattr(DynamicWorldGraph, _n):
+        setattr(DynamicWorldGraph, _n, _p2f_safe(getattr(DynamicWorldGraph, _n)))
+'''
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/world_model/world_graph.py"
+    s = p.read_text()
+    if f"{MARK}: no parent" not in s:
+        old = '                else:\n                    raise ValueError(f"Object {obj.name} has no parent")\n'
+        assert s.count(old) == 1, "world_graph.get_world_descr changed; update the patch"
+        s = s.replace(old, f'                else:  {MARK}: no parent -> "unknown" (was: ValueError, episode aborted)\n'
+                           '                    objs_info += obj.name + ": " + "unknown" + "\\n"\n')
+        p.write_text(s)
+        print("patched", p)
+
+
 if __name__ == "__main__":
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)
     patch_openai_chat(root)
+    patch_reset(root)
+    patch_bookkeeping(root)
