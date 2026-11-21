@@ -74,6 +74,18 @@ def main() -> None:
         mu, lo, hi = boot((paired["ours"] - paired["prompt"]).to_numpy())
         mac[f"PdDiffOursPrompt{mt}"] = f"{100 * mu:+.1f} [{100 * lo:+.1f}, {100 * hi:+.1f}]"
         res[m]["ours-prompt"] = (mu, lo, hi)
+    # what was said (partnr_dialog_messages.py --stats): surface act shares, pooled over conditions
+    ms = ROOT / "outputs/partnr_dialog/message_stats.json"
+    if ms.exists():
+        st = json.loads(ms.read_text())
+        for m, (_, mt) in MODELS.items():
+            rs = [v for k, v in st.items() if k.startswith(m + "/")]
+            n = sum(r["n_messages"] for r in rs)
+            for key, name in (("plan_share", "Plan"), ("request_share", "Request"), ("claim_share", "Claim"),
+                              ("question_share", "Question")):
+                mac[f"Pd{name}Share{mt}"] = pct(sum(r[key] * r["n_messages"] for r in rs) / max(1, n))
+            mac[f"PdMsgPerEp{mt}"] = f"{np.mean([r['messages_per_episode'] for r in rs]):.1f}"
+            res.setdefault(m, {})["messages"] = {k.split("/")[1]: v for k, v in st.items() if k.startswith(m + "/")}
     for c, cname, _ in CONDS:
         lines.append(f"{cname} & " + " & ".join(rows[c]) + " \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
