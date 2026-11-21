@@ -23,3 +23,7 @@ Warranted means: justified by B's evidence, **not** whether it happens to be tru
 
 When two acceptable answers exist, pick one; agreement is scored against the acceptable *set*.
 Disagreements between annotators are adjudicated together; record the outcome in `adjudication.csv`.
+
+**Clarification (Nov 20, asked by an annotator; does not change any label):** each object name refers to exactly
+one object in the scene. If the candle is in the fridge, there is no second candle on the sink; "the candle" in a
+message and in the questions always means that one object.
