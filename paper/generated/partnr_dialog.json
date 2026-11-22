@@ -3,12 +3,12 @@
   "n_paired": 150,
   "raw": {
    "success": 0.8,
-   "progress": 0.8823288590604026,
-   "crashed": 1
+   "progress": 0.8842733333333332,
+   "crashed": 0
   },
   "prompt": {
    "success": 0.7933333333333333,
-   "progress": 0.8862199999999999,
+   "progress": 0.8854466666666667,
    "crashed": 0
   },
   "prompt-raw": [
@@ -17,115 +17,115 @@
    0.05333333333333334
   ],
   "ours": {
-   "success": 0.86,
-   "progress": 0.9123020134228187,
-   "crashed": 1
+   "success": 0.8066666666666666,
+   "progress": 0.8870000000000001,
+   "crashed": 0
   },
   "ours-raw": [
-   0.06,
    0.006666666666666667,
-   0.12
+   -0.06,
+   0.07333333333333333
   ],
   "ours-prompt": [
-   0.06666666666666667,
-   0.006666666666666667,
-   0.12666666666666668
+   0.013333333333333334,
+   -0.04666666666666667,
+   0.07333333333333333
   ],
   "messages": {
    "ours": {
-    "messages_per_episode": 4.82,
-    "filler_share": 0.558,
-    "n_messages": 718,
-    "plan_share": 0.951,
-    "request_share": 0.585,
-    "claim_share": 0.33,
-    "question_share": 0.382,
-    "untagged_share": 0.008
+    "messages_per_episode": 4.86,
+    "filler_share": 0.56,
+    "n_messages": 729,
+    "plan_share": 0.949,
+    "request_share": 0.567,
+    "claim_share": 0.348,
+    "question_share": 0.373,
+    "untagged_share": 0.014
    },
    "prompt": {
-    "messages_per_episode": 4.77,
-    "filler_share": 0.559,
-    "n_messages": 716,
-    "plan_share": 0.937,
-    "request_share": 0.577,
-    "claim_share": 0.339,
-    "question_share": 0.385,
-    "untagged_share": 0.015
+    "messages_per_episode": 4.85,
+    "filler_share": 0.554,
+    "n_messages": 728,
+    "plan_share": 0.941,
+    "request_share": 0.592,
+    "claim_share": 0.321,
+    "question_share": 0.378,
+    "untagged_share": 0.012
    },
    "raw": {
-    "messages_per_episode": 4.94,
-    "filler_share": 0.551,
-    "n_messages": 736,
+    "messages_per_episode": 4.89,
+    "filler_share": 0.555,
+    "n_messages": 733,
     "plan_share": 0.936,
-    "request_share": 0.591,
-    "claim_share": 0.321,
-    "question_share": 0.376,
-    "untagged_share": 0.016
+    "request_share": 0.583,
+    "claim_share": 0.336,
+    "question_share": 0.374,
+    "untagged_share": 0.014
    }
   }
  },
  "qwen35_9b": {
   "n_paired": 150,
   "raw": {
-   "success": 0.7066666666666667,
-   "progress": 0.8388041958041957,
-   "crashed": 7
+   "success": 0.76,
+   "progress": 0.8556,
+   "crashed": 0
   },
   "prompt": {
-   "success": 0.74,
-   "progress": 0.8504965986394557,
-   "crashed": 3
+   "success": 0.7666666666666667,
+   "progress": 0.852,
+   "crashed": 0
   },
   "prompt-raw": [
-   0.03333333333333333,
-   -0.04,
-   0.10666666666666667
+   0.006666666666666667,
+   -0.06,
+   0.07333333333333333
   ],
   "ours": {
-   "success": 0.7333333333333333,
-   "progress": 0.8286506849315068,
-   "crashed": 4
+   "success": 0.6933333333333334,
+   "progress": 0.7862199999999999,
+   "crashed": 0
   },
   "ours-raw": [
-   0.02666666666666667,
-   -0.06,
-   0.11333333333333333
+   -0.06666666666666667,
+   -0.14,
+   0.006666666666666667
   ],
   "ours-prompt": [
-   -0.006666666666666667,
-   -0.08666666666666667,
-   0.07333333333333333
+   -0.07333333333333333,
+   -0.15333333333333332,
+   0.0
   ],
   "messages": {
    "ours": {
-    "messages_per_episode": 6.49,
-    "filler_share": 0.487,
-    "n_messages": 947,
-    "plan_share": 0.977,
-    "request_share": 0.607,
-    "claim_share": 0.002,
-    "question_share": 0.521,
-    "untagged_share": 0.003
+    "messages_per_episode": 7.03,
+    "filler_share": 0.462,
+    "n_messages": 1054,
+    "plan_share": 0.843,
+    "request_share": 0.692,
+    "claim_share": 0.003,
+    "question_share": 0.474,
+    "untagged_share": 0.001
    },
    "prompt": {
-    "messages_per_episode": 6.88,
-    "filler_share": 0.473,
-    "n_messages": 1012,
-    "plan_share": 0.896,
-    "request_share": 0.665,
-    "claim_share": 0.007,
-    "question_share": 0.486,
+    "messages_per_episode": 6.51,
+    "filler_share": 0.48,
+    "n_messages": 977,
+    "plan_share": 0.958,
+    "request_share": 0.653,
+    "claim_share": 0.047,
+    "question_share": 0.502,
     "untagged_share": 0.004
    },
    "raw": {
-    "messages_per_episode": 6.48,
-    "filler_share": 0.495,
-    "n_messages": 920,
-    "plan_share": 0.959,
-    "request_share": 0.634,
-    "claim_share": 0.0,
-    "question_share": 0.537,
-    "untagged_share": 0.003
+    "messages_per_episode": 6.46,
+    "filler_share": 0.483,
+    "n_messages": 969,
+    "plan_share": 0.929,
+    "request_share": 0.658,
+    "claim_share": 0.005,
+    "question_share": 0.517,
+    "untagged_share": 0.002
    }
   }
  }
