@@ -45,7 +45,7 @@ changed; location: where it should end up (furniture and/or room), "none" if not
 Answer with JSON only."""
 
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["acts"],
-          "properties": {"acts": {"type": "array", "minItems": 1, "maxItems": 4, "items": {
+          "properties": {"acts": {"type": "array", "items": {
               "type": "object", "additionalProperties": False, "required": ["act_type", "object", "location"],
               "properties": {"act_type": {"type": "string", "enum": ACTS}, "object": {"type": "string"},
                              "location": {"type": "string"}}}}}}

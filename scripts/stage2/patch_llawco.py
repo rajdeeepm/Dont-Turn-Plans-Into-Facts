@@ -165,9 +165,92 @@ for _n in ("update_by_action", "update_by_other_agent_action", "update_non_privi
         print("patched", p)
 
 
+def patch_v5(root: Path, p2f_src: str) -> None:
+    """v5 conditions (P2F_SPEECH_ACTS=v5 | check; p2f.partnr.commitments): message-time multi-act rendering
+    (v5 only) and a decision-time gate on Done[] / repeated Wait[] (v5: grounded in the agent's own world
+    graph; check: generic text at the same moments). A gated action is replaced by one Wait step and the
+    planner replans with the feedback as its error buffer (LLawCo's own parse-failure path)."""
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if f"{MARK}: v5" in s:
+        return
+    edits = [
+        # 1. message-time rendering for v5 (check keeps LLawCo's stock rendering)
+        ('        _mode = _os.getenv("P2F_SPEECH_ACTS", "0")\n',
+         f'''        _mode = _os.getenv("P2F_SPEECH_ACTS", "0")
+        if _mode == "v5":  {MARK}: v5 rendering
+            import sys as _sys
+            if {p2f_src!r} not in _sys.path:
+                _sys.path.insert(0, {p2f_src!r})
+            from p2f.partnr.commitments import CommitmentTracker
+            events = []
+            while len(self.speech_events_history) > 0:
+                events.append(self.speech_events_history.pop(0))
+            if not hasattr(self, "_p2f_v5"):
+                self._p2f_v5 = CommitmentTracker.from_env("v5")
+            return self._p2f_v5.render(events)
+'''),
+        # 2. per-episode reset
+        ("            del self._p2f\n",
+         f"            del self._p2f\n        if hasattr(self, \"_p2f_v5\"):  {MARK}: v5 reset\n"
+         "            del self._p2f_v5\n"),
+        # 3. decision-time gate
+        ("            self.trace += prompt_addition\n\n",
+         f"            self.trace += prompt_addition\n            _p2f_fb = self._p2f_gate(llm_response, world_graph)  "
+         f"{MARK}: v5 gate\n\n"),
+        ("            self.is_done = (self.check_if_agent_done(llm_response)) or (\n",
+         "            self.is_done = (not _p2f_fb and self.check_if_agent_done(llm_response)) or (\n"),
+        ("            high_level_actions = self.actions_parser(self.agents, llm_response, self.params)\n",
+         "            high_level_actions = ({a.uid: (\"Wait\", None, None) for a in self.agents} if _p2f_fb else\n"
+         "                                  self.actions_parser(self.agents, llm_response, self.params))\n"),
+        ('            print(f"\\n\\n[DEBUG] Now Executing: {high_level_actions}\\n\\n")\n',
+         f'''            if _p2f_fb:  {MARK}: v5 gated action -> one Wait step, then replan with the feedback
+                replan_required = True
+                self.current_error_buffer = _p2f_fb
+            print(f"\\n\\n[DEBUG] Now Executing: {{high_level_actions}}\\n\\n")
+'''),
+        ("    def get_next_action(\n",
+         f'''    def _p2f_gate(self, llm_response, world_graph):  {MARK}: v5 gate method
+        import os as _os
+        import re as _re
+        import sys as _sys
+        mode = _os.getenv("P2F_SPEECH_ACTS", "0")
+        if mode not in ("v5", "check") or self._is_talk_turn(self.step_id) or self._is_listening_turn(self.step_id):
+            return None
+        if {p2f_src!r} not in _sys.path:
+            _sys.path.insert(0, {p2f_src!r})
+        from p2f.partnr.commitments import CommitmentTracker
+        if not hasattr(self, "_p2f_v5"):
+            self._p2f_v5 = CommitmentTracker.from_env(mode)
+        if self.check_if_agent_done(llm_response):
+            action = "Done"
+        else:
+            names = _re.findall(r"\\b([A-Z][A-Za-z]*)\\[", llm_response)
+            action = names[-1] if names else ""
+        uid = self._agents[0].uid
+        try:
+            descr = get_objects_descr(world_graph[uid], uid, include_room_name=True)
+        except Exception:  # noqa: BLE001
+            descr = ""
+        fb = self._p2f_v5.on_decision(action, descr)
+        if fb:
+            print(f"[p2f] gate {{mode}} {{action}} at step {{self.step_id}}: {{fb[:200]!r}}")
+        return fb
+
+    def get_next_action(
+'''),
+    ]
+    for old, new in edits:
+        assert s.count(old) == 1, f"roco_planner_comm changed; update patch_v5: {old[:60]!r}"
+        s = s.replace(old, new)
+    p.write_text(s)
+    print("patched", p)
+
+
 if __name__ == "__main__":
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)
     patch_openai_chat(root)
     patch_reset(root)
     patch_bookkeeping(root)
+    patch_v5(root, p2f_src)

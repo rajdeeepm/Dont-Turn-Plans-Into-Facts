@@ -77,7 +77,7 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
                __EGL_VENDOR_LIBRARY_FILENAMES="/usr/share/glvnd/egl_vendor.d/10_nvidia.json",
                OPENAI_BASE_URL=f"http://127.0.0.1:{args.port}/v1", OPENAI_API_KEY="EMPTY", OPENAI_ENDPOINT="dummy",
                P2F_MODEL=args.model, P2F_BASE_URL=f"http://127.0.0.1:{args.port}/v1",
-               P2F_SPEECH_ACTS={"raw": "0", "prompt": "prompt", "ours": "1"}[cond])
+               P2F_SPEECH_ACTS={"raw": "0", "prompt": "prompt", "ours": "1", "ours2": "v5", "check": "check"}[cond])
     if args.no_template_kwargs:  # e.g. Mistral: its chat template rejects chat_template_kwargs
         env["P2F_NO_TEMPLATE_KWARGS"] = "1"
     cmd = [str(MM), "run", "-n", "habitat-llm", "python", "-m", "habitat_llm.examples.planner_demo",
