@@ -47,3 +47,32 @@ def test_dedup_and_check_control():
     assert [c.object for c in t.partner_plans()] == []
     c = CommitmentTracker(mode="check")
     assert "Before finishing" in c.on_decision("Done", OBJ)
+
+
+def test_v51_split_same_message_and_search_grounding():
+    t = CommitmentTracker(mode="v5")
+    t.add(3, "task receiver", "I'll find the kettle, potato, and spatula. Could you check the kitchen for them?",
+          [{"act_type": "intention", "kind": "search", "object": "kettle, potato, and spatula", "location": "none"},
+           {"act_type": "request", "kind": "search", "object": "kettle, potato, and spatula", "location": "kitchen"}])
+    assert sorted(c.object for c in t.partner_plans()) == ["kettle", "potato", "spatula"]
+    assert len(t.requests()) == 3  # acts of one message do not retract each other
+    descr = "kettle_3: counter_2 in kitchen_1\npotato_1: table_4 in dining_room_1"
+    st = {c.object: done for c, done, _ in t.status(descr)}
+    assert st == {"kettle": True, "potato": True, "spatula": False}  # search plan = found
+
+
+def test_v51_furniture_and_vague_entries_never_gate():
+    t = CommitmentTracker(mode="v5")
+    t.add(2, "task giver", "I'll check the bedroom table. You move the items.",
+          [{"act_type": "intention", "kind": "search", "object": "bedroom table", "location": "bedroom"},
+           {"act_type": "request", "kind": "move", "object": "items", "location": "living room table"}])
+    assert t.on_decision("Done", "cup_2: table_10 in living_room_1") is None
+
+
+def test_v51_unfulfilled_request_gates_done():
+    t = CommitmentTracker(mode="v5")
+    t.add(2, "task giver", "Could you put the phone on the bed?",
+          [{"act_type": "request", "kind": "move", "object": "phone", "location": "bed"}])
+    fb = t.on_decision("Done", "phone_1: table_10 in living_room_1")
+    assert fb and "partner asked YOU" in fb and "phone" in fb
+    assert t.on_decision("Done", "phone_1: bed_3 in bedroom_1") is None  # done once observed

@@ -24,7 +24,7 @@ EOT
     echo "[$(date)] DEV START $short on GPU $gpu (episodes 150-$((END-1)))"
     python3 $D --model "$hf" --short "$short" --port "$port" --gpus "$gpu" --workers 12 \
       --split val_mini --n "$END" --from-episode 150 --chunk 5 --conditions raw,ours,ours2,check \
-      --out stage2/results_dialog_dev $xd
+      --out "$PWD/stage2/results_dialog_dev" $xd
     echo "[$(date)] DEV DONE $short"
   else
     echo "[$(date)] DEV SERVER FAILED $short"
@@ -37,9 +37,9 @@ EOT
 QV='--limit-mm-per-prompt {"image":0,"video":0}'
 GV='--limit-mm-per-prompt {"image":0,"audio":0}'
 case "$1" in  # the two planners v4 hurt most, one more per family
-  gpu4) devrun 4 8050 Qwen/Qwen3.5-9B qwen35_9b "$QV" "" ;;
-  gpu5) devrun 5 8051 google/gemma-4-E4B-it gemma4_e4b "$GV" "" ;;
-  gpu6) devrun 6 8052 Qwen/Qwen3.5-4B qwen35_4b "$QV" "" ;;
-  gpu7) devrun 7 8053 google/gemma-4-12B-it gemma4_12b "$GV" "" ;;
+  gpu5) devrun 5 8051 Qwen/Qwen3.5-9B qwen35_9b "$QV" "" ;;
+  gpu6) devrun 6 8052 google/gemma-4-E4B-it gemma4_e4b "$GV" "" ;;
+  gpu7) devrun 7 8053 Qwen/Qwen3.5-4B qwen35_4b "$QV" "" ;;
+  gpu4) devrun 4 8050 google/gemma-4-12B-it gemma4_12b "$GV" "" ;;  # only if GPU 4 is free (Haebin)
 esac
 echo "[$(date)] DEV QUEUE $1 DONE"

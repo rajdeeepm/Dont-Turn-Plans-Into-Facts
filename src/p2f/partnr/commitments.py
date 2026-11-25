@@ -33,21 +33,35 @@ except ImportError:  # pragma: no cover
     from adapter import LABEL, PROTOCOL_FILLERS, same_entity  # type: ignore
 
 ACTS = ["report", "intention", "prediction", "request", "inference", "correction"]
+KINDS = ["move", "search", "other"]
+# words that never name a groundable object (vague references, rooms, furniture): such entries stay in the record
+# shown to the planner but are never used as evidence for a gate
+GENERIC = {"item", "items", "object", "objects", "thing", "things", "them", "it", "they", "these", "those", "all",
+           "everything", "rest", "other", "others", "stuff", "task", "tasks", "finding", "findings", "confirmation",
+           "target", "remaining", "area", "areas", "room", "rooms", "none", "unknown", "update", "help", "result"}
+PLACES = {"bedroom", "bathroom", "kitchen", "living", "dining", "hallway", "entryway", "closet", "office", "laundry",
+          "porch", "garage", "lobby", "toilet", "rec", "room", "table", "chair", "bed", "couch", "sofa", "counter",
+          "cabinet", "shelf", "shelves", "chest", "drawer", "drawers", "stool", "bench", "desk", "fridge", "sink",
+          "stand", "nightstand", "bedside", "wardrobe", "dresser", "floor", "tv", "unit", "ottoman", "armchair",
+          "washer", "dryer", "dishwasher", "oven", "microwave", "bookshelf", "coffee", "side", "island"}
 WAIT_STREAK = 3
 MAX_GATES = 2
 
 SYSTEM = """You analyze a message between two household robots that are dividing up a rearrangement task.
-List every speech act in the message (a message can contain several), each with the object and the place it is
-about. Act types: report (states as fact that something was done or holds now), intention (the SPEAKER commits to
-doing it), prediction (forecasts a future state without committing), request (asks the LISTENER to do it),
-inference (hedged guess), correction (revises the speaker's earlier message). object: the object to be moved or
-changed; location: where it should end up (furniture and/or room), "none" if not stated.
-Answer with JSON only."""
+List every speech act in the message (a message can contain several). Use ONE entry per object: "the kettle and
+the potato" is two entries. Act types: report (states as fact that something was done or holds now), intention
+(the SPEAKER commits to doing it), prediction (forecasts a future state without committing), request (asks the
+LISTENER to do it), inference (hedged guess), correction (revises the speaker's earlier message).
+kind: "move" (pick up / bring / put an object somewhere), "search" (look for / find / explore / check), "other".
+object: the movable household object the act is about (not a room or a piece of furniture); "none" if no object
+is named. location: where the object should end up (furniture and/or room) for a move, otherwise the area to
+search; "none" if not stated. Answer with JSON only."""
 
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["acts"],
           "properties": {"acts": {"type": "array", "items": {
-              "type": "object", "additionalProperties": False, "required": ["act_type", "object", "location"],
-              "properties": {"act_type": {"type": "string", "enum": ACTS}, "object": {"type": "string"},
+              "type": "object", "additionalProperties": False, "required": ["act_type", "kind", "object", "location"],
+              "properties": {"act_type": {"type": "string", "enum": ACTS}, "kind": {"type": "string", "enum": KINDS},
+                             "object": {"type": "string"},
                              "location": {"type": "string"}}}}}}
 
 
@@ -60,6 +74,7 @@ class Commitment:
     object: str
     location: str
     status: str = "active"  # active | retracted
+    kind: str = "move"
 
 
 def parse_objects(descr: str) -> dict[str, str]:
@@ -75,6 +90,20 @@ def parse_objects(descr: str) -> dict[str, str]:
 def _norm(x: str) -> str:
     x = re.sub(r"_\d+\b", "", str(x).strip().lower()).replace("_", " ")
     return " ".join(re.sub(r"\b(the|a|an|on|in|of|to|onto|into|inside|top)\b", " ", x).split())
+
+
+def split_objects(obj: str) -> list[str]:
+    """'kettle, potato, and spatula' -> ['kettle', 'potato', 'spatula'] (the parser is asked for one object per act,
+    but small planners still return lists)."""
+    parts = [p.strip() for p in re.split(r",|\band\b|&|/|\bplus\b", str(obj)) if p.strip()]
+    return parts or [str(obj)]
+
+
+def groundable(obj: str, places: set[str] = frozenset()) -> bool:
+    """A specific movable object (not a vague reference, a room or a piece of furniture)."""
+    words = [w for w in _norm(obj).split() if not w.isdigit()]
+    words = [w for w in words if w not in GENERIC]
+    return bool(words) and not all(w in PLACES or w in places or w.rstrip("s") in PLACES for w in words)
 
 
 def place_matches(where: str, location: str) -> bool:
@@ -126,26 +155,33 @@ class CommitmentTracker:
             acts = json.loads(r.choices[0].message.content)["acts"]
         except Exception:  # never break the episode because of the annotator: keep the message, untyped
             acts = []
-        return [a for a in acts if a.get("act_type") in ACTS][:4]
+        return [a for a in acts if a.get("act_type") in ACTS][:6]
 
     def add(self, step: int, source: str, text: str, acts: list[dict]) -> list[Commitment]:
         new = []
         for a in acts:
-            obj, loc, act = str(a.get("object", "none")), str(a.get("location", "none")), a["act_type"]
-            if act == "correction":  # retract the speaker's latest active entry about the same object
-                for e in reversed(self.ledger):
-                    if e.source == source and e.status == "active" and same_entity(e.object, obj):
+            loc, act, kind = str(a.get("location", "none")), a["act_type"], str(a.get("kind", "move"))
+            for obj in split_objects(a.get("object", "none")):
+                if act == "correction":  # retract the speaker's latest active entry about the same object
+                    for e in reversed(self.ledger):
+                        if e.source == source and e.status == "active" and same_entity(e.object, obj):
+                            e.status = "retracted"
+                            break
+                    act = "intention"  # the corrected content is the speaker's current plan
+                # same speaker, same object, EARLIER message: the newer statement replaces the older one (who does
+                # what may change during the negotiation: "I'll take the cushion" -> "Could you take the cushion?").
+                # Acts of the same message do not replace each other ("I'll search the living room for the toy,
+                # you check the bedroom for it" is an intention and a request).
+                for e in self.ledger:
+                    if e.source == source and e.status == "active" and same_entity(e.object, obj) and \
+                            not (e.step == step and e.text == text):
                         e.status = "retracted"
-                        break
-                act = "intention"  # the corrected content is the speaker's current plan
-            # same speaker, same object: the newer statement replaces the older one (who does what may change
-            # during the negotiation: "I'll take the cushion" -> "Could you take the cushion?")
-            for e in self.ledger:
-                if e.source == source and e.status == "active" and same_entity(e.object, obj):
-                    e.status = "retracted"
-            c = Commitment(step, source, text, act, obj, loc)
-            self.ledger.append(c)
-            new.append(c)
+                c = Commitment(step, source, text, act, obj, loc, kind=kind if kind in KINDS else "move")
+                if any(o.status == "active" and o.step == step and o.text == text and o.act == c.act and
+                       same_entity(o.object, obj) for o in new):
+                    continue  # the parser repeated itself
+                self.ledger.append(c)
+                new.append(c)
         return new
 
     def render(self, events: list[dict]) -> str:
@@ -162,7 +198,8 @@ class CommitmentTracker:
                 lines.append(f"Step {ev['step']}, {ev['source']}:\"\"{content}\"\"")
                 continue
             new = self.add(int(ev["step"]), str(ev["source"]), content, self.parse(str(ev["source"]), content))
-            tags = "; ".join(f"{LABEL[c.act].split(' (')[0]}: {c.object}" for c in new) or "untyped"
+            tags = "; ".join(f"{LABEL[c.act].split(' (')[0]}{' (search)' if c.kind == 'search' else ''}: {c.object}"
+                         for c in new) or "untyped"
             lines.append(f"Step {ev['step']}, {ev['source']}:\"\"{content}\"\"  [speech acts: {tags}]")
         block = self.block()
         if block and block != self._last_block:
@@ -176,24 +213,41 @@ class CommitmentTracker:
     def requests(self) -> list[Commitment]:
         return [e for e in self.ledger if e.status == "active" and e.act == "request"]
 
+    @staticmethod
+    def _show(e: Commitment) -> str:
+        if e.kind == "search":
+            return f"look for {e.object}" + (f" in {e.location}" if e.location.lower() != "none" else "")
+        return e.object + (f" -> {e.location}" if e.location.lower() != "none" else "")
+
     def block(self) -> str:
         if self.mode != "v5" or not self.ledger:
             return ""
-        p = "; ".join(f"{e.object}" + (f" -> {e.location}" if e.location.lower() != "none" else "")
-                      for e in self.partner_plans()) or "none"
-        r = "; ".join(f"{e.object}" + (f" -> {e.location}" if e.location.lower() != "none" else "")
-                      for e in self.requests()) or "none"
+        p = "; ".join(self._show(e) for e in self.partner_plans()) or "none"
+        r = "; ".join(self._show(e) for e in self.requests()) or "none"
         return (f"Division of labour so far. Partner said THEY would do: {p} (plans, not facts: count them as done "
                 f"only when you see the result). Partner asked YOU to do: {r}.")
 
     # ---------------------------------------------------------------- grounding (decision time)
-    def status(self, objects_descr: str) -> list[tuple[Commitment, bool, str]]:
-        """For each partner plan: (commitment, observed_done, evidence)."""
+    def status(self, objects_descr: str, entries: list[Commitment] | None = None
+               ) -> list[tuple[Commitment, bool, str]]:
+        """For each groundable entry (default: partner plans): (commitment, observed_done, evidence).
+        move with a destination -> done once the object is seen there; search, or no destination -> done once the
+        object has been seen at all. Vague references, rooms and furniture are not groundable and are skipped."""
         objs = parse_objects(objects_descr)
-        out = []
-        for c in self.partner_plans():
+        places = {w for where in objs.values() for w in _norm(where.split("held by")[0]).split()}
+        out, seen_keys = [], set()
+        for c in (self.partner_plans() if entries is None else entries):
+            if not groundable(c.object, places - {w for n in objs for w in _norm(n).split()}):
+                continue
+            key = (_norm(c.object), c.act == "request")
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
             seen = {n: w for n, w in objs.items() if same_entity(n, c.object)}
-            done = any(place_matches(w, c.location) for w in seen.values())
+            if c.kind == "move" and c.location.lower() not in ("", "none"):
+                done = any(place_matches(w, c.location) for w in seen.values())
+            else:
+                done = bool(seen)
             if seen:
                 ev = "; ".join(f"{n} is {'held by' + w.split('held by')[1] if 'held by' in w else 'on ' + w}"
                                for n, w in list(seen.items())[:3])
@@ -219,25 +273,27 @@ class CommitmentTracker:
         if self.mode == "check":  # control: same moments, generic text, no speech-act content
             self.gates[kind] += 1
             self.wait_streak = 0
-            return GENERIC[kind]
+            return GENERIC_TEXT[kind]
         pending = [(c, ev) for c, done, ev in self.status(objects_descr) if not done]
-        if not pending:
+        owed = [(c, ev) for c, done, ev in self.status(objects_descr, self.requests()) if not done]
+        if not pending and not owed:
             return None
         self.gates[kind] += 1
         self.wait_streak = 0
-        items = "\n".join(f"- partner said: \"{c.text.strip()[:160]}\" -> {c.object}"
-                          f"{' to ' + c.location if c.location.lower() != 'none' else ''}: NOT observed done "
+        items = "\n".join(f"- partner said: \"{c.text.strip()[:160]}\" -> {self._show(c)}: NOT observed done "
                           f"({ev})" for c, ev in pending[:3])
+        todo = "\n".join(f"- partner asked YOU: \"{c.text.strip()[:160]}\" -> {self._show(c)}: NOT observed done "
+                         f"({ev})" for c, ev in owed[:3])
+        body = "\n".join(x for x in (items, todo) if x)
         if kind == "done":
-            return ("Not finished yet. Your partner's plans are plans, not completed actions, and you have not "
-                    f"observed these done:\n{items}\nGo and check, or do it yourself; call Done only when you "
-                    "have seen every part of the task completed.")
-        return (f"You have waited {WAIT_STREAK}+ turns for your partner's plan, which you have not observed being "
-                f"carried out:\n{items}\nA plan is not a guarantee. Do not keep waiting: go and check, or do it "
-                "yourself.")
+            return ("Not finished yet. Your partner's plans are plans, not completed actions, and requests to you "
+                    f"are yours to do. You have not observed these done:\n{body}\nGo and check, or do it yourself; "
+                    "call Done only when you have seen every part of the task completed.")
+        return (f"You have waited {WAIT_STREAK}+ turns, but you have not observed these carried out:\n{body}\n"
+                "A plan is not a guarantee. Do not keep waiting: go and check, or do it yourself.")
 
 
-GENERIC = {
+GENERIC_TEXT = {
     "done": "Before finishing: make sure every part of the task has actually been completed. Your partner's "
             "messages may be plans or unverified claims, not completed actions.",
     "wait": "You have been waiting for several turns. Your partner's messages may be plans, not guarantees; "
