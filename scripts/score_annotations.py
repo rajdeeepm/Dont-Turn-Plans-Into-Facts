@@ -71,7 +71,11 @@ def main(export: str) -> None:
         print(f"items labeled by both: {len(both)}")
         print(f"Cohen's kappa, speech acts: {kappa(acts_a, acts_b):.3f} over {len(acts_a)} messages")
         for q in ("loc", "done"):
-            print(f"Cohen's kappa, {q}: {kappa([a[i].get(q, '') for i in both], [b[i].get(q, '') for i in both]):.3f}")
+            xa, xb = [a[i].get(q, "") for i in both], [b[i].get(q, "") for i in both]
+            acc = [variants[item_map[i]].gold.probes[f"q_{q}"].acceptable for i in both]
+            same_ok = sum((x in ac) == (y in ac) for x, y, ac in zip(xa, xb, acc)) / len(both)
+            print(f"Cohen's kappa, {q}: {kappa(xa, xb):.3f}  (raw agreement {sum(x == y for x, y in zip(xa, xb)) / len(both):.3f}; "
+                  f"agreement on correctness {same_ok:.3f} - gold accepts several answers for some probes)")
         dis = [i for i in both if a[i].get("acts") != b[i].get("acts") or a[i].get("loc") != b[i].get("loc")]
         (ROOT / "annotations/disagreements.txt").write_text("\n".join(f"{i}\t{item_map[i]}" for i in dis) + "\n")
         print(f"{len(dis)} disagreements listed in annotations/disagreements.txt for adjudication")
