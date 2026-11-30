@@ -24,6 +24,7 @@
 \input{../generated/dissociation_macros.tex}
 \input{../generated/rescue_macros.tex}
 \input{../generated/cost_macros.tex}
+\input{../generated/taxonomy_macros.tex}
 \newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
 \newcommand{\todo}[1]{\textcolor{orange}{[TODO: #1]}}
 
@@ -53,7 +54,7 @@ failed episodes, but that most belief errors do not change the outcome. In an em
 PARTNR-Dialog, the same typed layer applied when messages arrive does \emph{not} improve task success
 across eight planners (pooled \PdLadderPooled{} points): there, agents talk only to divide the work,
 and the error surfaces thousands of steps later, when an agent decides to stop or keep waiting.
-Grounding partner commitments at decision time \pending{v5.1 test result}.
+Even grounding partner commitments in the true state at decision time does not help there: correct beliefs are necessary but not sufficient for recovery. \pending{test-split confirmation}
 \end{abstract}
 
 \section{Introduction}
@@ -192,12 +193,22 @@ history plus the belief state built from gold speech acts), do(belief = parsed) 
 do(state shown) (an oracle reveals true locations) and do(action = verify) (B is made to check the
 contested target first, then acts on its own).
 
-Correcting the belief rescues \RescueQwenOursgold\% of Qwen3.5-9B's and \RescueGemmaOursgold\% of
-Gemma-4-12B's failures; the deployable parser does as well as gold types (\RescueQwenOurs\%,
-\RescueGemmaOurs\%). Belief errors are, however, mostly not causal for Gemma: of the episodes whose
-raw-history probes show a belief error, only \CausalBeliefGemma\% fail and are rescued by the
-correction (Qwen \CausalBeliefQwen\%); the rest succeed anyway. \pending{raw re-run noise floor
-(vLLM is not batch-invariant); do(action = verify); per-error-type rescue}
+Because vLLM's greedy decoding is not batch-invariant, a second raw-history run (with a fresh response
+cache) can itself change an outcome; this re-run rescues only \RescueQwenRawhistoryrep\% (Qwen3.5-9B)
+and \RescueGemmaRawhistoryrep\% (Gemma-4-12B) of failures, the noise floor against which every other
+intervention is read (Table~\ref{tab:rescue}). Correcting the belief rescues \RescueQwenOursgold\% and
+\RescueGemmaOursgold\%; the deployable parser does as well as gold types (\RescueQwenOurs\%,
+\RescueGemmaOurs\%). Making B look first rescues far fewer (\RescueQwenRawhistoryverify\%,
+\RescueGemmaRawhistoryverify\%): the evidence B needs is usually in its history already, and what is
+missing is the right reading of it. Revealing the true state rescues \RescueQwenOraclestate\% and
+\RescueGemmaOraclestate\%, no more than the typed belief for Qwen.
+
+Two further observations. First, most belief errors are not consequential: of the episodes whose
+raw-history probes show a belief error, \CausalBeliefGemma\% (Gemma) and \CausalBeliefQwen\% (Qwen) fail
+and are rescued by the correction; the rest succeed anyway. Second, failures whose \emph{probed} beliefs
+were correct are still rescued far above the noise floor (Qwen 53\%, Gemma 76\%): the belief a model
+reports when asked is not the one it acts on, the dissociation of \S\ref{sec:dissociation} reappearing
+at the decision step.
 
 \begin{table}[t]
 \centering\small
@@ -226,19 +237,40 @@ because ``my partner said they would move the cushion,'' or wait until the repla
 (Qwen3.5-9B episodes ending at the cap: 22 raw vs.\ 33 typed). The typed ledger, shown only at message
 time, changes what the agent was told, not what it does when it decides.
 
-\paragraph{Decision-time grounding.} We therefore move the check to the decision: when the planner
-chooses \texttt{Done}, or keeps waiting, the agent's partner commitments are checked against its
-\emph{own} observations and unverified ones are returned as feedback (at most twice per episode). A
-control gives a generic reminder at the same moments without any speech-act content.
-\pending{dev and test results: raw / message-time / decision-time / generic reminder, 8 planners;
-oracle-grounded upper bound; failure taxonomy}
+\paragraph{Speech-act failures are frequent in embodied collaboration.} A rule-based taxonomy of both
+agents' traces (validated on a stratified sample of 100 episodes, \todo{human check}) attributes
+\TaxRawSpeechShare\% of the \TaxRawFailures{} raw-history failures across the eight planners to the two
+speech-act failure modes: stopping because the partner \emph{said} they would do the rest
+(\TaxRawPlanDone{}) and waiting on a partner's plan until the budget runs out (\TaxRawWaitLoop{}). The
+message-time ledger increases both (\TaxOursPlanDone{} and \TaxOursWaitLoop{}).
+
+\paragraph{Run-to-run variation.} Repeating the raw condition on the same 100 development episodes moves
+a planner's success by up to 8 points (Qwen3.5-9B 73\% vs.\ 65\%; 81\% vs.\ 68\% on a 50-episode
+subset). Per-planner differences of this size are therefore not interpretable from single runs; we
+report pooled paired effects and the raw replicate next to every comparison.
+
+\paragraph{Decision-time grounding has no headroom here.} We moved the check to the decision: when the
+planner chooses \texttt{Done}, or keeps waiting, the agent's partner commitments are checked against
+its \emph{own} observations and unverified ones are returned as feedback (at most twice per episode).
+On 200 development episodes (Qwen3.5-9B, Gemma-4-E4B, 100 each) no variant improves on raw history:
+the full method $-3$ [$-11$, $+5$], the check alone with no message-time annotation $-7$ [$-15$, $+1$],
+a generic reminder at the same moments $-13$ [$-24$, $-2$] (50-episode subset). Crucially, an
+\emph{oracle} version that grounds commitments in the simulator's true state, and so never raises a
+false alarm, is not better either ($-5$ [$-12$, $+2$]). On Qwen the checks turn premature stops into
+budget exhaustion (cap failures 21 raw vs.\ 26--28). Correct beliefs at the moment of decision are thus
+not sufficient here: agents told that a partner's part is unfinished rarely manage to finish it
+themselves within the budget. \pending{test-split confirmation: raw replicate and oracle check on
+150 test episodes for four planners (Qwen3.5-4B/9B, Gemma-4-E4B/31B)}
 
 \section{Discussion}
 Recognizing a speech act and acting on it are different capabilities in current LLM agents.
 The error is not comprehension; it appears under load, does not vanish with scale, and is removed by
-making the distinction explicit or by reasoning. But explicit beliefs only help when they reach the
-decision that depends on them: a belief that is correct at message time and absent at decision time
-does not prevent the failure. \pending{conclusion depends on decision-time result}
+making the distinction explicit or by reasoning. In a controlled environment, correcting the belief
+rescues most of the failures it is responsible for, far above run-to-run noise. In an embodied
+benchmark the same failure modes account for a large share of failures, yet neither message-time typing
+nor decision-time grounding, even with perfect state information, improves success: recognizing that a
+partner's part is unfinished is not the same as being able to finish it. Language understanding,
+belief formation and recovery are separate capabilities, and current agents need all three.
 
 \section*{Limitations}
 The controlled environment is symbolic with a scripted partner; messages there are templated or
