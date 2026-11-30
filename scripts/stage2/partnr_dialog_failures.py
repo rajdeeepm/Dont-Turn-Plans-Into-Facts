@@ -19,7 +19,11 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path("/mnt/brain5/scratch/rajdeepm/cse595_project/stage2/results_dialog")
+import os
+
+# P2F_RESULTS / P2F_CONDS select another results tree / condition list (e.g. the v5 dev round)
+ROOT = Path(os.environ.get("P2F_RESULTS", "/mnt/brain5/scratch/rajdeepm/cse595_project/stage2/results_dialog"))
+CONDS = os.environ.get("P2F_CONDS", "raw,prompt,ours").split(",")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 EP = re.compile(r"^Episode (\d+)$")
 MET = re.compile(r"^Metrics For Run 0 Episode (\d+):")
@@ -66,7 +70,7 @@ def parse(text: str) -> dict[int, dict]:
 def main() -> None:
     res = {}
     for m in sys.argv[1:]:
-        for cond in ("raw", "prompt", "ours"):
+        for cond in CONDS:
             eps = {}
             for log in sorted((ROOT / m / cond).glob("*/run.log")):
                 eps.update(parse(log.read_text(errors="replace")))
