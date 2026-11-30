@@ -5,6 +5,8 @@
 # Output: stage2/results_dialog_dev/<model>/{raw,ours,ours2,check}/
 cd /mnt/brain5/scratch/rajdeepm/cse595_project
 export OMP_NUM_THREADS=6 MKL_NUM_THREADS=6
+# dl21 lacks the system libOpenGL.so.0 that habitat-sim needs (see run_partnr_dialog.py SYS_GL)
+[ "$(hostname -s)" = deeplearn21 ] && [ -d stage2/gl_dl21/lib ] && export P2F_SYS_GL=$PWD/stage2/gl_dl21/lib
 END=${END:-200}
 D=repo/scripts/stage2/run_partnr_dialog.py
 devrun() {  # gpu port hf short extra_vllm extra_driver

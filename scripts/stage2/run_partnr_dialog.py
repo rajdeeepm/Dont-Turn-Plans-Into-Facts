@@ -29,7 +29,9 @@ from pathlib import Path
 ROOT = Path(os.environ.get("ROOT", f"/mnt/brain5/scratch/{os.environ.get('USER', 'rajdeepm')}/cse595_project"))
 LLAWCO = ROOT / "stage2/llawco/LLawCo_partnr"
 MM = ROOT / "stage2/bin/micromamba"
-SYS_GL = "/lib/x86_64-linux-gnu"
+# system GL libraries preloaded for habitat-sim; P2F_SYS_GL overrides it on hosts missing some of them (dl21 lacks
+# libOpenGL.so.0: stage2/gl_dl21/lib holds Ubuntu's libopengl0 matching its installed libglvnd)
+SYS_GL = os.environ.get("P2F_SYS_GL", "/lib/x86_64-linux-gnu")
 EP = re.compile(r"Metrics For Run 0 Episode (\d+):")
 SKIP = re.compile(r"Skipping evaluating episode: (\d+)")
 MET = re.compile(r"(task_percent_complete|task_state_success): ([0-9.]+)")
@@ -78,6 +80,8 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
                OPENAI_BASE_URL=f"http://127.0.0.1:{args.port}/v1", OPENAI_API_KEY="EMPTY", OPENAI_ENDPOINT="dummy",
                P2F_MODEL=args.model, P2F_BASE_URL=f"http://127.0.0.1:{args.port}/v1",
                P2F_SPEECH_ACTS={"raw": "0", "prompt": "prompt", "ours": "1", "ours2": "v5", "check": "check"}[cond])
+    if SYS_GL != "/lib/x86_64-linux-gnu":
+        env["LD_LIBRARY_PATH"] = ":".join(x for x in (SYS_GL, os.environ.get("LD_LIBRARY_PATH", "")) if x)
     if args.no_template_kwargs:  # e.g. Mistral: its chat template rejects chat_template_kwargs
         env["P2F_NO_TEMPLATE_KWARGS"] = "1"
     cmd = [str(MM), "run", "-n", "habitat-llm", "python", "-m", "habitat_llm.examples.planner_demo",
