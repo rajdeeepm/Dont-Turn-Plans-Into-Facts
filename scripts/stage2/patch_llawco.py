@@ -248,7 +248,9 @@ def patch_v5(root: Path, p2f_src: str) -> None:
 
 
 def patch_v5_oracle(root: Path) -> None:
-    """oracle condition (P2F_SPEECH_ACTS=oracle): identical to v5 (same parsing, rendering and gate moments) except
+    """v5gate condition (P2F_SPEECH_ACTS=v5gate): the v5 gate with messages parsed silently (the planner sees
+    LLawCo's stock dialogue), isolating the decision-time gate from message-time rendering.
+    oracle condition (P2F_SPEECH_ACTS=oracle): identical to v5 (same parsing, rendering and gate moments) except
     that the gate grounds partner commitments in the simulator's FULL world graph (privileged ground truth)
     instead of the agent's own partial one: an upper bound on what decision-time grounding can rescue."""
     p = root / "habitat_llm/planner/roco_planner_comm.py"
@@ -257,11 +259,13 @@ def patch_v5_oracle(root: Path) -> None:
         return
     edits = [
         (f'        if _mode == "v5":  {MARK}: v5 rendering\n',
-         f'        if _mode in ("v5", "oracle"):  {MARK}: v5 rendering ({MARK}: oracle)\n'),
+         f'        if _mode in ("v5", "oracle", "v5gate"):  {MARK}: v5 rendering ({MARK}: oracle)\n'),
+        ('                self._p2f_v5 = CommitmentTracker.from_env("v5")\n',
+         '                self._p2f_v5 = CommitmentTracker.from_env("v5gate" if _mode == "v5gate" else "v5")\n'),
         ('        if mode not in ("v5", "check") or self._is_talk_turn',
-         '        if mode not in ("v5", "check", "oracle") or self._is_talk_turn'),
+         '        if mode not in ("v5", "check", "oracle", "v5gate") or self._is_talk_turn'),
         ("            self._p2f_v5 = CommitmentTracker.from_env(mode)\n",
-         '            self._p2f_v5 = CommitmentTracker.from_env("check" if mode == "check" else "v5")\n'),
+         '            self._p2f_v5 = CommitmentTracker.from_env(mode if mode in ("check", "v5gate") else "v5")\n'),
         ("            descr = get_objects_descr(world_graph[uid], uid, include_room_name=True)\n",
          f"""            _g = world_graph[uid]
             if mode == "oracle":  {MARK}: oracle grounding in the true (full) world graph

@@ -25,7 +25,7 @@ EOT
   if [ $ok = 1 ]; then
     echo "[$(date)] DEV START $short on GPU $gpu (episodes 150-$((END-1)))"
     python3 $D --model "$hf" --short "$short" --port "$port" --gpus "$gpu" --workers 12 \
-      --split val_mini --n "$END" --from-episode 150 --chunk 5 --conditions raw,ours,ours2,check \
+      --split val_mini --n "$END" --from-episode 150 --chunk 5 --conditions "${CONDS:-raw,ours,ours2,check}" \
       --out "$PWD/stage2/results_dialog_dev" $xd
     echo "[$(date)] DEV DONE $short"
   else

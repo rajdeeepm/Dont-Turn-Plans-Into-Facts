@@ -76,3 +76,13 @@ def test_v51_unfulfilled_request_gates_done():
     fb = t.on_decision("Done", "phone_1: table_10 in living_room_1")
     assert fb and "partner asked YOU" in fb and "phone" in fb
     assert t.on_decision("Done", "phone_1: bed_3 in bedroom_1") is None  # done once observed
+
+
+def test_v5gate_parses_silently_but_gates():
+    t = CommitmentTracker(mode="v5gate")
+    t.parse = lambda source, text: [{"act_type": "intention", "kind": "move", "object": "cushion",
+                                     "location": "living room chair"}]
+    out = t.render([{"step": 2, "source": "task giver", "content": "I'll move the cushion."}])
+    assert "speech acts" not in out and "Division of labour" not in out  # stock rendering
+    assert [c.object for c in t.partner_plans()] == ["cushion"]
+    assert t.on_decision("Done", OBJ) and "cushion" in t.on_decision("Done", OBJ)

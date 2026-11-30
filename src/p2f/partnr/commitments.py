@@ -122,7 +122,8 @@ class CommitmentTracker:
     base_url: str = ""
     model: str = ""
     api_key: str = "EMPTY"
-    mode: str = "v5"  # v5 (grounded speech acts) | check (generic decision-time reminder, no speech acts)
+    mode: str = "v5"  # v5 (grounded speech acts) | v5gate (same gate, messages parsed silently: the planner sees
+    #                   LLawCo's stock dialogue) | check (generic decision-time reminder, no speech acts)
     ledger: list = field(default_factory=list)
     gates: dict = field(default_factory=lambda: {"done": 0, "wait": 0})
     wait_streak: int = 0
@@ -194,10 +195,13 @@ class CommitmentTracker:
             if content.strip().strip('"').lower().rstrip(".") in PROTOCOL_FILLERS:
                 lines.append(f"Step {ev['step']}, {ev['source']}:\"\"{content}\"\"")
                 continue
-            if self.mode != "v5":
+            if self.mode not in ("v5", "v5gate"):
                 lines.append(f"Step {ev['step']}, {ev['source']}:\"\"{content}\"\"")
                 continue
             new = self.add(int(ev["step"]), str(ev["source"]), content, self.parse(str(ev["source"]), content))
+            if self.mode == "v5gate":  # ledger only; the planner's dialogue text is unchanged
+                lines.append(f"Step {ev['step']}, {ev['source']}:\"\"{content}\"\"")
+                continue
             tags = "; ".join(f"{LABEL[c.act].split(' (')[0]}{' (search)' if c.kind == 'search' else ''}: {c.object}"
                          for c in new) or "untyped"
             lines.append(f"Step {ev['step']}, {ev['source']}:\"\"{content}\"\"  [speech acts: {tags}]")
