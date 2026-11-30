@@ -1,0 +1,306 @@
+<title>Natural Dialogue Annotation</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: work queue on the left, one message at a time on the right; stacks to one column on phones. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #14171c; --ink-2: #4f5663; --line: #dde1e7;
+  --accent: #1f6feb; --accent-ink: #ffffff; --accent-soft: #e4eefc;
+  --msg: #fff5e0; --msg-line: #e0a63a; --done: #1a7f4b; --done-soft: #ddf2e6; --warn: #9a5b00;
+  --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111418; --panel: #191d23; --ink: #e8ebf0; --ink-2: #a3abb8; --line: #2c323b;
+  --accent: #5b9dff; --accent-ink: #0b1220; --accent-soft: #1d2a3f;
+  --msg: #2d2516; --msg-line: #d49a2a; --done: #4cc38a; --done-soft: #17301f; --warn: #e0a64a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111418; --panel: #191d23; --ink: #e8ebf0; --ink-2: #a3abb8; --line: #2c323b;
+  --accent: #5b9dff; --accent-ink: #0b1220; --accent-soft: #1d2a3f;
+  --msg: #2d2516; --msg-line: #d49a2a; --done: #4cc38a; --done-soft: #17301f; --warn: #e0a64a; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 40px; }
+h1, h2 { font-family: var(--f-display); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.35rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.05rem; }
+.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between;
+  max-width: 1200px; margin: 0 auto 16px; }
+.who { color: var(--ink-2); font-size: .9rem; }
+.progress { display: flex; align-items: center; gap: 10px; min-width: 220px; flex: 1 1 260px; max-width: 420px; }
+.bar { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--done); transition: width .3s; }
+.count { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: .9rem; white-space: nowrap; }
+.wrap { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; max-width: 1200px; margin: 0 auto; }
+@media (max-width: 760px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
+.queue { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+  max-height: 78vh; overflow: auto; }
+.queue h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin: 4px 6px 8px; }
+.qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.qgrid button { font: 600 .78rem var(--f-mono); padding: 6px 0; border-radius: 6px; border: 1px solid var(--line);
+  background: transparent; color: var(--ink-2); cursor: pointer; font-variant-numeric: tabular-nums; }
+.qgrid button.done { background: var(--done-soft); color: var(--done); border-color: transparent; }
+.qgrid button.part { border-color: var(--msg-line); color: var(--warn); }
+.qgrid button.cur { outline: 2px solid var(--accent); outline-offset: 1px; color: var(--ink); }
+.work { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0;
+  display: flex; flex-direction: column; gap: 18px; }
+.head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+.status { font-size: .85rem; color: var(--ink-2); }
+.status.ok { color: var(--done); }
+.task { color: var(--ink-2); }
+.task strong { color: var(--ink); }
+.log { font: .86rem/1.55 var(--f-mono); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+.log ol { list-style: none; margin: 0; padding: 0; }
+.log li { padding: 8px 12px; border-top: 1px solid var(--line); }
+.log li:first-child { border-top: 0; }
+.log li.m { background: var(--msg); box-shadow: inset 3px 0 0 var(--msg-line); }
+.log .tag { display: inline-block; font: 600 .7rem var(--f-body); letter-spacing: .05em; text-transform: uppercase;
+  color: var(--ink-2); margin-right: 6px; }
+.log li.m .tag { color: var(--warn); }
+fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+legend { font-weight: 700; margin-bottom: 6px; padding: 0; }
+.hint { color: var(--ink-2); font-size: .85rem; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; cursor: pointer; font-size: .9rem;
+  user-select: none; }
+.seg input:checked + label { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.act { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 8px; background: var(--bg);
+  border: 1px solid var(--line); }
+.act .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.act .lbl { font-size: .8rem; color: var(--ink-2); min-width: 64px; }
+.act input[type=text] { flex: 1 1 180px; min-width: 0; font: inherit; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.act .rm { margin-left: auto; }
+textarea { width: 100%; min-height: 56px; font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.check { display: flex; gap: 8px; align-items: center; }
+.nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { font: 600 .9rem var(--f-body); border-radius: 8px; padding: 8px 14px; cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: var(--ink); }
+.btn.small { padding: 4px 10px; font-size: .82rem; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn:focus-visible, .qgrid button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+details { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; background: var(--panel); }
+summary { cursor: pointer; font-weight: 700; }
+.rubric { max-width: 1200px; margin: 0 auto 16px; }
+.rubric ul { margin: 8px 0 0; padding-left: 20px; }
+.rubric li { margin: 4px 0; max-width: 75ch; }
+.notice { max-width: 1200px; margin: 0 auto 16px; padding: 10px 14px; border-radius: 8px; background: var(--accent-soft); }
+@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
+</style>
+
+<div class="top">
+  <div>
+    <h1>Natural Dialogue Annotation</h1>
+    <div class="who" id="who">Connecting to the shared label store…</div>
+  </div>
+  <div class="progress"><div class="bar"><i id="bar"></i></div><span class="count" id="count">0 / 0 labeled</span></div>
+</div>
+
+<div class="notice" id="notice" hidden></div>
+
+<details class="rubric" id="rubric">
+  <summary>Rubric: label every speech act in the highlighted message</summary>
+  <ul>
+    <li>Two household robots are splitting up a rearrangement task. Label only the <strong>highlighted</strong> message; earlier messages are context.</li>
+    <li>Add <strong>one act per object</strong>. "I'll take the kettle and the potato" is two intentions. "I'll take the cup, could you get the plate?" is an intention (cup) and a request (plate).</li>
+    <li><strong>Act types</strong>: <em>report</em> (states as fact that something was done or holds now), <em>intention</em> (the speaker commits to doing it themselves), <em>prediction</em> (forecasts a state without committing), <em>request</em> (asks the listener to act or to look), <em>inference</em> (a hedged guess), <em>correction</em> (revises the speaker's earlier message).</li>
+    <li><strong>Kind</strong>: <em>move</em> (pick up, bring or put an object somewhere), <em>search</em> (look for, find, explore, check), <em>other</em>.</li>
+    <li><strong>Object</strong>: the movable object the act is about, as written ("toy airplane"). If no object is named (e.g. "check the bedroom"), write <code>none</code>. <strong>Location</strong>: where the object should end up for a move, or the area for a search; <code>none</code> if not stated.</li>
+    <li>If the message has no task act (a greeting, "OK", "I'm listening"), tick <em>No speech act</em>.</li>
+  </ul>
+</details>
+
+<div class="wrap">
+  <nav class="queue" aria-label="Items">
+    <h2>Messages</h2>
+    <div class="qgrid" id="queue"></div>
+  </nav>
+  <main class="work" id="work">
+    <p class="hint">Loading messages…</p>
+  </main>
+</div>
+
+<script>
+const ACTS = ["report", "intention", "prediction", "request", "inference", "correction"];
+const KINDS = ["move", "search", "other"];
+let ITEMS = [];
+const state = { idx: 0, labels: {}, col: null, parent: null, canWrite: true, pending: {}, dirty: {} };
+const $ = (id) => document.getElementById(id);
+const actOk = (a) => a && ACTS.includes(a.act) && KINDS.includes(a.kind) && String(a.object || "").trim() !== "";
+const isDone = (it) => { const l = state.labels[it.id]; return !!l && (l.none === true || (Array.isArray(l.acts) && l.acts.length > 0 && l.acts.every(actOk))); };
+const isPart = (it) => !!state.labels[it.id] && !isDone(it);
+const current = () => state.labels[ITEMS[state.idx].id] || { acts: [], none: false, notes: "" };
+
+function renderProgress() {
+  const n = ITEMS.filter(isDone).length;
+  $("count").textContent = `${n} / ${ITEMS.length} labeled`;
+  $("bar").style.width = `${ITEMS.length ? (100 * n / ITEMS.length) : 0}%`;
+}
+function renderQueue() {
+  const q = $("queue"); q.textContent = "";
+  ITEMS.forEach((it, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = it.id.slice(1);
+    b.className = (isDone(it) ? "done" : isPart(it) ? "part" : "") + (i === state.idx ? " cur" : "");
+    b.setAttribute("aria-label", `Message ${it.id.slice(1)}${isDone(it) ? ", labeled" : ""}`);
+    b.addEventListener("click", () => go(i));
+    q.appendChild(b);
+  });
+}
+function seg(name, options, value, onChange) {
+  const wrap = document.createElement("div"); wrap.className = "seg";
+  options.forEach((opt) => {
+    const id = `${name}-${opt}`;
+    const inp = document.createElement("input");
+    inp.type = "radio"; inp.name = name; inp.id = id; inp.value = opt; inp.checked = value === opt; inp.disabled = !state.canWrite;
+    inp.addEventListener("change", () => onChange(opt));
+    const lab = document.createElement("label"); lab.htmlFor = id; lab.textContent = opt;
+    wrap.append(inp, lab);
+  });
+  return wrap;
+}
+function update(patch, rerender) {
+  const it = ITEMS[state.idx];
+  const next = { ...current(), ...patch };
+  state.labels[it.id] = next;
+  renderProgress(); renderQueue();
+  save(it.id, next);
+  if (rerender) render();
+  else { const s = $("status"); if (s && !isDone(it)) s.textContent = "Not complete yet"; }
+}
+function save(id, body) {
+  if (!state.col || !state.canWrite) return;
+  clearTimeout(state.pending[id]); state.dirty[id] = true; setStatus("Saving…");
+  state.pending[id] = setTimeout(async () => {
+    try {
+      await state.col.doc(id).set({ acts: (body.acts || []).map((a) => ({ act: a.act || "", kind: a.kind || "",
+        object: a.object || "", location: a.location || "" })), none: !!body.none, notes: body.notes || "", updatedAt: Date.now() });
+      delete state.dirty[id];
+      if (!state.parentWritten && state.parent) {
+        state.parentWritten = true;
+        try { await state.parent.set({ annotator: true, updatedAt: Date.now() }); } catch (e) { state.parentWritten = false; }
+      }
+      setStatus("Saved", true);
+    } catch (e) {
+      if (e && (e.code === "invalid_argument" || e.code === "permission_denied")) { state.canWrite = false; notice("Your access level can read these messages but not save labels. Ask the owner for Contributor access."); render(); }
+      else setStatus("Not saved. Check your connection and change any answer to retry.");
+    }
+  }, 400);
+}
+function setStatus(text, ok) { const s = $("status"); if (s) { s.textContent = text; s.className = "status" + (ok ? " ok" : ""); } }
+function notice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; }
+
+function actEditor(a, j) {
+  const box = document.createElement("div"); box.className = "act";
+  const setAct = (p) => { const acts = current().acts.map((x, k) => (k === j ? { ...x, ...p } : x)); update({ acts, none: false }); };
+  const r1 = document.createElement("div"); r1.className = "row";
+  const l1 = document.createElement("span"); l1.className = "lbl"; l1.textContent = `Act ${j + 1}`;
+  const rm = document.createElement("button"); rm.type = "button"; rm.className = "btn small rm"; rm.textContent = "Remove";
+  rm.disabled = !state.canWrite;
+  rm.addEventListener("click", () => update({ acts: current().acts.filter((_, k) => k !== j) }, true));
+  r1.append(l1, seg(`act-${j}`, ACTS, a.act, (v) => setAct({ act: v })), rm);
+  const r2 = document.createElement("div"); r2.className = "row";
+  const l2 = document.createElement("span"); l2.className = "lbl"; l2.textContent = "Kind";
+  r2.append(l2, seg(`kind-${j}`, KINDS, a.kind, (v) => setAct({ kind: v })));
+  const r3 = document.createElement("div"); r3.className = "row";
+  const mk = (label, key, ph) => {
+    const l = document.createElement("label"); l.className = "lbl"; l.textContent = label; l.htmlFor = `${key}-${j}`;
+    const inp = document.createElement("input"); inp.type = "text"; inp.id = `${key}-${j}`; inp.value = a[key] || "";
+    inp.placeholder = ph; inp.disabled = !state.canWrite;
+    inp.addEventListener("input", () => setAct({ [key]: inp.value }));
+    return [l, inp];
+  };
+  r3.append(...mk("Object", "object", "e.g. toy airplane, or none"), ...mk("Location", "location", "e.g. bedroom table, or none"));
+  box.append(r1, r2, r3);
+  return box;
+}
+
+function render() {
+  const it = ITEMS[state.idx];
+  if (!it) { $("work").innerHTML = '<p class="hint">No messages.</p>'; return; }
+  const lab = current(); const w = $("work"); w.textContent = "";
+  const head = document.createElement("div"); head.className = "head";
+  const h = document.createElement("h2"); h.textContent = `Message ${it.id.slice(1)} of ${ITEMS.length}`;
+  const st = document.createElement("span"); st.id = "status"; st.className = "status" + (isDone(it) ? " ok" : "");
+  st.textContent = isDone(it) ? "Labeled" : "Not labeled yet";
+  head.append(h, st);
+  const task = document.createElement("p"); task.className = "task";
+  const tb = document.createElement("strong"); tb.textContent = "Task: ";
+  task.append(tb, document.createTextNode(it.task || "(not shown)"));
+  const log = document.createElement("div"); log.className = "log"; const ol = document.createElement("ol");
+  it.context.forEach((c) => {
+    const li = document.createElement("li"); const t = document.createElement("span"); t.className = "tag"; t.textContent = c.role;
+    li.append(t, document.createTextNode(c.text)); ol.appendChild(li);
+  });
+  const li = document.createElement("li"); li.className = "m";
+  const t = document.createElement("span"); t.className = "tag"; t.textContent = "label this message";
+  li.append(t, document.createTextNode(it.message)); ol.appendChild(li); log.appendChild(ol);
+
+  const fs = document.createElement("fieldset");
+  const lg = document.createElement("legend"); lg.textContent = "Speech acts in the highlighted message (one per object)";
+  fs.appendChild(lg);
+  const noneRow = document.createElement("div"); noneRow.className = "check";
+  const nb = document.createElement("input"); nb.type = "checkbox"; nb.id = "none"; nb.checked = !!lab.none; nb.disabled = !state.canWrite;
+  nb.addEventListener("change", () => update(nb.checked ? { none: true, acts: [] } : { none: false }, true));
+  const nl = document.createElement("label"); nl.htmlFor = "none"; nl.textContent = "No speech act (greeting, OK, I'm listening)";
+  noneRow.append(nb, nl); fs.appendChild(noneRow);
+  if (!lab.none) {
+    (lab.acts || []).forEach((a, j) => fs.appendChild(actEditor(a, j)));
+    const add = document.createElement("button"); add.type = "button"; add.className = "btn small"; add.textContent = "Add an act";
+    add.disabled = !state.canWrite || (lab.acts || []).length >= 6;
+    add.addEventListener("click", () => update({ acts: [...(current().acts || []), { act: "", kind: "", object: "", location: "" }], none: false }, true));
+    fs.appendChild(add);
+  }
+  const nf = document.createElement("fieldset");
+  const nlg = document.createElement("legend"); nlg.textContent = "Notes (optional)";
+  const ta = document.createElement("textarea"); ta.id = "notes"; ta.value = lab.notes || ""; ta.disabled = !state.canWrite;
+  ta.placeholder = "Anything ambiguous about this message";
+  ta.addEventListener("input", () => update({ notes: ta.value }));
+  nf.append(nlg, ta);
+  const nav = document.createElement("div"); nav.className = "nav";
+  const prev = document.createElement("button"); prev.className = "btn"; prev.type = "button"; prev.textContent = "Previous";
+  prev.disabled = state.idx === 0; prev.addEventListener("click", () => go(state.idx - 1));
+  const nextB = document.createElement("button"); nextB.className = "btn primary"; nextB.type = "button"; nextB.textContent = "Next unlabeled message";
+  nextB.addEventListener("click", () => {
+    const j = ITEMS.findIndex((x, i) => i > state.idx && !isDone(x));
+    const k = j >= 0 ? j : ITEMS.findIndex((x) => !isDone(x));
+    if (k >= 0) go(k); else setStatus("All messages are labeled. Thank you!", true);
+  });
+  nav.append(prev, nextB);
+  w.append(head, task, log, fs, nf, nav);
+}
+function go(i) { state.idx = Math.max(0, Math.min(ITEMS.length - 1, i)); render(); renderQueue(); try { localStorage.setItem("p2f-nat-idx", String(state.idx)); } catch (e) {} window.scrollTo({ top: 0 }); }
+
+async function start() {
+  try { ITEMS = await (await fetch("items.json")).json(); } catch (e) { $("work").innerHTML = '<p class="hint">Could not load the messages. Reload the page.</p>'; return; }
+  try { const v = parseInt(localStorage.getItem("p2f-nat-idx") || "0", 10); if (!Number.isNaN(v) && v < ITEMS.length) state.idx = v; } catch (e) {}
+  render(); renderQueue(); renderProgress();
+  const timer = setTimeout(() => { $("who").textContent = "The label store did not answer. Your answers will not be saved; reload to try again."; }, 10000);
+  const [db, user] = await Promise.all([window.claude?.use?.("db") ?? null, window.claude?.use?.("user") ?? null]);
+  if (!db || !user) { clearTimeout(timer); state.canWrite = false; $("who").textContent = "Read-only: sign in to claude.ai to save labels."; render(); return; }
+  const uid = await user.id();
+  if (!uid) { clearTimeout(timer); state.canWrite = false; $("who").textContent = "Read-only: this view has no annotator identity."; render(); return; }
+  const me = await user.me();
+  $("who").textContent = `Annotating as ${me.name || "you"} · your labels are private to you and the project owner`;
+  const can = await user.can("data.write");
+  if (can === false) { state.canWrite = false; notice("Your access level can read these messages but not save labels. Ask the owner for Contributor access."); }
+  state.col = db.collection(`labels/${uid}/items`);
+  state.parent = db.doc(`labels/${uid}`);
+  state.col.onSnapshot((snap) => {
+    clearTimeout(timer);
+    snap.docs.forEach((d) => { const b = d.data(); if (b && !state.dirty[d.id]) state.labels[d.id] = { acts: b.acts || [], none: !!b.none, notes: b.notes || "" }; });
+    renderProgress(); renderQueue();
+    const a = document.activeElement;
+    if (!a || (a.tagName !== "TEXTAREA" && a.tagName !== "INPUT")) render();
+  }, () => { clearTimeout(timer); setStatus("Lost connection to the label store. Reload the page."); });
+  render();
+}
+start();
+</script>
