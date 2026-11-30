@@ -15,9 +15,11 @@ import sys
 
 import numpy as np
 
-CONDS = ["raw", "raw2", "ours", "ours2", "gate", "check", "oracle"]  # those present are used
+CONDS = ["raw", "raw2", "ours", "ours2", "gate", "check", "oracle", "ours3", "gate3", "oracle3"]  # those present are used
 PAIRS = [("raw2", "raw"), ("ours2", "raw"), ("gate", "raw"), ("oracle", "raw"), ("check", "raw"),
-         ("ours2", "check"), ("gate", "check"), ("oracle", "ours2")]
+         ("ours2", "check"), ("gate", "check"), ("oracle", "ours2"),
+         ("ours3", "raw"), ("gate3", "raw"), ("oracle3", "raw"), ("ours3", "raw2"), ("gate3", "raw2"),
+         ("gate3", "check"), ("ours3", "check"), ("oracle3", "gate3")]
 
 
 def boot(d: np.ndarray, n: int = 5000, seed: int = 0) -> tuple[float, float, float]:
