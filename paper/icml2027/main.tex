@@ -1,0 +1,84 @@
+% ICML 2027 (abstract 2027-01-14, paper 2027-01-22). Skeleton: swap in icml2027.sty when released.
+% Shares results with ../arr2027 (dual submission of substantially the same paper is not allowed:
+% the venue decision is made ~2026-12-20; this file develops the ML-facing version in parallel).
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{times}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{natbib}
+\input{../generated/macros.tex}
+\input{../generated/panel_macros.tex}
+\input{../generated/dissociation_macros.tex}
+\input{../generated/rescue_macros.tex}
+\input{../generated/pd_ladder_macros.tex}
+\newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
+\newcommand{\todo}[1]{\textcolor{orange}{[TODO: #1]}}
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+
+\title{Plans Are Not Facts: Grounding Linguistic Commitments at Decision Time\\in Multi-Agent LLM Collaboration}
+\author{Anonymous}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\todo{ICML framing: a decision problem, not a classification problem. Partner messages change an
+agent's \emph{commitment state}, not the physical state; an agent must decide when an unverified
+commitment matters enough to verify, wait for, or take over. Contributions: (1) a formal
+commitment-state model and the failure it predicts (plan-as-fact, plan-as-guarantee); (2) exact
+counterfactual evaluation via deterministic replay: causal belief-error rate, rescue rate;
+(3) decision-time grounding with a value-of-information gate; (4) evidence across \PanelN{}
+models and an embodied benchmark.}
+\end{abstract}
+
+\section{Introduction}
+\todo{lead with the gap: typed beliefs help in controlled tests (\PanelMeanRawFam\%$\rightarrow$\PanelMeanOursFam\%)
+but not in embodied collaboration (\PdLadderPooled{} pp); the missing link is the decision.}
+
+\section{Problem: Commitments in a Partially Observable Team}
+\begin{definition}[State]
+$X_t=(S_t,B^A_t,B^B_t,C_t)$: physical state, each agent's belief, and the set of commitments
+$C_t$, each with lifecycle status $\in$ \{announced, pending, reported, verified, failed, retracted\}.
+\end{definition}
+Speech acts act on $C_t$ and $B$, never directly on $S_t$; physical actions act on $S_t$; observations
+map $S_t$ into $B$. A plan-as-fact error writes an announced commitment into $B$ as a fact about $S$;
+a plan-as-guarantee error treats a pending commitment as certain to be fulfilled.
+\begin{proposition}[Non-identifiability from dialogue]
+\todo{state precisely: histories that differ only in whether a pending commitment was executed induce
+the same observation-and-message distribution for the listener, so no listener policy, of any capacity,
+can be correct in both worlds; the family gold operationalizes this. Elementary on its own; the
+contribution is the regret bound below.}
+\end{proposition}
+\todo{regret of acting on an unverified commitment vs.\ verifying, as a function of partner
+reliability $r$, verification cost $c$ and task dependency; derive the VOI threshold used by the gate.
+Only include if a non-trivial bound holds.}
+
+\section{Exact Counterfactual Evaluation}
+Deterministic replay of the prefix with a scripted partner fixes all exogenous variables, so the
+individual counterfactual $Y(\mathrm{do}(B_t=b^*))$ is observed rather than estimated (in contrast to
+learned counterfactual world models, \citealp{balestriero_counterfactual_2026}). Metrics: rescue rate,
+harm rate, causal belief-error rate. Results: do(belief = gold) rescues \RescueQwenOursgold\% /
+\RescueGemmaOursgold\% of failures; only \CausalBeliefGemma\% of Gemma's belief errors are causal.
+\pending{noise floor; do(action = verify); per-error-type rescue; embodied oracle-grounded rescue}
+
+\section{Decision-Time Grounding}
+\todo{v5.1 gate: at Done / repeated Wait, ground partner commitments in the agent's own world graph;
+VOI variant: gate only when the unverified commitment is task-relevant and verification is cheap
+relative to expected loss; learned variant: train the gate from replay outcomes (rescue labels).}
+
+\section{Experiments}
+\todo{controlled panel (\PanelN{} configs); dissociation (\DisRawShare\% of errors on recognized messages);
+PARTNR-Dialog 8 planners: raw / message-time / decision-time / generic control / oracle; EnactToM;
+compute-matched baselines; seeds}
+
+\section{Related Work}
+\todo{epistemic planning, commitment-based multi-agent systems / BDI, counterfactual MARL and credit
+assignment, causal world models, PARTNR/LLawCo/EnactToM/CoBel-World/EVU}
+
+\bibliographystyle{plainnat}
+\bibliography{../refs}
+\end{document}

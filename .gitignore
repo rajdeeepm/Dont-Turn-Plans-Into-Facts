@@ -38,3 +38,5 @@ paper/*.log
 annotations/sample_ids.txt
 data/tracker/
 data/natural/
+arr2027/main.pdf
+icml2027/main.pdf
