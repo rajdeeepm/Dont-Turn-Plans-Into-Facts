@@ -7,6 +7,8 @@ and the partner are held fixed across conditions; only agent B's context differs
   Y_B*(v)    do(belief = gold): raw history + the belief state built from GOLD speech-act records (`ours_gold`)
   Y_B^(v)    do(belief = parsed): the deployable tracker (`ours`), parser errors included
   Y_S(v)     do(world state revealed): true object locations given by an oracle (`oracle_state`)
+  Y_A(v)     do(action = verify): raw history, but B first walks to / opens the contested target
+             (`raw_history_verify`, run with --tag cf), then acts on its own
 
 Rescue rate = P(Y_I = 1 | Y0 = 0); harm rate = P(Y_I = 0 | Y0 = 1). Belief errors come from the same model's
 probes on the same variant under raw history (q_loc / q_done answered wrong). The causal belief-error rate is the
@@ -33,7 +35,8 @@ ROOT = Path(__file__).resolve().parents[1]
 GEN = ROOT / "paper/generated"
 MODELS = {"qwen35_9b": "Qwen3.5-9B", "gemma4_12b": "Gemma-4-12B"}
 INTERVENTIONS = {"ours_gold": "do(belief = gold)", "ours": "do(belief = parsed)",
-                 "oracle_state": "do(world state shown)", "raw_history_rep": "raw re-run (noise)"}
+                 "oracle_state": "do(world state shown)", "raw_history_verify": "do(action = verify first)",
+                 "raw_history_rep": "raw re-run (noise)"}
 
 
 def boot(x: np.ndarray, base: np.ndarray, n: int = 2000, seed: int = 0) -> tuple[float, float, float]:
@@ -48,7 +51,7 @@ def boot(x: np.ndarray, base: np.ndarray, n: int = 2000, seed: int = 0) -> tuple
 
 def load(model: str, V: dict) -> pd.DataFrame:
     roll = {}
-    for f in ("rollouts.jsonl", "rollouts_rep.jsonl"):
+    for f in ("rollouts.jsonl", "rollouts_cf.jsonl", "rollouts_rep.jsonl"):
         p = ROOT / "outputs" / model / f
         if not p.exists():
             continue

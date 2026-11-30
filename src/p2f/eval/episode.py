@@ -101,10 +101,26 @@ def _wants_reply(text: str, base: BaseScenario) -> bool:
 
 
 # ---------------------------------------------------------------------- rollout
+VERIFY = "_verify"  # action counterfactual: "<condition>_verify" forces B to check the contested target first
+
+
+def verification_actions(base: BaseScenario, world: World) -> list[Action]:
+    """do(A = verify): walk to the contested target's room and open it if it is a closed container. The steps
+    count against the budget, like any verification B would choose itself; then the agent acts as usual."""
+    c = base.contested
+    room, rec = world.receptacles[c.target].room, world.receptacles[c.target]
+    acts = [] if world.agent_room[B] == room else [Action(B, "goto", (room,))]
+    if rec.kind == "container" and not rec.is_open:
+        acts.append(Action(B, "open", (c.target,)))
+    return acts
+
+
 def run_rollout(base: BaseScenario, variant: Variant, condition: str, llm: LLM, parser_llm: LLM | None = None,
                 budget: int = 12) -> dict:
-    cp = replay_prefix(base, variant, condition, llm, parser_llm)
+    agent_condition = condition[:-len(VERIFY)] if condition.endswith(VERIFY) else condition
+    cp = replay_prefix(base, variant, agent_condition, llm, parser_llm)
     world, agent = cp.world, cp.agent
+    forced = verification_actions(base, world) if condition.endswith(VERIFY) else []
     c = base.contested
     goal = base.goal
     future: list[ScriptStep] = list(variant.partner_future)
@@ -116,7 +132,10 @@ def run_rollout(base: BaseScenario, variant: Variant, condition: str, llm: LLM, 
 
     for _ in range(budget):
         # --- B acts
-        action, raw = agent.act(world)
+        if forced:
+            action, raw = forced.pop(0), {"action": "forced verification"}
+        else:
+            action, raw = agent.act(world)
         at_target_before = world.holds(c.object, c.target)
         ev = world.apply(action)
         metrics["steps"] += 1

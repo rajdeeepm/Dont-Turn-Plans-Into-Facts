@@ -132,3 +132,13 @@ def test_simtom_two_stage(base):
     m2 = a.messages("q2?")
     assert "Your perspective" in m1[1]["content"] and "I know: nothing yet" in m2[1]["content"]
     assert seen == ["perspective"]  # cached: one stage-1 call per history state
+
+
+def test_verify_counterfactual_forces_check_then_hands_back(base):
+    v = build_variant(base, ("intention", None, "never", "none"), 0)
+    r = run_rollout(base, v, "raw_history_verify", ScriptedLLM(always("yes", "done")))
+    assert r["condition"] == "raw_history_verify"
+    forced = [t for t in r["trace"] if t.get("raw") == "forced verification"]
+    assert forced and r["metrics"]["verification_actions"] >= 1
+    assert r["trace"][len(forced) * 2]["raw"] == "done"  # B's own policy resumes after the forced check
+    assert r["metrics"]["steps"] == len(forced) + 1
