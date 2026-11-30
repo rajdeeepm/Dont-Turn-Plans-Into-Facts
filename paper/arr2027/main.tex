@@ -1,0 +1,256 @@
+% ACL Rolling Review (deadline 2027-01-04), anonymous review version.
+% Numbers come from ../generated/*.tex (written by scripts/*.py); \pending{} marks results still running.
+\documentclass[11pt]{article}
+\usepackage[review]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{xcolor}
+
+\graphicspath{{../figures/}}
+\input{../generated/macros.tex}
+\input{../generated/panel_macros.tex}
+\input{../generated/thinking_macros.tex}
+\input{../generated/natural_macros.tex}
+\input{../generated/pd_macros.tex}
+\input{../generated/pd_ladder_macros.tex}
+\input{../generated/enact_macros.tex}
+\input{../generated/dissociation_macros.tex}
+\input{../generated/rescue_macros.tex}
+\input{../generated/cost_macros.tex}
+\newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
+\newcommand{\todo}[1]{\textcolor{orange}{[TODO: #1]}}
+
+\title{Don't Turn Plans Into Facts:\\
+LLM Agents Recognize Speech Acts but Do Not Act on Them}
+
+\author{Anonymous ACL submission}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When a partner says ``I'll put the cup in the cabinet,'' a collaborating agent should record a
+commitment, not a relocated cup. We separate three capabilities that are usually evaluated together:
+\emph{recognizing} what a message does (its speech act), \emph{updating} beliefs about the world
+accordingly, and \emph{deciding} what to do with those beliefs. In a controlled two-agent household
+benchmark in which the speech act, what actually happened, and what the listener later sees vary
+independently, we find that the three come apart. Across \PanelN{} open-weight model configurations
+from \PanelFamilies{} families, \DisRawShare\% of plan-as-fact errors (95\% CI
+\DisRawShareLo--\DisRawShareHi) are made on messages that the same model, asked directly,
+classifies correctly; larger models are not safer. Making the distinction explicit, by typing each
+message and updating a belief state with a few rules, lowers belief error in \PanelFamBest{} of
+\PanelN{} configurations (mean \PanelMeanRawFam\% $\rightarrow$ \PanelMeanOursFam\%) and removing the
+act types undoes the gain in all \PanelN{}. Using exact counterfactual replays, we show that correcting
+the belief rescues \RescueQwenOursgold\% (Qwen3.5-9B) and \RescueGemmaOursgold\% (Gemma-4-12B) of
+failed episodes, but that most belief errors do not change the outcome. In an embodied benchmark,
+PARTNR-Dialog, the same typed layer applied when messages arrive does \emph{not} improve task success
+across eight planners (pooled \PdLadderPooled{} points): there, agents talk only to divide the work,
+and the error surfaces thousands of steps later, when an agent decides to stop or keep waiting.
+Grounding partner commitments at decision time \pending{v5.1 test result}.
+\end{abstract}
+
+\section{Introduction}
+Language lets collaborating agents divide work without watching each other. Each utterance licenses
+a different update to the listener's picture of the world \citep{austin_how_1962, searle_speech_1969,
+cohen_perrault_1979}: ``I will move the cup'' is an intention, ``I moved the cup'' a report that is
+evidence but not an observation, and an earlier report can be corrected or go stale. Embodied
+multi-agent benchmarks report coordination failures that look like misreadings of this kind:
+duplicated work, abandoned subtasks, premature declarations of success \citep{chang_partnr_2024,
+juneja_enacttom_2026, zhou_llawco_2026}. But end-to-end success cannot say \emph{which} step went
+wrong: did the agent misunderstand the message, update its beliefs wrongly despite understanding it,
+or hold the right belief and still act badly?
+
+We study these steps separately \todo{Figure 1: recognition $\rightarrow$ belief update $\rightarrow$ decision, running example}:
+(1) \textbf{recognition}: does the model know that a message is an intention, a request, a report?
+(2) \textbf{belief update}: does it keep the world state unchanged after a plan, and update it,
+marked as reported, after a report? (3) \textbf{decision}: does it act on the right belief, verifying,
+waiting, or taking over when it matters? Our findings:
+
+\begin{itemize}
+\item \textbf{Recognition is not the bottleneck.} \DisRawShare\% of plan-as-fact errors happen on
+messages the same model types correctly (\S\ref{sec:dissociation}). The errors grow with
+coordination load and do not shrink with scale.
+\item \textbf{Explicit typed beliefs fix belief updating.} A parser plus deterministic update rules
+reduces belief error across \PanelN{} configurations; an ablation that keeps the memory structure
+but drops act types does not (\S\ref{sec:panel}). Explicit beliefs and reasoning mode are
+complementary.
+\item \textbf{Only some belief errors matter.} Exact counterfactual replays in the simulator measure,
+episode by episode, which belief errors cause failures (\S\ref{sec:rescue}).
+\item \textbf{Better beliefs do not automatically mean better decisions.} On PARTNR-Dialog, message-time
+typing slightly hurts; we trace this to \emph{when} the belief is consulted and test a decision-time
+alternative (\S\ref{sec:partnr}).
+\end{itemize}
+
+\noindent We do not claim speech-act semantics, belief tracking or verification as new
+\citep{cohen_framework_2025}. The contribution is evidence about where current LLM agents fail
+between language and action, and a minimal mechanism tied to that evidence.
+
+\section{Related Work}
+\paragraph{Embodied multi-agent collaboration.} PARTNR \citep{chang_partnr_2024} evaluates planning in
+two-agent household tasks; LLawCo \citep{zhou_llawco_2026} adds agent-to-agent dialogue
+(PARTNR-Dialog) and learns cooperation laws from failed trajectories; EnactToM
+\citep{juneja_enacttom_2026} tests functional theory of mind under private observations. CoELA
+\citep{zhang_coela_2024} and CoBel-World \citep{wang_cobel_2025} maintain structured beliefs about the
+world and partners; EVU \citep{wang_seeing_2026} has agents estimate, verify and update beliefs against
+environmental feedback. These systems improve coordination end to end; we isolate how a message's
+speech act should, and does, change the listener's world model and decisions.
+\todo{position against dialogue-grounding / world-model-alignment work on PARTNR (verify citations
+before adding: SIGDIAL 2026 world-model alignment through dialogue; ACL 2026 ``Dialogue is the Plan'')}
+
+\paragraph{Theory of mind and belief tracking in dialogue.} FANToM \citep{kim_fantom_2023} tests
+whether models track what conversation participants know; SimToM \citep{wilf_think_2024} adds
+perspective-taking; SOTOPIA \citep{zhou_sotopia_2024} evaluates social interaction. These probe beliefs
+about \emph{minds}; we probe how messages should change beliefs about the \emph{physical world}, and
+whether those beliefs drive action.
+
+\paragraph{Counterfactual evaluation.} Distinguishing prediction, intervention and individual
+counterfactuals \citep{balestriero_counterfactual_2026} motivates our rescue analysis. Unlike learned
+world models, which must estimate individual counterfactuals under structural assumptions, our
+simulator replays the same episode exactly with only the agent's belief or action changed.
+
+\section{Benchmark and Method}
+\label{sec:bench}
+\paragraph{Controlled benchmark.} A deterministic symbolic household with rooms, surfaces, openable
+containers and two agents; agent A is a scripted partner, agent B the evaluated LLM. Each of 100 base
+scenarios (30 dev, 70 test) is expanded into 22 variants that independently vary the \emph{speech act}
+of A's message (report, intention, prediction, request, hedged inference, correction), \emph{whether
+the action happened} (before, failed, delayed, never, redirected), and \emph{B's later observation}
+(none, confirming, contradicting); \NVariantsTest{} test variants. Messages come from held-out
+paraphrase families, an LLM-paraphrased natural set, and a high-load version that doubles the history.
+Gold \emph{warranted} beliefs come from a rubric and, independently, from a rubric-free ``family'' gold:
+a proposition is ``yes'' if it holds in every world the agent cannot distinguish, ``no'' if in none,
+``unknown'' otherwise. Two annotators labeled 50 stratified items blind (speech acts $\kappa=0.98$;
+agreement with gold 98--100\%). \todo{natural-dialogue annotation set from PARTNR traces, n=200--300}
+
+\paragraph{Typed belief layer.} An LLM parser (the planner's own model, schema-constrained) maps each
+message to a record (act, object, location, certainty, time, corrects-previous). Deterministic rules
+update a belief store that keeps world beliefs (with status observed / reported / inferred /
+corrected) separate from partner intentions, predictions and requests; the store is rendered as text
+next to the full raw history. Intentions, predictions and requests never change the world state; own
+observations override reports.
+
+\paragraph{Baselines.} Raw history; a speech-act prompt; tagged memory; an EVU prompt
+\citep{wang_seeing_2026}; LLawCo-style cooperation rules \citep{zhou_llawco_2026}; SimToM; ours without
+act types (same parser call and memory, no labels; also a guidance-matched variant); ours with gold
+acts; and an oracle that sees the true state.
+
+\section{Recognition Without Belief Update}
+\label{sec:dissociation}
+For each model we join, on the same item, its own parse of the partner's message (in the typed
+condition the model is the parser) with its belief answers under raw history. Items are plans
+(intention, prediction, request) with no later observation, so any ``yes'' to ``is the object there?''
+or ``is the task done?'' is a plan-as-fact error. Pooled over \PanelN{}+ runs, \DisRawShare\% of the
+\DisRawNErr{} plan-as-fact errors (95\% CI \DisRawShareLo--\DisRawShareHi, bootstrap over scenarios)
+are on messages the model itself typed correctly; with a prompt that explains the act types,
+\DisPromptShare\% of the remaining \DisPromptNErr{} still are (Table~\ref{tab:dissociation}).
+For every model that types 100\% of the plans correctly, every plan-as-fact error is of this kind.
+The rate rises with coordination load (Qwen3.5-9B: 0.2\% at low load, 7.3\% at high load with perfect
+recognition) and is not lower for larger models (Qwen3.5-27B 11.8\%, Gemma-4-31B 10.5\%,
+Qwen3.5-122B-A10B 9.0\%, vs.\ Qwen3.5-4B 0.5\%). Reasoning mode removes these errors for both
+models we tested.
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{../generated/tab_dissociation.tex}}
+\caption{Same-model dissociation (panel set, raw history, \%). recog.: share of plan messages the model
+types correctly as its own parser; PaF: plan-as-fact rate; errors on recog.: share of the model's
+plan-as-fact errors made on correctly typed messages (count).}
+\label{tab:dissociation}
+\end{table}
+
+\section{Typed Beliefs Fix Belief Updating}
+\label{sec:panel}
+Across \PanelN{} configurations (\PanelFamilies{} families, 0.8B--122B, quantized and reasoning variants),
+the typed layer has the lowest family-gold belief error in \PanelFamBest{} (mean \PanelMeanRawFam\%
+raw $\rightarrow$ \PanelMeanOursFam\%) and lowers plan-as-fact errors in all \PanelPafLower{} (mean
+\PanelMeanRawPaf\% $\rightarrow$ \PanelMeanOursPaf\%). Removing act types worsens belief accuracy in all
+\PanelN{}. On LLM-paraphrased messages the gain holds (family-gold accuracy, Qwen \NatFamRawQwen\%
+$\rightarrow$ \NatFamOursQwen\%; Gemma \NatFamRawGemma\% $\rightarrow$ \NatFamOursGemma\%).
+In closed-loop rollouts with reasoning mode on, raw-history success rises from
+\ThSuccessRawQwenOff\% to \ThSuccessRawQwenOn\% and the typed layer reaches \ThSuccessOursQwenOn\%
+(Qwen3.5-9B): reasoning and explicit beliefs are complementary.
+
+\paragraph{Counterevidence we report.} The EVU prompt is the strongest baseline for Qwen rollouts and
+the guidance-matched no-type ablation is close to ours there \todo{numbers}; under the cooperative
+rubric, which credits believing unverified reports, the layer is not uniformly better
+(\PanelRubricLowerRaw{} of \PanelN{}), because it answers ``unknown'' to unverified reports. The layer
+costs \CostRatioQwen$\times$ the prompt tokens of raw history (Qwen) \todo{compute-matched baseline}.
+
+\section{Which Belief Errors Matter? Exact Counterfactual Replays}
+\label{sec:rescue}
+In every rollout the prefix is replayed deterministically and A follows a fixed script, so the world
+and the partner are identical across conditions and only B's context differs. For each failed
+raw-history episode we therefore observe its counterfactual outcome under do(belief = gold) (raw
+history plus the belief state built from gold speech acts), do(belief = parsed) (our layer),
+do(state shown) (an oracle reveals true locations) and do(action = verify) (B is made to check the
+contested target first, then acts on its own).
+
+Correcting the belief rescues \RescueQwenOursgold\% of Qwen3.5-9B's and \RescueGemmaOursgold\% of
+Gemma-4-12B's failures; the deployable parser does as well as gold types (\RescueQwenOurs\%,
+\RescueGemmaOurs\%). Belief errors are, however, mostly not causal for Gemma: of the episodes whose
+raw-history probes show a belief error, only \CausalBeliefGemma\% fail and are rescued by the
+correction (Qwen \CausalBeliefQwen\%); the rest succeed anyway. \pending{raw re-run noise floor
+(vLLM is not batch-invariant); do(action = verify); per-error-type rescue}
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{../generated/tab_rescue.tex}}
+\caption{Counterfactual rescue on the test split: share of raw-history failures that succeed when only
+B's belief, state access or first action is changed (same prefix, same partner script), harm on raw
+successes, and the net change in success (pp).}
+\label{tab:rescue}
+\end{table}
+
+\section{From Beliefs to Decisions in Embodied Collaboration}
+\label{sec:partnr}
+\paragraph{Setup.} PARTNR-Dialog \citep{zhou_llawco_2026} pairs two LLM planners in Habitat household
+tasks with a dialogue channel. The public release lacks the package that delivers messages between
+agents; we restored it following the paper's description and fixed two bookkeeping errors
+(Appendix~\ref{app:partnr}). \todo{validate against LLawCo's published baseline numbers}
+We evaluate 8 open planners on 150 episodes each, paired across conditions.
+
+\paragraph{Message-time typing does not transfer.} Typing each message when it arrives and appending a
+ledger of partner plans (the controlled method) leaves success unchanged or lower for 5 of 8 planners
+(pooled \PdLadderPooled{} points; Qwen3.5-9B \PdSuccRawQwen\% $\rightarrow$ \PdSuccOursQwen\%).
+Traces explain why. Agents talk only in an opening negotiation (\PdMsgPerEpQwen{} messages per
+episode for Qwen); \PdPlanShareQwen\% of messages are plans and requests, i.e.\ the division of labour,
+and none can be checked when it arrives. The failure surfaces later: agents call \texttt{Done}
+because ``my partner said they would move the cushion,'' or wait until the replanning budget runs out
+(Qwen3.5-9B episodes ending at the cap: 22 raw vs.\ 33 typed). The typed ledger, shown only at message
+time, changes what the agent was told, not what it does when it decides.
+
+\paragraph{Decision-time grounding.} We therefore move the check to the decision: when the planner
+chooses \texttt{Done}, or keeps waiting, the agent's partner commitments are checked against its
+\emph{own} observations and unverified ones are returned as feedback (at most twice per episode). A
+control gives a generic reminder at the same moments without any speech-act content.
+\pending{dev and test results: raw / message-time / decision-time / generic reminder, 8 planners;
+oracle-grounded upper bound; failure taxonomy}
+
+\section{Discussion}
+Recognizing a speech act and acting on it are different capabilities in current LLM agents.
+The error is not comprehension; it appears under load, does not vanish with scale, and is removed by
+making the distinction explicit or by reasoning. But explicit beliefs only help when they reach the
+decision that depends on them: a belief that is correct at message time and absent at decision time
+does not prevent the failure. \pending{conclusion depends on decision-time result}
+
+\section*{Limitations}
+The controlled environment is symbolic with a scripted partner; messages there are templated or
+LLM-paraphrased. PARTNR-Dialog's channel had to be restored. All models are open-weight; we do not
+evaluate proprietary frontier models. vLLM greedy decoding is not batch-invariant, so paired embodied
+comparisons include run-to-run variation, which we measure. \todo{expand}
+
+\bibliography{../refs}
+
+\appendix
+\section{PARTNR-Dialog Reconstruction}
+\label{app:partnr}
+\todo{describe restored message channel, bookkeeping fixes, per-episode ledger reset, nondeterminism}
+
+\end{document}
