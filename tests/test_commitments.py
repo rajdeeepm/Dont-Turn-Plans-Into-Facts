@@ -86,3 +86,21 @@ def test_v5gate_parses_silently_but_gates():
     assert "speech acts" not in out and "Division of labour" not in out  # stock rendering
     assert [c.object for c in t.partner_plans()] == ["cushion"]
     assert t.on_decision("Done", OBJ) and "cushion" in t.on_decision("Done", OBJ)
+
+
+def test_refers_to_plurals_and_categories():
+    from p2f.partnr.commitments import refers_to
+    assert refers_to("toy_bee_1", "bees") and refers_to("toy_food_2", "the two toy foods")
+    assert refers_to("toy_food_1", "toys") and refers_to("plant_saucer_3", "the plant saucer")
+    assert refers_to("cushion_0", "cushions") and refers_to("box_4", "boxes")
+    assert not refers_to("plant_saucer_3", "toy airplane") and not refers_to("cup_2", "mug")
+    assert not refers_to("toy_food_1", "bees")
+
+
+def test_gate_sees_plural_partner_object_at_target():
+    t = CommitmentTracker(mode="v5")
+    t.add(2, "task giver", "I will move the bees to the bed.",
+          [{"act_type": "intention", "kind": "move", "object": "bees", "location": "bed"}])
+    assert t.on_decision("Done", "toy_bee_1: bed_3 in bedroom_1") is None  # observed: no false alarm
+    fb = t.on_decision("Done", "toy_bee_1: table_5 in kitchen_1")
+    assert fb and "toy_bee_1 is on table_5" in fb

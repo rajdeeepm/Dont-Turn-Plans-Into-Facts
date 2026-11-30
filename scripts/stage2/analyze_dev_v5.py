@@ -15,7 +15,9 @@ import sys
 
 import numpy as np
 
-CONDS = ["raw", "ours", "ours2", "check"]
+CONDS = ["raw", "raw2", "ours", "ours2", "gate", "check", "oracle"]  # those present are used
+PAIRS = [("raw2", "raw"), ("ours2", "raw"), ("gate", "raw"), ("oracle", "raw"), ("check", "raw"),
+         ("ours2", "check"), ("gate", "check"), ("oracle", "ours2")]
 
 
 def boot(d: np.ndarray, n: int = 5000, seed: int = 0) -> tuple[float, float, float]:
@@ -27,9 +29,9 @@ def boot(d: np.ndarray, n: int = 5000, seed: int = 0) -> tuple[float, float, flo
 def main(path: str) -> None:
     res = json.load(open(path))
     models = sorted({k.split("/")[0] for k in res})
-    pooled = {c: [] for c in CONDS}
+    pooled: dict = {}
     for m in models:
-        eps = {c: res.get(f"{m}/{c}", {}) for c in CONDS}
+        eps = {c: res[f"{m}/{c}"] for c in CONDS if res.get(f"{m}/{c}")}
         common = sorted(set.intersection(*[set(v) for v in eps.values()]))
         if not common:
             print(f"{m}: no common episodes yet")
@@ -37,20 +39,23 @@ def main(path: str) -> None:
         print(f"\n{m}: {len(common)} paired episodes")
         print(f"{'cond':6s} {'succ':>6s} {'cap':>5s} {'early':>6s} {'crash':>6s} {'calls':>6s}")
         succ = {}
-        for c in CONDS:
+        for c in eps:
             rs = [eps[c][e] for e in common]
             succ[c] = np.array([r["kind"] == "success" for r in rs], float)
-            pooled[c].extend(succ[c])
+            pooled.setdefault(c, []).extend(succ[c])
             k = lambda x: sum(r["kind"] == x for r in rs)
             calls = np.mean([r.get("llm_calls", 0) for r in rs])
             print(f"{c:6s} {succ[c].mean():6.1%} {k('cap'):5d} {k('early'):6d} {k('crashed'):6d} {calls:6.1f}")
-        for a, b in (("ours2", "raw"), ("ours2", "check"), ("ours2", "ours"), ("check", "raw")):
-            mu, lo, hi = boot(succ[a] - succ[b])
-            print(f"  {a}-{b}: {mu:+.3f} [{lo:+.3f}, {hi:+.3f}]")
+        for a, b in PAIRS:
+            if a in succ and b in succ:
+                mu, lo, hi = boot(succ[a] - succ[b])
+                print(f"  {a}-{b}: {mu:+.3f} [{lo:+.3f}, {hi:+.3f}]")
     if len(models) > 1:
         print("\npooled (episode-level, all planners):")
         P = {c: np.array(v) for c, v in pooled.items()}
-        for a, b in (("ours2", "raw"), ("ours2", "check"), ("ours2", "ours"), ("check", "raw")):
+        for a, b in PAIRS:
+            if a not in P or b not in P or len(P[a]) != len(P[b]):
+                continue
             mu, lo, hi = boot(P[a] - P[b])
             print(f"  {a}-{b}: {mu:+.3f} [{lo:+.3f}, {hi:+.3f}]  (n={len(P[a])})")
 

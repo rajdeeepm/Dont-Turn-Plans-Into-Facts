@@ -44,6 +44,7 @@ PLACES = {"bedroom", "bathroom", "kitchen", "living", "dining", "hallway", "entr
           "cabinet", "shelf", "shelves", "chest", "drawer", "drawers", "stool", "bench", "desk", "fridge", "sink",
           "stand", "nightstand", "bedside", "wardrobe", "dresser", "floor", "tv", "unit", "ottoman", "armchair",
           "washer", "dryer", "dishwasher", "oven", "microwave", "bookshelf", "coffee", "side", "island"}
+VERSION = "v5.2"  # v5.2: plural/category-aware object matching (refers_to)
 WAIT_STREAK = 3
 MAX_GATES = 2
 
@@ -92,6 +93,33 @@ def _norm(x: str) -> str:
     return " ".join(re.sub(r"\b(the|a|an|on|in|of|to|onto|into|inside|top)\b", " ", x).split())
 
 
+_NUM = {"one", "two", "three", "four", "five", "six", "both", "all", "some", "any", "other", "remaining", "each"}
+
+
+def _sing(w: str) -> str:
+    if len(w) > 3 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 3 and w.endswith(("ches", "shes", "sses", "xes")):
+        return w[:-2]
+    return w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+
+
+def phrase_words(phrase: str) -> list[str]:
+    """'the two toy foods' -> ['toy', 'food']: content words, singular, no articles / quantifiers / digits."""
+    return [_sing(w) for w in _norm(phrase).split() if w not in _NUM and not w.isdigit()]
+
+
+def refers_to(instance: str, phrase: str) -> bool:
+    """Does a simulator instance ('toy_food_1', 'toy_bee_2') fit a dialogue phrase ('the two toy foods', 'bees',
+    'toys')? Every content word of the phrase must occur in the instance name, except that a lone category word
+    may match the instance's first word ('toys' ~ toy_food_1)."""
+    have = [_sing(w) for w in _norm(instance).split() if not w.isdigit()]
+    want = phrase_words(phrase)
+    if not want or not have:
+        return False
+    return all(w in have for w in want) or (len(want) == 1 and want[0] == have[0])
+
+
 def split_objects(obj: str) -> list[str]:
     """'kettle, potato, and spatula' -> ['kettle', 'potato', 'spatula'] (the parser is asked for one object per act,
     but small planners still return lists)."""
@@ -132,6 +160,7 @@ class CommitmentTracker:
 
     @classmethod
     def from_env(cls, mode: str = "v5") -> "CommitmentTracker":
+        print(f"[p2f] commitments {VERSION} ({__file__}) mode={mode}")
         return cls(base_url=os.environ.get("P2F_BASE_URL", ""), model=os.environ.get("P2F_MODEL", ""),
                    api_key=os.environ.get("P2F_API_KEY", "EMPTY"), mode=mode)
 
@@ -247,7 +276,7 @@ class CommitmentTracker:
             if key in seen_keys:
                 continue
             seen_keys.add(key)
-            seen = {n: w for n, w in objs.items() if same_entity(n, c.object)}
+            seen = {n: w for n, w in objs.items() if refers_to(n, c.object)}
             if c.kind == "move" and c.location.lower() not in ("", "none"):
                 done = any(place_matches(w, c.location) for w in seen.values())
             else:
@@ -256,7 +285,7 @@ class CommitmentTracker:
                 ev = "; ".join(f"{n} is {'held by' + w.split('held by')[1] if 'held by' in w else 'on ' + w}"
                                for n, w in list(seen.items())[:3])
             else:
-                ev = f"you have not seen any {c.object} yet"
+                ev = f"you have not seen any {' '.join(phrase_words(c.object)) or c.object} yet"
             out.append((c, done, ev))
         return out
 
