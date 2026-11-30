@@ -247,6 +247,42 @@ def patch_v5(root: Path, p2f_src: str) -> None:
     print("patched", p)
 
 
+def patch_v5_oracle(root: Path) -> None:
+    """oracle condition (P2F_SPEECH_ACTS=oracle): identical to v5 (same parsing, rendering and gate moments) except
+    that the gate grounds partner commitments in the simulator's FULL world graph (privileged ground truth)
+    instead of the agent's own partial one: an upper bound on what decision-time grounding can rescue."""
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if f"{MARK}: oracle" in s:
+        return
+    edits = [
+        (f'        if _mode == "v5":  {MARK}: v5 rendering\n',
+         f'        if _mode in ("v5", "oracle"):  {MARK}: v5 rendering ({MARK}: oracle)\n'),
+        ('        if mode not in ("v5", "check") or self._is_talk_turn',
+         '        if mode not in ("v5", "check", "oracle") or self._is_talk_turn'),
+        ("            self._p2f_v5 = CommitmentTracker.from_env(mode)\n",
+         '            self._p2f_v5 = CommitmentTracker.from_env("check" if mode == "check" else "v5")\n'),
+        ("            descr = get_objects_descr(world_graph[uid], uid, include_room_name=True)\n",
+         f"""            _g = world_graph[uid]
+            if mode == "oracle":  {MARK}: oracle grounding in the true (full) world graph
+                _full = getattr(getattr(self, "env_interface", None), "full_world_graph", None)
+                if not getattr(self, "_p2f_oracle_logged", False):
+                    print(f"[p2f] oracle graph: {{'full' if _full is not None else 'FALLBACK own'}}")
+                    self._p2f_oracle_logged = True
+                _g = _full if _full is not None else _g
+            descr = get_objects_descr(_g, uid, include_room_name=True)
+"""),
+        (f"        if hasattr(self, \"_p2f_v5\"):  {MARK}: v5 reset\n            del self._p2f_v5\n",
+         f"        if hasattr(self, \"_p2f_v5\"):  {MARK}: v5 reset\n            del self._p2f_v5\n"
+         f"        self._p2f_oracle_logged = False  {MARK}: oracle reset\n"),
+    ]
+    for old, new in edits:
+        assert s.count(old) == 1, f"patch_v5 output changed; update patch_v5_oracle: {old[:60]!r}"
+        s = s.replace(old, new)
+    p.write_text(s)
+    print("patched", p)
+
+
 if __name__ == "__main__":
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)
@@ -254,3 +290,4 @@ if __name__ == "__main__":
     patch_reset(root)
     patch_bookkeeping(root)
     patch_v5(root, p2f_src)
+    patch_v5_oracle(root)
