@@ -26,6 +26,7 @@
 \input{generated/rescue_macros.tex}
 \input{generated/cost_macros.tex}
 \input{generated/taxonomy_macros.tex}
+\input{generated/confirm_macros.tex}
 \newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
 
 \title{Don't Turn Plans Into Facts:\\
@@ -352,13 +353,17 @@ steps later, when the agent decides to stop or keep waiting.
 
 \paragraph{Decision-time grounding, and an oracle.} We therefore checked partner commitments at the
 decision: when the planner chooses \texttt{Done} or keeps waiting, its partner's commitments are checked
-against its own observations and unverified ones returned as feedback. On 200 development episodes (Qwen3.5-9B
-and Gemma-4-E4B) no variant improved on raw history (full method $-3$ [$-11$, $+5$] points; the check without
-message-time annotation $-7$ [$-15$, $+1$]; a generic reminder $-13$ [$-24$, $-2$] on 100 episodes). An
-\emph{oracle} check that uses the simulator's true state, and therefore never raises a false alarm, was not
-better either ($-5$ [$-12$, $+2$]). Repeating raw history on the same episodes moved a planner's success by up
-to 8 points, so we report pooled paired effects throughout. \pending{test-split confirmation (raw replicate +
-oracle check, 4 planners), expected Dec 1}
+against its own observations and unverified ones returned as feedback. On \CfDevN{} development episodes
+(three planners) no variant improved on raw history: the full method \CfDevOursRaw{} points, the check
+without message-time annotation \CfDevGateRaw{}. The decisive condition is an \emph{oracle} check that
+grounds commitments in the simulator's true state and therefore never raises a false alarm. We confirmed it
+on the \CfTestN{} paired test episodes of four planners (Qwen3.5-4B/9B, Gemma-4-E4B/31B), together with a
+second, independent run of raw history: the oracle changes success by \CfTestOracleRaw{} points, i.e.\ any
+real benefit is below about three points, while message-time typing is reliably worse than the raw
+replicate (\CfTestOursRawTwo{}). Re-running raw history leaves the pooled rate unchanged
+(\CfTestRawTwoRaw{}) but moves single planners by up to 8 points (Gemma-4-E4B 72.7\% vs.\ 64.7\%), so we
+report pooled paired effects throughout. Even perfect information at the moment of decision does not help:
+told that its partner's part is unfinished, an agent rarely manages to finish it within the budget.
 
 \section{Discussion}
 \paragraph{What we learned.} Current models know what an intention is; the failure is in using that

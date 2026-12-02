@@ -291,15 +291,16 @@ async function icon(Comp, color, size = 256) {
   // ================================================================ 11. transfer result
   s = content("But better beliefs do not transfer to better outcomes", "Embodied");
   s.addChart(pres.ChartType.bar, [{ name: "Change in success vs. raw history (pp)",
-    labels: ["Typing at message time (test, 8 planners)", "Grounded check at decision time (dev)",
-      "Check without message annotation (dev)", "Check using the TRUE state (dev, oracle)", "Generic reminder (dev)"],
-    values: [-2.9, -3, -7, -5, -13] }], axis({ x: 0.6, y: 1.45, w: 7.6, h: 5.2, barDir: "bar",
+    labels: ["Typing at message time (test, 8 planners)", "Check using the TRUE state (test, 4 planners)",
+      "Re-running raw history (test, reference)", "Grounded check at decision time (dev)",
+      "Check without message annotation (dev)", "Generic reminder (dev)"],
+    values: [-2.9, -0.7, -0.5, -2.0, -3.7, -13] }], axis({ x: 0.6, y: 1.45, w: 7.6, h: 5.2, barDir: "bar",
     chartColors: [H.accent3], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0",
     valAxisMinVal: -16, valAxisMaxVal: 4, catAxisLabelPos: "low", showLegend: false, catAxisOrientation: "maxMin", catAxisLabelFontSize: 11,
     showTitle: true, title: "Pooled paired effect on task success (percentage points)" }));  // pd_ladder_macros + dev rounds
   txt(s, [
-    { text: "Even with perfect information at the moment of decision, success does not improve.",
-      options: { bold: true, breakLine: true, color: C.text2 } },
+    { text: "Even with the true state at the moment of decision, success does not improve: −0.7 pp " +
+      "[−4.3, +3.0] on 600 paired test episodes.", options: { bold: true, breakLine: true, color: C.text2 } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
     { text: "Told that a partner's part is unfinished, agents rarely manage to finish it themselves: early stops " +
       "turn into running out of budget.", options: { breakLine: true } },
@@ -308,8 +309,9 @@ async function icon(Comp, color, size = 256) {
       options: { color: C.accent6 } },
   ], { x: 8.7, y: 1.6, w: 4.0, h: 4.9, fontSize: 15 });
   s.addNotes("Message-time typing: pooled minus 2.9 points over 8 planners on the test split, CI minus 5.4 to minus 0.5. " +
-    "Decision-time variants were developed on separate dev episodes; the oracle uses the simulator's true state and " +
-    "still does not help. Test-split confirmation of the oracle result runs through Dec 1. [UPDATE with test numbers]");
+    "Decision-time variants were developed on separate dev episodes. The oracle check uses the simulator's true state; " +
+    "on 600 paired test episodes over four planners it changes success by -0.7 points, CI -4.3 to +3.0, so any real " +
+    "benefit is below about three points. Re-running raw history: -0.5 points pooled, but up to 8 points for a single planner.");
 
   // ================================================================ 12. what we learned
   pres.addSection({ title: "Conclusion" });

@@ -25,6 +25,7 @@
 \input{../generated/rescue_macros.tex}
 \input{../generated/cost_macros.tex}
 \input{../generated/taxonomy_macros.tex}
+\input{../generated/confirm_macros.tex}
 \newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
 \newcommand{\todo}[1]{\textcolor{orange}{[TODO: #1]}}
 
@@ -54,7 +55,7 @@ failed episodes, but that most belief errors do not change the outcome. In an em
 PARTNR-Dialog, the same typed layer applied when messages arrive does \emph{not} improve task success
 across eight planners (pooled \PdLadderPooled{} points): there, agents talk only to divide the work,
 and the error surfaces thousands of steps later, when an agent decides to stop or keep waiting.
-Even grounding partner commitments in the true state at decision time does not help there: correct beliefs are necessary but not sufficient for recovery. \pending{test-split confirmation}
+Even grounding partner commitments in the true state at decision time does not help there: correct beliefs are necessary but not sufficient for recovery.
 \end{abstract}
 
 \section{Introduction}
@@ -250,17 +251,18 @@ subset). Per-planner differences of this size are therefore not interpretable fr
 report pooled paired effects and the raw replicate next to every comparison.
 
 \paragraph{Decision-time grounding has no headroom here.} We moved the check to the decision: when the
-planner chooses \texttt{Done}, or keeps waiting, the agent's partner commitments are checked against
-its \emph{own} observations and unverified ones are returned as feedback (at most twice per episode).
-On 200 development episodes (Qwen3.5-9B, Gemma-4-E4B, 100 each) no variant improves on raw history:
-the full method $-3$ [$-11$, $+5$], the check alone with no message-time annotation $-7$ [$-15$, $+1$],
-a generic reminder at the same moments $-13$ [$-24$, $-2$] (50-episode subset). Crucially, an
-\emph{oracle} version that grounds commitments in the simulator's true state, and so never raises a
-false alarm, is not better either ($-5$ [$-12$, $+2$]). On Qwen the checks turn premature stops into
-budget exhaustion (cap failures 21 raw vs.\ 26--28). Correct beliefs at the moment of decision are thus
-not sufficient here: agents told that a partner's part is unfinished rarely manage to finish it
-themselves within the budget. \pending{test-split confirmation: raw replicate and oracle check on
-150 test episodes for four planners (Qwen3.5-4B/9B, Gemma-4-E4B/31B)}
+planner chooses \texttt{Done}, or keeps waiting, the agent's partner commitments are checked against its
+\emph{own} observations and unverified ones are returned as feedback (at most twice per episode). On
+\CfDevN{} development episodes (three planners) no variant improves on raw history: the full method
+\CfDevOursRaw{} points, the check without message-time annotation \CfDevGateRaw{}, and a generic reminder
+at the same moments $-13$ [$-24$, $-2$] (100 episodes). The decisive test is an \emph{oracle} check that
+grounds commitments in the simulator's true state and so never raises a false alarm. On \CfTestN{} paired
+test episodes from four planners (Qwen3.5-4B/9B, Gemma-4-E4B/31B), run alongside an independent replicate
+of raw history, the oracle changes success by \CfTestOracleRaw{} points: any real benefit is below about
+three points. Message-time typing is reliably worse than the replicate (\CfTestOursRawTwo{}). Correct beliefs
+at the moment of decision are thus not sufficient here: agents told that a partner's part is unfinished
+rarely manage to finish it themselves within the budget, and on Qwen the checks turn premature stops into
+budget exhaustion.
 
 \section{Discussion}
 Recognizing a speech act and acting on it are different capabilities in current LLM agents.
