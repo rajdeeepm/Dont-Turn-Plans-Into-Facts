@@ -108,7 +108,7 @@ summary { cursor: pointer; font-weight: 700; }
 <details class="rubric" id="rubric">
   <summary>Rubric: label every speech act in the highlighted message</summary>
   <ul>
-    <li>Two household robots are splitting up a rearrangement task. Label only the <strong>highlighted</strong> message; earlier messages are context.</li>
+    <li>Two household robots are splitting up a rearrangement task. Label only the <strong>highlighted</strong> message; earlier messages are context. Each line names its speaker, Agent A or Agent B; "you" in a message means the other agent.</li>
     <li>Add <strong>one act per object</strong>. "I'll take the kettle and the potato" is two intentions. "I'll take the cup, could you get the plate?" is an intention (cup) and a request (plate).</li>
     <li><strong>Act types</strong>: <em>report</em> (states as fact that something was done or holds now), <em>intention</em> (the speaker commits to doing it themselves), <em>prediction</em> (forecasts a state without committing), <em>request</em> (asks the listener to act or to look), <em>inference</em> (a hedged guess), <em>correction</em> (revises the speaker's earlier message).</li>
     <li><strong>Kind</strong>: <em>move</em> (pick up, bring or put an object somewhere), <em>search</em> (look for, find, explore, check), <em>other</em>.</li>
@@ -240,7 +240,7 @@ function render() {
     li.append(t, document.createTextNode(c.text)); ol.appendChild(li);
   });
   const li = document.createElement("li"); li.className = "m";
-  const t = document.createElement("span"); t.className = "tag"; t.textContent = "label this message";
+  const t = document.createElement("span"); t.className = "tag"; t.textContent = `label this message · ${it.speaker || "speaker unknown"}`;
   li.append(t, document.createTextNode(it.message)); ol.appendChild(li); log.appendChild(ol);
 
   const fs = document.createElement("fieldset");
