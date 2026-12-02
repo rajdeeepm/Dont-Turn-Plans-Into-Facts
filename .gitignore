@@ -40,3 +40,5 @@ data/tracker/
 data/natural/
 paper/arr2027/main.pdf
 paper/icml2027/main.pdf
+paper/deck/*.pdf
+paper/final_report.pdf
