@@ -12,6 +12,9 @@
 \usepackage{graphicx}
 \usepackage{amsmath}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{siunitx}
+\usetikzlibrary{positioning,arrows.meta}
 
 \graphicspath{{../figures/}}
 \input{../generated/macros.tex}
@@ -69,7 +72,7 @@ juneja_enacttom_2026, zhou_llawco_2026}. But end-to-end success cannot say \emph
 wrong: did the agent misunderstand the message, update its beliefs wrongly despite understanding it,
 or hold the right belief and still act badly?
 
-We study these steps separately \todo{Figure 1: recognition $\rightarrow$ belief update $\rightarrow$ decision, running example}:
+We study these steps separately (Figure~\ref{fig:pipeline}):
 (1) \textbf{recognition}: does the model know that a message is an intention, a request, a report?
 (2) \textbf{belief update}: does it keep the world state unchanged after a plan, and update it,
 marked as reported, after a report? (3) \textbf{decision}: does it act on the right belief, verifying,
@@ -93,6 +96,26 @@ alternative (\S\ref{sec:partnr}).
 \noindent We do not claim speech-act semantics, belief tracking or verification as new
 \citep{cohen_framework_2025}. The contribution is evidence about where current LLM agents fail
 between language and action, and a minimal mechanism tied to that evidence.
+
+\begin{figure}[t]
+\centering\small
+\begin{tikzpicture}[node distance=3mm, every node/.style={font=\footnotesize},
+  box/.style={draw=black!45, rounded corners=2pt, align=left, inner sep=3pt, text width=0.86\columnwidth},
+  msg/.style={box, fill=orange!18, draw=orange!60},
+  arr/.style={-{Stealth[length=2mm]}, black!60}]
+\node[msg] (m) {\textbf{Partner A:} ``I'll put the cup in the cabinet.''};
+\node[box, below=of m] (r) {\textbf{1. Recognition.} Is this an intention, a report, a request? \emph{Models
+  are right here} (\DisRecogRate\% of plan messages typed correctly).};
+\node[box, below=of r] (u) {\textbf{2. Belief update.} Keep the cup where it was last seen; record A's
+  commitment. \emph{Fails under load, at every scale; fixed by typed beliefs.}};
+\node[box, below=of u] (d) {\textbf{3. Decision.} Stop, wait, verify or take over? \emph{In embodied
+  tasks, even the true state at this step does not raise success.}};
+\foreach \a/\b in {m/r, r/u, u/d} \draw[arr] (\a) -- (\b);
+\end{tikzpicture}
+\caption{Three steps between a partner's message and the agent's action, and where current LLM agents
+fail (\S\ref{sec:dissociation}--\S\ref{sec:partnr}).}
+\label{fig:pipeline}
+\end{figure}
 
 \section{Related Work}
 \paragraph{Embodied multi-agent collaboration.} PARTNR \citep{chang_partnr_2024} evaluates planning in
@@ -129,7 +152,9 @@ paraphrase families, an LLM-paraphrased natural set, and a high-load version tha
 Gold \emph{warranted} beliefs come from a rubric and, independently, from a rubric-free ``family'' gold:
 a proposition is ``yes'' if it holds in every world the agent cannot distinguish, ``no'' if in none,
 ``unknown'' otherwise. Two annotators labeled 50 stratified items blind (speech acts $\kappa=0.98$;
-agreement with gold 98--100\%). \todo{natural-dialogue annotation set from PARTNR traces, n=200--300}
+agreement with gold 98--100\%). For organic language, we harvested all \num{7953} negotiation messages that eight LLM planners produced in
+PARTNR-Dialog (raw condition, so no message was shaped by our intervention) and are double-annotating a
+stratified sample of 296 for every speech act per object. \todo{report agreement and parser accuracy on it}
 
 \paragraph{Typed belief layer.} An LLM parser (the planner's own model, schema-constrained) maps each
 message to a record (act, object, location, certainty, time, corrects-previous). Deterministic rules
@@ -179,11 +204,14 @@ In closed-loop rollouts with reasoning mode on, raw-history success rises from
 \ThSuccessRawQwenOff\% to \ThSuccessRawQwenOn\% and the typed layer reaches \ThSuccessOursQwenOn\%
 (Qwen3.5-9B): reasoning and explicit beliefs are complementary.
 
-\paragraph{Counterevidence we report.} The EVU prompt is the strongest baseline for Qwen rollouts and
-the guidance-matched no-type ablation is close to ours there \todo{numbers}; under the cooperative
+\paragraph{Counterevidence we report.} The EVU prompt is the strongest baseline for Qwen rollouts
+(\RSuccessEvuQwen\% success vs.\ \RSuccessOursQwen\% for the typed layer) and the guidance-matched no-type
+ablation, which keeps the layer's advice but not its act labels, is as good as ours there
+(\RSuccessNoTypeGuidedQwen\%); for Gemma the typed layer has the highest success (\RSuccessOursGemma\%). Under the cooperative
 rubric, which credits believing unverified reports, the layer is not uniformly better
 (\PanelRubricLowerRaw{} of \PanelN{}), because it answers ``unknown'' to unverified reports. The layer
-costs \CostRatioQwen$\times$ the prompt tokens of raw history (Qwen) \todo{compute-matched baseline}.
+costs \CostRatioQwen$\times$ the prompt tokens of raw history (Qwen); a compute-matched comparison is left
+to future work.
 
 \section{Which Belief Errors Matter? Exact Counterfactual Replays}
 \label{sec:rescue}
@@ -278,13 +306,26 @@ belief formation and recovery are separate capabilities, and current agents need
 The controlled environment is symbolic with a scripted partner; messages there are templated or
 LLM-paraphrased. PARTNR-Dialog's channel had to be restored. All models are open-weight; we do not
 evaluate proprietary frontier models. vLLM greedy decoding is not batch-invariant, so paired embodied
-comparisons include run-to-run variation, which we measure. \todo{expand}
+comparisons include run-to-run variation, which we measure with replicate runs and report next to every
+comparison; single-planner differences on PARTNR-Dialog below about 8 points are not interpretable from one
+run. The controlled gold labels come from a rubric written by us; we therefore also report a rubric-free
+gold and blind double annotation, but the annotated sample (50 items) is small. The embodied failure
+taxonomy is rule-based. Our baselines for EVU and LLawCo are prompting-only adaptations, not
+reproductions of their training procedures.
 
 \bibliography{../refs}
 
 \appendix
 \section{PARTNR-Dialog Reconstruction}
 \label{app:partnr}
-\todo{describe restored message channel, bookkeeping fixes, per-episode ledger reset, nondeterminism}
+We installed LLawCo's PARTNR/Habitat-LLM stack (Habitat-Sim 0.3.3, headless EGL rendering, oracle motor
+skills) and patched the planner's LLM client to call vLLM servers. The public release omits the
+\texttt{habitat\_llm/agent/env} package, which carries the agent-to-agent message channel (a
+repository-wide ignore rule excluded directories named \texttt{env/}); we restored it following the
+paper's description. We made two graph-bookkeeping errors non-fatal (an object without a parent aborted the
+episode), reset all per-episode state of our layer between episodes of a run, and disabled episode
+shuffling and scene grouping so that the same episode ids are compared across conditions. vLLM greedy
+decoding is not batch-invariant; we quantify the resulting run-to-run variation with replicate runs of
+raw history on both the development and test episodes.
 
 \end{document}
