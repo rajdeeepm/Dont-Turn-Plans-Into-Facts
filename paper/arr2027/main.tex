@@ -126,8 +126,7 @@ two-agent household tasks; LLawCo \citep{zhou_llawco_2026} adds agent-to-agent d
 world and partners; EVU \citep{wang_seeing_2026} has agents estimate, verify and update beliefs against
 environmental feedback. These systems improve coordination end to end; we isolate how a message's
 speech act should, and does, change the listener's world model and decisions.
-\todo{position against dialogue-grounding / world-model-alignment work on PARTNR (verify citations
-before adding: SIGDIAL 2026 world-model alignment through dialogue; ACL 2026 ``Dialogue is the Plan'')}
+Closest to our embodied setting, \citet{dongre_embodied_2026} extend PARTNR with dialogue and find that talking reduces action conflicts but can lower task success relative to silent coordination; \citet{inan_dialogue_2026} argue that dialogue should be treated as joint action, with explicit representations of shared commitments. We measure, with matched controls and counterfactual replays, how commitments expressed in dialogue enter (and should enter) an agent's beliefs and decisions.
 
 \paragraph{Theory of mind and belief tracking in dialogue.} FANToM \citep{kim_fantom_2023} tests
 whether models track what conversation participants know; SimToM \citep{wilf_think_2024} adds
@@ -253,7 +252,7 @@ successes, and the net change in success (pp).}
 \paragraph{Setup.} PARTNR-Dialog \citep{zhou_llawco_2026} pairs two LLM planners in Habitat household
 tasks with a dialogue channel. The public release lacks the package that delivers messages between
 agents; we restored it following the paper's description and fixed two bookkeeping errors
-(Appendix~\ref{app:partnr}). \todo{validate against LLawCo's published baseline numbers}
+(Appendix~\ref{app:partnr}). LLawCo reports average gains over open communicative frameworks rather than per-backbone baselines for the models we use, so our raw-history success rates (57--84\%) are not directly comparable to its tables; all our comparisons are paired within our reconstruction.
 We evaluate 8 open planners on 150 episodes each, paired across conditions.
 
 \paragraph{Message-time typing does not transfer.} Typing each message when it arrives and appending a
