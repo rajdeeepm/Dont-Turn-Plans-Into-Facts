@@ -2,11 +2,11 @@
 message was shaped by any of our interventions), for the natural-dialogue annotation benchmark.
 
 Traces: <results>/<model>/raw/<chunk>/results/<dataset>/traces/<agent>/trace-episode_<e>_0-<agent>.txt
-Each agent's trace shows the dialogue as  Step N, <role>:""<text>""  lines after a "New dialogue" marker. The role
-label there is the READER's perspective (agent 0's trace labels every message "task giver", agent 1's "task
-receiver"), not the speaker, and the same message appears in both traces at different steps. The speaker is the
-agent whose own Talk[...] action produced the text; messages are de-duplicated on (model, episode, text), keeping
-the earliest step.
+Each agent's trace shows the OTHER agent's messages as  Step N, <role>:""<text>""  lines after "New dialogue". LLawCo
+names the speaker: agent 1 is "task giver", agent 0 is "task receiver" (roco_planner_comm.parse_speech), and an agent's
+own messages are skipped, so nothing is duplicated. Identical texts are real: both agents can say the same thing,
+partly because the public code builds a talk prompt without the partner's newest message.
+(A Dec 2 version wrongly treated the role as the reader and dropped repeats; corrected Dec 3.)
 
 On the DL box:
     python3 repo/scripts/stage2/extract_dialogue.py stage2/results_dialog > /tmp/rajdeepm_dialogue.jsonl
@@ -29,34 +29,23 @@ FILLER = {"i am listening", "i'm listening"}
 TASK = re.compile(r"^(?:Task|Instruction)\s*:\s*(.+)$", re.M)
 
 
-def _key(t: str) -> str:
-    return " ".join(t.strip().strip('"').strip().lower().split())
+SPEAKER = {"task receiver": "Agent A", "task giver": "Agent B"}  # agent 0, agent 1
 
 
 def harvest(root: Path) -> list[dict]:
-    eps: dict = {}
+    out = []
     for f in sorted(root.glob("*/raw/*/results/*/traces/*/trace-episode_*.txt")):
         m = TRACE.search(f.name)
-        if m:
-            eps.setdefault((f.parts[len(root.parts)], int(m.group(1))), {})[int(m.group(2))] = f
-    out = []
-    for (model, ep), traces in sorted(eps.items()):
-        texts = {a: p.read_text(errors="replace") for a, p in traces.items()}
-        said = {a: {_key(x) for x in re.findall(r'Talk\[(.*?)\]', t, re.S)} for a, t in texts.items()}
-        task = next((TASK.search(t).group(1).strip() for t in texts.values() if TASK.search(t)), "")
-        first: dict = {}
-        for a, t in texts.items():
-            for step, _role, msg in MSG.findall(t):
-                msg = msg.strip().strip('"').strip()
-                k = _key(msg)
-                if not msg or k.rstrip(".") in FILLER:
-                    continue
-                if k not in first or int(step) < first[k]["step"]:
-                    spk = [x for x, ss in said.items() if k in ss]
-                    first[k] = {"model": model, "episode": ep, "step": int(step), "text": msg, "task": task,
-                                "role": ("Agent A" if spk == [0] else "Agent B" if spk == [1] else "Agent ?")}
-        out += sorted(first.values(), key=lambda r: r["step"])
-    return out
+        if not m:
+            continue
+        text = f.read_text(errors="replace")
+        task = TASK.search(text).group(1).strip() if TASK.search(text) else ""
+        for step, role, msg in MSG.findall(text):
+            msg = msg.strip().strip('"').strip()
+            if msg and msg.lower().rstrip(".") not in FILLER and role.strip() in SPEAKER:
+                out.append({"model": f.parts[len(root.parts)], "episode": int(m.group(1)), "step": int(step),
+                            "role": SPEAKER[role.strip()], "text": msg, "task": task})
+    return sorted(out, key=lambda r: (r["model"], r["episode"], r["step"]))
 
 
 def sample(rows: list[dict], n: int, seed: int = 0) -> list[dict]:
@@ -68,8 +57,7 @@ def sample(rows: list[dict], n: int, seed: int = 0) -> list[dict]:
         v.sort(key=lambda r: r["step"])
     by_model = defaultdict(list)
     for r in rows:
-        if r["role"] != "Agent ?":  # only messages whose speaker is known are labeled (they remain context)
-            by_model[r["model"]].append(r)
+        by_model[r["model"]].append(r)
     rng = random.Random(seed)
     k = max(1, n // max(1, len(by_model)))
     picked = []

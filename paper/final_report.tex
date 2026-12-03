@@ -53,7 +53,7 @@ $\rightarrow$ \RSuccessOursQwen\%, Gemma-4-12B \RSuccessRawGemma\% $\rightarrow$
 reasoning mode on, the layer reaches 99.7\% (Qwen) and 100\% (Gemma) on 300 test episodes and beats all six
 compared methods. Act labels also make beliefs more accurate than the same planning advice without labels ($+3.9$ to
 $+10.5$ points). With reasoning off, however, that advice alone ties the layer on task success, and an EVU prompt does
-better on Qwen (\RSuccessEvuQwen\%). On the embodied PARTNR-Dialog benchmark the layer lowers success by 2.9 points
+better on Qwen (\RSuccessEvuQwen\%). On the embodied PARTNR-Dialog benchmark a simplified version of the layer lowers success by 2.9 points
 pooled over eight planners (\PdLadderPooled{}), and checking partner commitments at decision time does not
 help. We report which parts of the idea survive these controls and which do not.
 \end{abstract}
@@ -350,7 +350,9 @@ All failures & \TaxRawFailures & \TaxPromptFailures & \TaxOursFailures \\
 \label{tab:tax}
 \end{table}
 
-\paragraph{Message-time typing does not transfer.} Applying the controlled method when messages arrive
+\paragraph{A simplified version does not help.} The version we ran on PARTNR-Dialog is not the full method: it labels each
+message once when it arrives, keeps one act per message, never updates from what the robot sees, gives advice to
+ask a partner after talking has ended, and runs with reasoning off. This version
 lowers success for 5 of 8 planners (Table~\ref{tab:pd}; pooled \PdLadderPooled{} points)
 and raises total failures from \TaxRawFailures{} to \TaxOursFailures{}. Agents
 talk only in an opening negotiation (\PdMsgPerEpQwen{} messages per episode for Qwen), \PdPlanShareQwen\% of
@@ -377,7 +379,9 @@ per-planner differences are not reliable.
 \paragraph{What we learned.} First, a model can name a plan correctly and still treat it as done, though recognizing
 it does help. Second, strong baselines and controls changed our conclusions: against raw history the layer looks
 clearly useful, but advice without act types nearly matches it, and the EVU prompt beats it on Qwen. Third, gains in
-a small scripted simulator did not carry over to PARTNR-Dialog. Fourth, language-model runs vary: repeating the same
+a small scripted simulator did not carry over to PARTNR-Dialog, where we ran a simplified method. In the simulator a
+partner's plan was never already done when beliefs were checked, so distrust was always right; real partners may be more
+reliable. Fourth, language-model runs vary: repeating the same
 PARTNR-Dialog condition can move one planner by 8 points, so repeated runs are needed before trusting small gains.
 
 \paragraph{Development history.} All method development used dev splits. In Stage 1 we fixed over-skepticism
@@ -392,7 +396,7 @@ are open-weight. The embodied failure taxonomy is keyword-based and unvalidated.
 \section{Conclusion}
 A speech-act-aware belief layer raises task success over raw history in a controlled simulator and nearly removes
 plan-as-fact errors on tersely worded plans. Much of that benefit can be had from planning advice alone, the result
-depends on how unverified reports are scored, and it does not transfer to PARTNR-Dialog. Future work should separate
+depends on how unverified reports are scored, and a simplified version did not help on PARTNR-Dialog. Future work should test the full method there, separate
 act typing from advice in the method itself, and test agents that can renegotiate or take over unfinished work.
 
 \section*{Division of Work}

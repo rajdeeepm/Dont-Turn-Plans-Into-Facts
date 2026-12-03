@@ -287,6 +287,90 @@ def patch_v5_oracle(root: Path) -> None:
     print("patched", p)
 
 
+def patch_full(root: Path, p2f_src: str) -> None:
+    """P2F_SPEECH_ACTS = full | advice | evu (p2f.partnr.full_belief). Messages are shown unchanged; one summary block is
+    added to the prompt of EACH action decision and is not kept in the growing prompt. Optional P2F_ONLY_AGENT=<uid> gives
+    the summary to one robot only. P2F_THINKING=1 turns thinking on (same sampling as the simulator runs)."""
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if f"{MARK}: full" not in s:
+        edits = [
+            ('        _mode = _os.getenv("P2F_SPEECH_ACTS", "0")\n',
+             f'''        _mode = _os.getenv("P2F_SPEECH_ACTS", "0")
+        if _mode in ("full", "advice", "evu"):  {MARK}: full
+            events = []
+            while len(self.speech_events_history) > 0:
+                events.append(self.speech_events_history.pop(0))
+            return self._p2f_full_state(_mode).ingest(events)
+'''),
+            ("            del self._p2f\n",
+             f"            del self._p2f\n        if hasattr(self, \"_p2f_full\"):  {MARK}: full reset\n"
+             "            del self._p2f_full\n"),
+            ('''        self.planner_prompt_to_save = planner_prompt
+        # Generate response
+''', f'''        planner_prompt = self._p2f_full_prompt(planner_prompt, world_graph)  {MARK}: full summary at this decision
+        self.planner_prompt_to_save = planner_prompt
+        # Generate response
+'''),
+            ("    def get_talk_input(self, prompt):\n", f'''    def _p2f_full_state(self, mode):  {MARK}: full state
+        import sys as _sys
+        if {p2f_src!r} not in _sys.path:
+            _sys.path.insert(0, {p2f_src!r})
+        from p2f.partnr.full_belief import VERSION, FullBelief
+        if not hasattr(self, "_p2f_full"):
+            self._p2f_full = FullBelief.from_env(mode)
+            print(f"[p2f] full_belief {{VERSION}} mode={{mode}}")
+        return self._p2f_full
+
+    def _p2f_full_prompt(self, prompt, world_graph):
+        import os as _os
+        mode = _os.getenv("P2F_SPEECH_ACTS", "0")
+        uid = self._agents[0].uid
+        only = _os.getenv("P2F_ONLY_AGENT", "")
+        if mode not in ("full", "advice", "evu") or (only != "" and str(uid) != only):
+            return prompt
+        try:
+            descr = get_objects_descr(world_graph[uid], uid, include_room_name=True)
+        except Exception as e:  # noqa: BLE001  (counted in the logs; the block is still shown)
+            print(f"[p2f] full objects error: {{e!r}}")
+            descr = ""
+        block = self._p2f_full_state(mode).summary(descr)
+        if not block:
+            return prompt
+        print(f"[p2f] full block step={{self.step_id}} uid={{uid}} chars={{len(block)}}")
+        tag = self.planner_config.llm.assistant_tag
+        head = prompt[: len(prompt) - len(tag)] if tag and prompt.endswith(tag) else prompt
+        return (head + self.planner_config.llm.user_tag + "\\n" + block + "\\n" + self.planner_config.llm.eot_tag
+                + (tag if head != prompt else ""))
+
+    def get_talk_input(self, prompt):
+'''),
+        ]
+        for old, new in edits:
+            assert s.count(old) == 1, f"update patch_full: {old[:60]!r} x{s.count(old)}"
+            s = s.replace(old, new)
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/llm/openai_chat.py"
+    s = p.read_text()
+    if f"{MARK}: thinking" not in s:
+        old = '''                model=os.getenv("P2F_MODEL", params["model"]), messages=messages, temperature=0, seed=0,
+                max_tokens=params.get("max_tokens", 250), stop=[stop] if stop else None,
+                extra_body={} if os.getenv("P2F_NO_TEMPLATE_KWARGS") else
+                {"chat_template_kwargs": {"enable_thinking": False}})  # Mistral's template rejects the kwarg
+'''
+        assert s.count(old) == 1, "openai_chat changed; update patch_full"
+        new = f'''                model=os.getenv("P2F_MODEL", params["model"]), messages=messages,
+                seed=int(os.getenv("P2F_SEED", "0")),  {MARK}: thinking
+                **(dict(temperature=0.6, top_p=0.95, max_tokens=params.get("max_tokens", 250) + 6000) if os.getenv("P2F_THINKING") == "1"
+                   else dict(temperature=0, max_tokens=params.get("max_tokens", 250), stop=[stop] if stop else None)),
+                extra_body={{}} if os.getenv("P2F_NO_TEMPLATE_KWARGS") else
+                {{"chat_template_kwargs": {{"enable_thinking": os.getenv("P2F_THINKING") == "1"}}}})
+'''
+        p.write_text(s.replace(old, new))
+        print("patched", p)
+
+
 if __name__ == "__main__":
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)
@@ -295,3 +379,4 @@ if __name__ == "__main__":
     patch_bookkeeping(root)
     patch_v5(root, p2f_src)
     patch_v5_oracle(root)
+    patch_full(root, p2f_src)

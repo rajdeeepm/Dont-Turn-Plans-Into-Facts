@@ -22,9 +22,16 @@
 4. **Reruns are not copies:** vLLM's greedy output can change with batching. Crash-only reruns were dropped; 0 of 6 matched.
 5. **v5.0:** treated rooms, "items" and search plans as objects to move. **v5.1:** missed plurals ("bees" vs `toy_bee_1`).
    v5.2 fixed both, but nobody has fully audited it for false alarms.
-6. **Natural messages:** log labels show the *reader*, not the speaker, and messages were doubled. Rebuilt Dec 2:
-   6,100 messages, 296 to label, ids `m001`-`m296`. Ignore old `n...` labels.
+6. **Natural messages:** on Dec 2 we wrongly thought log labels showed the reader, so we dropped repeats. The labels are the
+   speakers, and repeats are real (both robots can say the same thing). Dec 3: restored all 7,953 messages and fixed the
+   earlier messages shown for 66 of 296 items. Item ids, messages, speakers and saved labels did not change.
+   Use `m001`-`m296`; ignore old `n...` labels.
 7. **Recognition analysis:** included dev items until Dec 2.
+8. **Public LLawCo code:** the talk prompt does not include the partner's newest message (the queue is emptied once, then
+   read again as "Empty."). In 153 of 1,199 plain episodes both robots' first messages are word for word the same.
+   This affects every method equally; we have not changed it.
+9. **Robot version of our layer (v4):** it never updated from what the robot saw, kept one label per message, told robots
+   to ask after talking had ended, and ran with thinking off. It was a simplified method, not the full one.
 
 ## Decisions and why
 - **Report both scorings**, because the conclusion changes.

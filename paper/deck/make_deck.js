@@ -295,19 +295,19 @@ async function icon(Comp, color, size = 256) {
 
   // ================================================================ 10. PARTNR
   pres.addSection({ title: "Embodied" });
-  s = content("On a 3D robot benchmark, the layer does not help", "Embodied");
+  s = content("A simplified version did not help on 3D robots", "Embodied");
   iconDot(s, 0.6, 1.55, ic.robot, H.dk2, "partnr");
   txt(s, "PARTNR-Dialog: two language-model robots talk, then do household tasks. 8 models × 150 test episodes.",
     { x: 1.55, y: 1.55, w: 11.1, h: 0.8 });
   const m10 = ["Qwen3.5-4B", "Qwen3.5-9B", "Qwen3.5-27B", "Qwen3.6-35B", "Gemma-4-E4B", "Gemma-4-12B", "Gemma-4-31B", "Mistral-24B"];
   s.addChart(pres.ChartType.bar, [
     { name: "Plain history", labels: m10, values: [57.3, 76.0, 80.7, 78.0, 72.7, 80.0, 84.0, 74.0] },
-    { name: "Our layer", labels: m10, values: [52.7, 69.3, 81.3, 74.0, 64.7, 80.7, 84.7, 72.0] },
+    { name: "Simplified layer", labels: m10, values: [52.7, 69.3, 81.3, 74.0, 64.7, 80.7, 84.7, 72.0] },
   ], axis({ x: 0.6, y: 2.4, w: 12.1, h: 3.7, barDir: "col", barGrouping: "clustered", chartColors: [H.accent5, H.accent2],
     showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0", valAxisMinVal: 0, valAxisMaxVal: 100,
     showLegend: true, legendPos: "r", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: H.dk1, showTitle: true,
     title: "Task success (%)" }));                                                      // tab_partnr_dialog_ladder
-  txt(s, "Over all 8 models: −2.9 points (95% range −5.4 to −0.5). Our rebuild of the message channel may differ from the original.",
+  txt(s, "Over all 8 models: −2.9 points (95% range −5.4 to −0.5). It did not update from what robots saw, and thinking was off.",
     { x: 0.6, y: 6.25, w: 12.1, h: 0.6, bold: true, color: C.text2 });
   s.addNotes("The public release was missing its message channel, so we rebuilt it. A keyword sort of failures suggests " +
     "partner-plan problems are common, but no person has checked it yet, so we do not show numbers.");
@@ -337,7 +337,7 @@ async function icon(Comp, color, size = 256) {
   s = content("What we learned", "Conclusion");
   [["Recognizing helps, but is not enough", "Some models recognize every plan and still treat plans as done up to 11.8% of the time.", ic.talk, H.accent2],
    ["Labels give more accurate beliefs than advice alone", "With thinking on, our layer beat all six methods we compared. With thinking off, advice alone tied it and EVU won on Qwen.", ic.flask, H.dk2],
-   ["Small-world gains did not carry over", "The layer lowered success by 2.9 points on PARTNR-Dialog, and repeat runs can differ by 8 points.", ic.redo, H.accent1],
+   ["Test the same method you built", "A simplified version lowered robot success by 2.9 points. The full method is not tested there yet.", ic.redo, H.accent1],
   ].forEach(([t, d, img, col], i) => {
     const y = 1.6 + i * 1.55;
     iconDot(s, 0.6, y + 0.1, img, col, "learned " + i);

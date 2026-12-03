@@ -80,7 +80,9 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
                OPENAI_BASE_URL=f"http://127.0.0.1:{args.port}/v1", OPENAI_API_KEY="EMPTY", OPENAI_ENDPOINT="dummy",
                P2F_MODEL=args.model, P2F_BASE_URL=f"http://127.0.0.1:{args.port}/v1",
                P2F_SPEECH_ACTS={"raw": "0", "prompt": "prompt", "ours": "1", "ours2": "v5", "check": "check", "oracle": "oracle", "raw2": "0", "gate": "v5gate",
-                                "ours3": "v5", "gate3": "v5gate", "oracle3": "oracle"}[cond])
+                                "ours3": "v5", "gate3": "v5gate", "oracle3": "oracle",
+                                "full": "full", "full2": "full", "advice": "advice", "advice2": "advice",
+                                "evu": "evu", "evu2": "evu"}[cond])
     if SYS_GL != "/lib/x86_64-linux-gnu":
         env["LD_LIBRARY_PATH"] = ":".join(x for x in (SYS_GL, os.environ.get("LD_LIBRARY_PATH", "")) if x)
     if args.no_template_kwargs:  # e.g. Mistral: its chat template rejects chat_template_kwargs

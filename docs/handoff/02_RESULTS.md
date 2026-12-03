@@ -15,7 +15,8 @@ Full tables, wins and losses: `results/verified_numbers.md` (made by `scripts/ch
 | **Human check, round 1** | two people, 50 items, kappa 0.98 on message type | Small and templated; both are team members |
 
 ## Losses and limits
-- **PARTNR-Dialog:** our layer lowers success by 2.9 points over 8 models [-5.4, -0.5]. Later versions did not help.
+- **PARTNR-Dialog:** a **simplified version** of our layer (see 03_HISTORY, bug 9) lowers success by 2.9 points over 8 models
+  [-5.4, -0.5]. Later versions did not help. The full method has not been tested there yet.
 - **EnactToM:** no effect (Gemma +0.7, Qwen 0.0; both ranges include zero).
 - **Original scoring:** our layer has lower error than plain history in only 13 of 29 model setups. On the second scoring
   it is best in 28 of 29. The second scoring says "unknown" is right for an unverified report, which fits our design.
