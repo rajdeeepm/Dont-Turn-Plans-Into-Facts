@@ -9,7 +9,7 @@ plan-as-fact error. For each model we join, on the same variant:
                act types): plan_as_fact per probe question
 
 and report P(plan-as-fact | recognized), P(plan-as-fact | not recognized) and the share of all plan-as-fact
-errors made on items the model recognized. A high share means the failure is not a comprehension failure.
+errors made on items the model recognized. The share must be read next to its base rate (most items are recognized), so compare the two rates.
 Bootstrap CIs resample base scenarios.
 
     python scripts/dissociation.py      # -> paper/generated/{tab_dissociation.tex, dissociation.csv, dissociation_macros.tex}

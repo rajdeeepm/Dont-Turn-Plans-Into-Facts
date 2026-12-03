@@ -18,22 +18,9 @@ scripts/      vLLM serving, experiment runners, tables/figures
 tests/
 ```
 
-## Where things are (status Nov 30, 2026)
-| What | Where |
-|---|---|
-| Course final report (ACL final format) | `paper/final_report.tex` |
-| Conference drafts (ARR, ICML) | `paper/arr2027/main.tex`, `paper/icml2027/main.tex` |
-| All paper numbers / tables (generated, never typed by hand) | `paper/generated/` |
-| Stage 1: controlled benchmark, typed belief layer, baselines | `src/p2f/`, `scripts/run_experiment.py`, `scripts/make_tables.py` |
-| 29-config model panel | `scripts/analyze_panel.py` -> `tab_panel.tex` |
-| Same-model dissociation (recognized but treated as fact) | `scripts/dissociation.py` -> `tab_dissociation.tex` |
-| Counterfactual rescue (exact replays, noise floor) | `scripts/counterfactual_rescue.py` -> `tab_rescue.tex` |
-| Stage 2: PARTNR-Dialog (LLawCo) adapter, v5 decision-time checks | `src/p2f/partnr/`, `scripts/stage2/` |
-| PARTNR failure taxonomy | `scripts/stage2/failure_taxonomy.py`, `outputs/partnr_dialog/taxonomy_test.json` |
-| Human annotation (round 1 scored: kappa 0.98 on acts) | `annotations/`, `scripts/score_annotations.py` |
-| Natural-dialogue annotation set (296 real PARTNR messages) | `annotations/natural/`, `data/natural_dialogue/` |
-
-Raw model outputs (`outputs/`, ~350 MB) and the GPU-side PARTNR traces are not in the repo; ask Rajdeep.
+## Start here
+Read [`AGENTS.md`](AGENTS.md), then `docs/handoff/`. Results: [`docs/handoff/02_RESULTS.md`](docs/handoff/02_RESULTS.md).
+Raw results are in `results/` (`bash scripts/unpack_results.sh`).
 
 ## Setup (local, CPU)
 ```bash

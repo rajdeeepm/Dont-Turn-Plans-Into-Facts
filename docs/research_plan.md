@@ -1,3 +1,5 @@
+> **Out of date.** Contains claims later found wrong. See `docs/handoff/02_RESULTS.md`.
+
 # Research plan: from course project to ACL 2027 (with ICML/NeurIPS requirements covered)
 
 ## Thesis

@@ -1,4 +1,7 @@
-"""Individual counterfactuals in the symbolic simulator: which belief errors actually cause task failures?
+"""Replay failed simulator episodes with one component of the agent changed.
+
+NOTE: `ours`/`ours_gold` add a belief summary AND planning advice, so they are not a pure belief correction; compare
+with `ours_notype_guided` (advice only). Wording below that says do(belief) predates this correction.
 
 In every rollout the prefix is replayed deterministically and the partner follows a fixed script, so the world
 and the partner are held fixed across conditions; only agent B's context differs. For a variant v:
