@@ -274,7 +274,7 @@ async function icon(Comp, color, size = 256) {
     "plain history gets 90.0% and the layer 99.7%.");
 
   // ================================================================ thinking on (results/thinking_full.md)
-  s = content("With thinking on, our layer beats every method", "Results");
+  s = content("Thinking on: our layer beats all four comparisons", "Results");
   const lt = ["Plain history", "EVU prompt", "Speech-act prompt", "Advice, no labels", "Our layer"];
   s.addChart(pres.ChartType.bar, [
     { name: "Qwen3.5-9B", labels: lt, values: [92.7, 93.2, 94.4, 98.7, 99.5] },
@@ -339,7 +339,7 @@ async function icon(Comp, color, size = 256) {
   pres.addSection({ title: "Conclusion" });
   s = content("What we learned", "Conclusion");
   [["Recognizing helps, but is not enough", "Some models recognize every plan and still treat plans as done up to 11.8% of the time.", ic.talk, H.accent2],
-   ["Labels give more accurate beliefs than advice alone", "With thinking on, our layer beat every method, and labels beat advice by a little. With thinking off, EVU won on Qwen.", ic.flask, H.dk2],
+   ["Labels give more accurate beliefs than advice alone", "With thinking on, our layer beat all four comparisons, and labels beat advice by a little. With thinking off, EVU won on Qwen.", ic.flask, H.dk2],
    ["Test the same method you built", "A simplified version lowered robot success by 2.9 points. The full method is not tested there yet.", ic.redo, H.accent1],
   ].forEach(([t, d, img, col], i) => {
     const y = 1.6 + i * 1.55;
