@@ -8,8 +8,9 @@ Simulator study, 29-model panel, natural wording, thinking (300 episodes), track
 check, corrected report and slides.
 
 ## Next, in order
-1. **Thinking-on test:** main part DONE (Dec 3). Three extra Qwen baselines are finishing.
-2. **Full method on the robots** (`07_FULL_ROBOT_PLAN.md`): scored runs started Dec 3, 9:07 AM on dl23 GPUs 5 and 7.
+1. **Thinking-on test:** DONE (Dec 3). All seven comparisons, both models.
+2. **Full method on the robots** (`07_FULL_ROBOT_PLAN.md`): scored runs started Dec 3, 9:07 AM on dl23 GPUs 5 and 7; second
+   workers on GPUs 4 and 6 since 2:05 PM (`robot_full_rep.py`).
 3. **Label 296 real messages** (two people, ids `m001`-`m296`). Rajdeep shares the page.
 4. **Check 100 failure labels** by hand (blind). Rajdeep shares the page. Scoring script not written yet.
 5. **Team writes Division of Work** and checks the AI-use statement (red text in the report).
@@ -19,7 +20,6 @@ check, corrected report and slides.
 ## Not started or not ready
 - `paper/arr2027` and `paper/icml2027` still contain old claims. Do not submit or quote them.
 - Undecided: conference venue, paid models.
-- **Running since Dec 3:** the thinking-on test (`06_THINKING_TEST_PLAN.md`) on dl23 GPUs 4-7, `scripts/think_full.sh`.
 
 ## Keep this guide true
 When a result changes: update `check_claims.py` if needed, rerun it, then edit `02_RESULTS.md` and this file.

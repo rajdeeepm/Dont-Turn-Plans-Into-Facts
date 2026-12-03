@@ -270,11 +270,11 @@ async function icon(Comp, color, size = 256) {
     { text: "The layer uses about 2× the prompt tokens.", options: { color: C.accent6 } },
   ], { x: 8.7, y: 1.6, w: 4.0, h: 4.8, fontSize: 16 });
   s.addNotes("95% ranges. Against plain history: Qwen +6.6 to +11.4, Gemma +3.2 to +6.6. Against advice: Qwen -4.0 to +1.6, " +
-    "Gemma -0.1 to +3.4. Against EVU: Qwen -6.8 to -2.0, Gemma -0.3 to +2.9. With thinking on (300 episodes, Qwen), " +
-    "plain history gets 90.0% and the layer 99.7%.");
+    "Gemma -0.1 to +3.4. Against EVU: Qwen -6.8 to -2.0, Gemma -0.3 to +2.9. With thinking on, see the next slide." +
+    "");
 
   // ================================================================ thinking on (results/thinking_full.md)
-  s = content("Thinking on: our layer beats all four comparisons", "Results");
+  s = content("Thinking on: our layer beats all seven other methods", "Results");
   const lt = ["Plain history", "EVU prompt", "Speech-act prompt", "Advice, no labels", "Our layer"];
   s.addChart(pres.ChartType.bar, [
     { name: "Qwen3.5-9B", labels: lt, values: [92.7, 93.2, 94.4, 98.7, 99.5] },
@@ -293,8 +293,8 @@ async function icon(Comp, color, size = 256) {
     { text: "Most of the gain comes from the advice.", options: { color: C.accent3 } },
   ], { x: 8.8, y: 1.6, w: 3.9, h: 4.6, fontSize: 16 });
   s.addNotes("We wrote the plan before seeing results. 95% ranges for our layer minus advice: Qwen +0.3 to +1.3, Gemma +0.3 to " +
-    "+1.1. On the 1,240 episodes not used in November: +0.8 on both. Gemma also beats tagged memory (91.9), cooperation rules " +
-    "(91.4) and memory only (91.1). Scores are near 100%, so differences are small.");
+    "+1.1. On the 1,240 episodes not used in November: +0.8 on both. Not on the chart, Qwen / Gemma: cooperation rules 93.7 / 91.4, memory only " +
+    "92.4 / 91.1, tagged memory 91.4 / 91.9. Scores are near 100%, so differences are small.");
 
   // ================================================================ 10. PARTNR
   pres.addSection({ title: "Embodied" });
@@ -339,7 +339,7 @@ async function icon(Comp, color, size = 256) {
   pres.addSection({ title: "Conclusion" });
   s = content("What we learned", "Conclusion");
   [["Recognizing helps, but is not enough", "Some models recognize every plan and still treat plans as done up to 11.8% of the time.", ic.talk, H.accent2],
-   ["Labels give more accurate beliefs than advice alone", "With thinking on, our layer beat all four comparisons, and labels beat advice by a little. With thinking off, EVU won on Qwen.", ic.flask, H.dk2],
+   ["Labels give more accurate beliefs than advice alone", "With thinking on, our layer beat all seven other methods, and labels beat advice by a little. With thinking off, EVU won on Qwen.", ic.flask, H.dk2],
    ["Test the same method you built", "A simplified version lowered robot success by 2.9 points. The full method is not tested there yet.", ic.redo, H.accent1],
   ].forEach(([t, d, img, col], i) => {
     const y = 1.6 + i * 1.55;

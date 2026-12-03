@@ -30,3 +30,7 @@ be out of date. Name matching can be wrong. The public talk prompt leaves out th
 No crashes in 152 episodes; a summary was shown at every decision. One bug fixed (full-2): acts naming no specific object
 were shown as "look for none in kitchen". They are now left out, as in the simulator. Known and **not** changed: the message
 reader sometimes turns "I'll find the kettle; you check the kitchen" into "kettle -> kitchen".
+
+## Running note, Dec 3, 2:05 PM (scored success not looked at)
+To finish sooner, a second worker per model runs the same code, model and settings on free GPUs 4 and 6, taking chunks from
+the end (`robot_full_rep.py`). If both workers ran a chunk, the first worker's copy counts. Nothing about the method changed.

@@ -4,7 +4,7 @@ Plan: docs/handoff/06_THINKING_TEST_PLAN.md (written before results). Success %,
 
 ## qwen35_9b
 
-Finished in both seeds: plain history 1540, advice, no labels 1540, our layer 1540, EVU prompt 1540, speech-act prompt 1540, tagged memory 311, cooperation rules 301, memory, no labels or advice 307
+Finished in both seeds: plain history 1540, advice, no labels 1540, our layer 1540, EVU prompt 1540, speech-act prompt 1540, tagged memory 1540, cooperation rules 1540, memory, no labels or advice 1540
 
 **all test episodes** (n=1540)
 
@@ -13,8 +13,11 @@ Finished in both seeds: plain history 1540, advice, no labels 1540, our layer 15
 | our layer | 99.5 | 99.5 / 99.5 | 0.3 | 0.2 | - | - |
 | advice, no labels | 98.7 | 98.7 / 98.8 | 0.1 | 1.2 | +0.8 [+0.3, +1.3] | WIN |
 | speech-act prompt | 94.4 | 94.7 / 94.2 | 4.0 | 1.6 | +5.1 [+4.4, +5.7] | WIN |
+| cooperation rules | 93.7 | 93.3 / 94.1 | 5.5 | 0.8 | +5.8 [+5.3, +6.4] | WIN |
 | EVU prompt | 93.2 | 93.2 / 93.2 | 5.6 | 1.2 | +6.3 [+5.7, +6.9] | WIN |
 | plain history | 92.7 | 92.3 / 93.0 | 6.2 | 1.1 | +6.9 [+6.1, +7.6] | WIN |
+| memory, no labels or advice | 92.4 | 92.7 / 92.1 | 5.9 | 1.7 | +7.1 [+6.4, +7.7] | WIN |
+| tagged memory | 91.4 | 91.0 / 91.9 | 6.5 | 2.1 | +8.1 [+7.1, +9.1] | WIN |
 
 **the 1,240 not used in November** (n=1240)
 
@@ -23,8 +26,11 @@ Finished in both seeds: plain history 1540, advice, no labels 1540, our layer 15
 | our layer | 99.6 | 99.8 / 99.5 | 0.2 | 0.2 | - | - |
 | advice, no labels | 98.9 | 99.0 / 98.8 | 0.0 | 1.1 | +0.8 [+0.2, +1.3] | WIN |
 | speech-act prompt | 94.7 | 94.9 / 94.5 | 3.7 | 1.6 | +4.9 [+4.2, +5.7] | WIN |
+| cooperation rules | 94.1 | 93.7 / 94.5 | 5.2 | 0.6 | +5.5 [+4.7, +6.4] | WIN |
 | EVU prompt | 93.5 | 93.4 / 93.5 | 5.3 | 1.2 | +6.2 [+5.3, +7.1] | WIN |
 | plain history | 93.0 | 92.8 / 93.1 | 6.1 | 0.9 | +6.7 [+5.7, +7.6] | WIN |
+| memory, no labels or advice | 92.9 | 93.3 / 92.6 | 5.6 | 1.5 | +6.7 [+5.8, +7.7] | WIN |
+| tagged memory | 91.7 | 91.0 / 92.3 | 6.2 | 2.1 | +8.0 [+6.8, +9.3] | WIN |
 
 **the 300 used in November** (n=300)
 
@@ -34,7 +40,10 @@ Finished in both seeds: plain history 1540, advice, no labels 1540, our layer 15
 | advice, no labels | 98.2 | 97.7 / 98.7 | 0.5 | 1.3 | +0.8 [-0.4, +2.2] | no clear difference |
 | speech-act prompt | 93.3 | 94.0 / 92.7 | 5.2 | 1.5 | +5.7 [+3.2, +8.1] | WIN |
 | EVU prompt | 92.2 | 92.7 / 91.7 | 6.7 | 1.2 | +6.8 [+4.3, +9.4] | WIN |
+| cooperation rules | 92.0 | 91.7 / 92.3 | 6.7 | 1.3 | +7.0 [+4.4, +9.5] | WIN |
 | plain history | 91.3 | 90.3 / 92.3 | 6.8 | 1.8 | +7.7 [+5.3, +10.1] | WIN |
+| tagged memory | 90.5 | 90.7 / 90.3 | 7.7 | 1.8 | +8.5 [+6.1, +10.9] | WIN |
+| memory, no labels or advice | 90.3 | 90.3 / 90.3 | 7.2 | 2.5 | +8.7 [+6.1, +11.1] | WIN |
 
 ## gemma4_12b
 
