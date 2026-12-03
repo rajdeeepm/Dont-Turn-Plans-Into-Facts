@@ -134,7 +134,7 @@ async function icon(Comp, color, size = 256) {
     if (i < 2) s.addShape(pres.ShapeType.rightArrow, { x: x + 3.88, y: 3.3, w: 0.24, h: 0.4,
       fill: { color: C.accent5 }, line: { color: H.accent5 }, objectName: "arrow" });
   });
-  txt(s, "We measure each step on its own, then ask which errors actually cause task failures.",
+  txt(s, "We measure each step on its own, then test what the method really adds.",
     { x: 0.6, y: 5.85, w: 12.1, h: 0.5, fontSize: 18, italic: true, color: C.accent6 });
   s.addNotes("Our contribution is separating these steps. RQ1: is it a recognition failure? RQ2: does an explicit " +
     "typed belief layer fix belief updating? RQ3: which belief errors cause failures? RQ4: does it transfer to an " +
@@ -188,164 +188,155 @@ async function icon(Comp, color, size = 256) {
     "beliefs; the agent's own observation is decisive. Baselines: raw history, speech-act prompt, tagged memory, EVU, " +
     "cooperation rules, SimToM, and an ablation with the same memory but no act types.");
 
-  // ================================================================ 6. dissociation
+  // ================================================================ 6. recognition (test split; tab_dissociation)
   pres.addSection({ title: "Results" });
-  s = content("Models recognize the plan, then treat it as done anyway", "Results");
-  stat(s, 0.6, 1.6, 5.4, "87.5%", "of plan-as-fact errors happen on messages the same model classified correctly " +
-    "(95% CI 83–93%; 757 errors, 37 model runs)", C.accent3);                    // dissociation_macros DisRawShare
-  txt(s, "With a prompt that explains the act types, 69% of the remaining errors are still of this kind.",
-    { x: 0.6, y: 3.6, w: 5.4, h: 0.9, fontSize: 16 });                           // DisPromptShare
-  txt(s, "The error grows with coordination load: Qwen3.5-9B goes from 0.2% to 7.3% with perfect recognition in both.",
-    { x: 0.6, y: 4.55, w: 5.4, h: 0.9, fontSize: 16 });
-  s.addChart(pres.ChartType.bar, [{ name: "Plan-as-fact rate (%)",
-    labels: ["Qwen3.5-4B", "Gemma-4-12B", "Qwen3.5-9B", "Qwen3.5-122B", "Gemma-4-31B", "Qwen3.5-27B"],
-    values: [0.5, 1.2, 6.0, 9.0, 10.5, 11.8] }], axis({                          // tab_dissociation (panel, raw)
-    x: 6.5, y: 1.45, w: 6.2, h: 5.2, barDir: "bar", chartColors: [H.accent3], showValue: true,
-    dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: 0, valAxisMaxVal: 14,
-    showTitle: true, title: "Plan-as-fact rate, raw history (all six recognize 100% of plans)", showLegend: false,
-    catAxisOrientation: "maxMin" }));
-  s.addNotes("For each model we join its own parse of the message with its belief answers on the same item. Most " +
-    "errors are not comprehension failures. And larger models are not safer: the 27B and 31B models make more of " +
-    "these errors than the 4B model. Reasoning mode removes them for both models we tested.");
+  s = content("Knowing it's a plan does not always prevent the mistake", "Results");
+  s.addChart(pres.ChartType.bar, [{ name: "Treats plan as done (%)",
+    labels: ["Gemma-4-26B", "Granite-4.2-8B", "Gemma-4-12B (QAT)", "Qwen3.5-4B", "Phi-4", "Gemma-4-12B", "Qwen2.5-72B",
+      "Qwen3.5-9B", "Qwen3.6-27B", "Qwen3.6-35B", "Qwen2.5-7B", "Qwen3.5-122B", "Gemma-4-31B", "Qwen3.5-27B"],
+    values: [0, 0, 0.5, 0.5, 1.0, 1.2, 1.2, 6.0, 7.5, 7.5, 7.8, 9.0, 10.5, 11.8] }], axis({
+    x: 6.3, y: 1.4, w: 6.4, h: 5.5, barDir: "bar", chartColors: [H.accent3], showValue: true, dataLabelPosition: "outEnd",
+    dataLabelFormatCode: "0.0", valAxisMinVal: 0, valAxisMaxVal: 14, showLegend: false, catAxisOrientation: "maxMin",
+    catAxisLabelFontSize: 11, showTitle: true, title: "Plans treated as done (%), models that recognize every plan" }));
+  stat(s, 0.6, 1.5, 5.3, "94%", "of plan messages are recognized as plans", C.accent2);
+  stat(s, 0.6, 3.1, 5.3, "3.2% vs 8.3%", "mistake rate when the plan is recognized vs not recognized", C.accent3, 36);
+  txt(s, "Recognizing the plan helps, but some models that recognize every plan still make the mistake.",
+    { x: 0.6, y: 4.8, w: 5.3, h: 0.8 });
+  txt(s, "No simple trend with size. The worst model, Qwen3.5-0.8B (43.5%), also misses many plans, so it is not in this chart.",
+    { x: 0.6, y: 5.7, w: 5.3, h: 0.9, fontSize: 14, color: C.accent6 });
+  s.addNotes("Test split only. The chart shows every model in our panel that recognizes 100% of the plans. Most mistakes " +
+    "fall on recognized plans simply because almost all plans are recognized, so we compare rates instead. Thinking mode " +
+    "cuts Qwen's mistakes on terse wording from 15.1% to 1.9%, but does not help Gemma (1.0% to 1.2%).");
 
-  // ================================================================ 7. panel
-  s = content("Typed beliefs fix belief updating, across 29 models", "Results");
-  s.addChart(pres.ChartType.bar, [
-    { name: "Raw history", labels: ["Belief error (family gold)", "Plan-as-fact errors"], values: [24.5, 5.2] },
-    { name: "Typed layer", labels: ["Belief error (family gold)", "Plan-as-fact errors"], values: [13.8, 1.7] },
-  ], axis({ x: 0.6, y: 1.45, w: 6.6, h: 5.2, barDir: "col", barGrouping: "clustered", chartColors: [H.accent5, H.accent2],
-    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: 0, valAxisMaxVal: 30,
-    showLegend: true, legendPos: "b", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: H.dk1,
-    showTitle: true, title: "Mean over 29 configurations, 8 families, 0.8B–122B (%)" }));   // panel_macros
-  stat(s, 7.8, 1.6, 4.9, "28 / 29", "configurations where the typed layer has the lowest belief error");
-  stat(s, 7.8, 3.35, 4.9, "29 / 29", "configurations where removing act types makes beliefs worse", C.accent3);
-  txt(s, "Same memory structure and extra parser call without act labels does not help: the gain comes from " +
-    "speech-act typing.", { x: 7.8, y: 5.15, w: 4.9, h: 1.2, fontSize: 15, color: C.accent6 });
-  s.addNotes("Panel of 29 model configurations including quantized and reasoning models. Family gold is the " +
-    "rubric-free gold. The gain also holds on LLM-paraphrased messages: family-gold accuracy 75.7 to 89.1 for Qwen.");
-
-  // ================================================================ 8. rollouts
-  s = content("…and change what the agent does", "Results");
-  s.addChart(pres.ChartType.bar, [
-    { name: "Raw history", labels: ["Qwen3.5-9B", "Gemma-4-12B", "Qwen3.5-9B, thinking on"], values: [73.4, 88.4, 90.0] },
-    { name: "Typed layer", labels: ["Qwen3.5-9B", "Gemma-4-12B", "Qwen3.5-9B, thinking on"], values: [82.5, 93.2, 99.7] },
-  ], axis({ x: 0.6, y: 1.45, w: 7.4, h: 5.2, barDir: "col", barGrouping: "clustered", chartColors: [H.accent5, H.accent2],
-    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: 50, valAxisMaxVal: 105,
-    showLegend: true, legendPos: "b", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: H.dk1,
-    showTitle: true, title: "Closed-loop task success, 1,540 test episodes per condition (%)" }));  // macros, thinking_macros
-  stat(s, 8.6, 1.6, 4.1, "23.8% → 12.2%", "premature “done” declarations (Qwen3.5-9B)", C.accent2, 34);
+  // ================================================================ 7. what drives the gain
+  s = content("Our layer works, but advice alone nearly matches it", "Results");
+  s.addChart(pres.ChartType.bar, [{ name: "Plans treated as done (%)",
+    labels: ["Plain history", "Memory without labels", "EVU prompt", "Speech-act prompt", "Advice, no labels", "Our layer"],
+    values: [15.1, 12.7, 9.1, 3.5, 0.4, 0.1] }], axis({ x: 0.6, y: 1.4, w: 7.4, h: 5.4, barDir: "bar",
+    chartColors: [H.accent2], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: 0,
+    valAxisMaxVal: 18, showLegend: false, catAxisOrientation: "maxMin", showTitle: true,
+    title: "Short, blunt plans under load, Qwen3.5-9B (%)" }));                         // tab_wording
   txt(s, [
-    { text: "Reasoning and explicit beliefs are complementary.", options: { bold: true, breakLine: true, color: C.text2 } },
+    { text: "The layer drops the mistake from 15.1% to 0.1%.", options: { bold: true, breakLine: true, color: C.text2 } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "Not everything favors us: the EVU prompt is the strongest Qwen baseline (86.9%), and the layer " +
-      "costs about 2× the prompt tokens.", options: {} },
-  ], { x: 8.6, y: 3.55, w: 4.1, h: 2.8, fontSize: 15 });
-  s.addNotes("Separate, unprobed rollouts: B acts for up to 12 steps while the scripted partner follows its schedule. " +
-    "Paired gains: plus 9.1 points for Qwen, plus 4.9 for Gemma. We report the counterevidence too.");
+    { text: "The same advice without message labels gets 0.4%, so we cannot credit the labels alone.", options: { breakLine: true } },
+    { text: " ", options: { breakLine: true, fontSize: 6 } },
+    { text: "Across 29 models, scoring matters: lowest error in 28 of 29 on one scoring method, but lower error than plain " +
+      "history in only 13 of 29 on our original one.", options: {} },
+  ], { x: 8.5, y: 1.6, w: 4.2, h: 4.8, fontSize: 16 });
+  s.addNotes("The two scoring methods differ on unverified reports. The family gold says 'unknown' is right; the original " +
+    "rubric says you may believe a partner's report. Our layer answers 'unknown' by design.");
 
-  // ================================================================ 9. counterfactual rescue
-  s = content("Which belief errors matter? Replay the same episode", "Results");
+  // ================================================================ 8. task success
+  s = content("Task success rises over plain history", "Results");
   s.addChart(pres.ChartType.bar, [
-    { name: "Qwen3.5-9B", labels: ["Re-run (noise)", "Force a look first", "Show true state", "Correct the belief"],
-      values: [6.3, 22.7, 48.0, 56.8] },
-    { name: "Gemma-4-12B", labels: ["Re-run (noise)", "Force a look first", "Show true state", "Correct the belief"],
-      values: [5.6, 40.8, 84.9, 78.8] },
-  ], axis({ x: 0.6, y: 1.45, w: 7.6, h: 5.2, barDir: "bar", barGrouping: "clustered", chartColors: [H.dk2, H.accent2],
+    { name: "Plain history", labels: ["Qwen3.5-9B", "Gemma-4-12B"], values: [73.4, 88.4] },
+    { name: "Advice, no labels", labels: ["Qwen3.5-9B", "Gemma-4-12B"], values: [83.6, 91.6] },
+    { name: "EVU prompt", labels: ["Qwen3.5-9B", "Gemma-4-12B"], values: [86.9, 91.9] },
+    { name: "Our layer", labels: ["Qwen3.5-9B", "Gemma-4-12B"], values: [82.5, 93.2] },
+  ], axis({ x: 0.6, y: 1.4, w: 7.6, h: 5.4, barDir: "col", barGrouping: "clustered",
+    chartColors: [H.accent5, H.accent1, H.accent6, H.accent2], showValue: true, dataLabelPosition: "outEnd",
+    dataLabelFormatCode: "0.0", valAxisMinVal: 0, valAxisMaxVal: 100, showLegend: true, legendPos: "b",
+    legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: H.dk1, showTitle: true,
+    title: "Task success (%), 1,540 test episodes per condition" }));                   // tab_rollouts
+  txt(s, [
+    { text: "vs plain history: +9.1 (Qwen), +4.9 (Gemma)", options: { bold: true, breakLine: true, color: C.text2 } },
+    { text: " ", options: { breakLine: true, fontSize: 6 } },
+    { text: "vs advice without labels: −1.2 (Qwen), +1.7 (Gemma). Neither is a reliable difference.", options: { breakLine: true } },
+    { text: " ", options: { breakLine: true, fontSize: 6 } },
+    { text: "vs EVU prompt: −4.4 on Qwen (EVU is better), +1.4 on Gemma (not reliable).", options: { breakLine: true } },
+    { text: " ", options: { breakLine: true, fontSize: 6 } },
+    { text: "The layer uses about 2× the prompt tokens.", options: { color: C.accent6 } },
+  ], { x: 8.7, y: 1.6, w: 4.0, h: 4.8, fontSize: 16 });
+  s.addNotes("95% ranges. Against plain history: Qwen +6.6 to +11.4, Gemma +3.2 to +6.6. Against advice: Qwen -4.0 to +1.6, " +
+    "Gemma -0.1 to +3.4. Against EVU: Qwen -6.8 to -2.0, Gemma -0.3 to +2.9. With thinking on (300 episodes, Qwen), " +
+    "plain history gets 90.0% and the layer 99.7%.");
+
+  // ================================================================ 9. replay
+  s = content("Replaying failed episodes with one change", "Results");
+  const lab9 = ["Just run it again (noise)", "Memory, no labels or advice", "Force a look first", "Show the true state",
+    "Advice, no labels", "EVU prompt", "Our layer"];
+  s.addChart(pres.ChartType.bar, [
+    { name: "Qwen3.5-9B", labels: lab9, values: [6.3, 22.9, 22.7, 48.0, 48.0, 56.6, 56.3] },
+    { name: "Gemma-4-12B", labels: lab9, values: [5.6, 21.2, 40.8, 84.9, 51.4, 53.1, 79.3] },
+  ], axis({ x: 0.6, y: 1.4, w: 7.8, h: 5.5, barDir: "bar", barGrouping: "clustered", chartColors: [H.dk2, H.accent2],
     showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: 0, valAxisMaxVal: 100,
     showLegend: true, legendPos: "b", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: H.dk1,
-    catAxisOrientation: "maxMin", showTitle: true,
-    title: "Share of failed episodes that succeed when only one thing changes (%)" }));   // rescue_macros
+    catAxisOrientation: "maxMin", showTitle: true, title: "Failed episodes that now succeed (%)" }));   // tab_rescue
   txt(s, [
-    { text: "Same prefix, same partner script: only B's belief, state access or first action changes.",
-      options: { breakLine: true } },
+    { text: "Our layer fixes far more failures than chance (about 6%).", options: { bold: true, breakLine: true, color: C.text2 } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "Correcting the belief is causal, far above the 6% noise floor.", options: { bold: true, breakLine: true, color: C.text2 } },
+    { text: "Its extra gain over advice alone is large on Gemma and small on Qwen.", options: { breakLine: true } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "70% of Gemma's belief errors never changed the outcome.", options: { breakLine: true } },
-    { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "Failures with correct probed beliefs are still rescued: the belief a model reports is not the one it acts on.", options: {} },
-  ], { x: 8.7, y: 1.6, w: 4.0, h: 4.9, fontSize: 15 });
-  s.addNotes("The simulator is deterministic and the partner is scripted, so we can replay a failed episode exactly " +
-    "and change one thing. vLLM decoding is not batch-invariant, so we measure the noise floor by re-running raw " +
-    "history with a fresh cache: about 6%. Our deployable parser rescues as much as gold labels.");
+    { text: "Only 85 of 410 Qwen failures and 21 of 179 Gemma failures had a wrong belief when we asked.", options: {} },
+  ], { x: 8.8, y: 1.6, w: 3.9, h: 4.6, fontSize: 16 });
+  s.addNotes("The start of each episode and the partner's script are the same; only the agent's inputs change. Our layer adds " +
+    "both a belief summary and advice, so this is not a pure test of fixing beliefs. 410 Qwen and 179 Gemma failures.");
 
-  // ================================================================ 10. PARTNR taxonomy
+  // ================================================================ 10. PARTNR
   pres.addSection({ title: "Embodied" });
-  s = content("In embodied collaboration, these failures are common", "Embodied");
-  iconDot(s, 0.6, 1.6, ic.robot, H.dk2, "partnr");
-  txt(s, "PARTNR-Dialog (Habitat household tasks, two LLM planners that negotiate who does what). We restored its " +
-    "missing message channel and ran 8 open planners × 150 test episodes.", { x: 1.55, y: 1.6, w: 4.6, h: 1.6, fontSize: 15 });
-  stat(s, 0.6, 3.5, 5.5, "42%", "of raw-history failures are speech-act failures (124 of 295)", C.accent1);  // taxonomy_macros
-  txt(s, "Agents talk only to divide the work at the start; the error surfaces thousands of steps later, when " +
-    "an agent decides to stop or keep waiting.", { x: 0.6, y: 5.3, w: 5.5, h: 1.2, fontSize: 15, color: C.accent6 });
-  s.addChart(pres.ChartType.bar, [{ name: "Raw-history failures",
-    labels: ["Done because partner said they would", "Waited on partner's plan until budget ran out",
-      "Own false “done”", "Budget out while searching", "Repeated failing action"],
-    values: [86, 38, 88, 65, 10] }], axis({ x: 6.6, y: 1.45, w: 6.1, h: 5.2, barDir: "bar",
-    chartColors: [H.accent1, H.accent1, H.accent5, H.accent5, H.accent5], showValue: true, dataLabelPosition: "outEnd",
-    valAxisMinVal: 0, valAxisMaxVal: 100, showLegend: false, catAxisOrientation: "maxMin", catAxisLabelFontSize: 11,
-    showTitle: true, title: "Failure modes over 8 planners (rule-based taxonomy of both agents' traces)" }));
-  s.addNotes("Amber bars are the two speech-act failure modes: plan as fact, and plan as guarantee. Labels come from " +
-    "rules over the traces; a stratified sample of 100 is being checked by hand.");
+  s = content("On a 3D robot benchmark, the layer does not help", "Embodied");
+  iconDot(s, 0.6, 1.55, ic.robot, H.dk2, "partnr");
+  txt(s, "PARTNR-Dialog: two language-model robots talk, then do household tasks. 8 models × 150 test episodes.",
+    { x: 1.55, y: 1.55, w: 11.1, h: 0.8 });
+  const m10 = ["Qwen3.5-4B", "Qwen3.5-9B", "Qwen3.5-27B", "Qwen3.6-35B", "Gemma-4-E4B", "Gemma-4-12B", "Gemma-4-31B", "Mistral-24B"];
+  s.addChart(pres.ChartType.bar, [
+    { name: "Plain history", labels: m10, values: [57.3, 76.0, 80.7, 78.0, 72.7, 80.0, 84.0, 74.0] },
+    { name: "Our layer", labels: m10, values: [52.7, 69.3, 81.3, 74.0, 64.7, 80.7, 84.7, 72.0] },
+  ], axis({ x: 0.6, y: 2.4, w: 12.1, h: 3.7, barDir: "col", barGrouping: "clustered", chartColors: [H.accent5, H.accent2],
+    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0", valAxisMinVal: 0, valAxisMaxVal: 100,
+    showLegend: true, legendPos: "r", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: H.dk1, showTitle: true,
+    title: "Task success (%)" }));                                                      // tab_partnr_dialog_ladder
+  txt(s, "Over all 8 models: −2.9 points (95% range −5.4 to −0.5). Our rebuild of the message channel may differ from the original.",
+    { x: 0.6, y: 6.25, w: 12.1, h: 0.6, bold: true, color: C.text2 });
+  s.addNotes("The public release was missing its message channel, so we rebuilt it. A keyword sort of failures suggests " +
+    "partner-plan problems are common, but no person has checked it yet, so we do not show numbers.");
 
-  // ================================================================ 11. transfer result
-  s = content("But better beliefs do not transfer to better outcomes", "Embodied");
-  s.addChart(pres.ChartType.bar, [{ name: "Change in success vs. raw history (pp)",
-    labels: ["Typing at message time (test, 8 planners)", "Check using the TRUE state (test, 4 planners)",
-      "Re-running raw history (test, reference)", "Grounded check at decision time (dev)",
-      "Check without message annotation (dev)", "Generic reminder (dev)"],
-    values: [-2.9, -0.7, -0.5, -2.0, -3.7, -13] }], axis({ x: 0.6, y: 1.45, w: 7.6, h: 5.2, barDir: "bar",
-    chartColors: [H.accent3], showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0",
-    valAxisMinVal: -16, valAxisMaxVal: 4, catAxisLabelPos: "low", showLegend: false, catAxisOrientation: "maxMin", catAxisLabelFontSize: 11,
-    showTitle: true, title: "Pooled paired effect on task success (percentage points)" }));  // pd_ladder_macros + dev rounds
+  // ================================================================ 11. decision-time checks
+  s = content("Checking again at decision time did not help either", "Embodied");
+  s.addChart(pres.ChartType.bar, [{ name: "Change in success (points)",
+    labels: ["Check with true object positions (test, 4 models)", "Just run it again (test, 4 models)",
+      "Labels + check (dev, 3 models)", "Check only (dev, 3 models)"], values: [-0.7, -0.5, -2.0, -3.7] }],
+    axis({ x: 0.6, y: 1.4, w: 7.8, h: 5.2, barDir: "bar", chartColors: [H.accent3], showValue: true,
+      dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: -6, valAxisMaxVal: 2, catAxisLabelPos: "low",
+      showLegend: false, catAxisOrientation: "maxMin", catAxisLabelFontSize: 12, showTitle: true,
+      title: "Change in task success vs plain history (points)" }));                    // confirm_macros
   txt(s, [
-    { text: "Even with the true state at the moment of decision, success does not improve: −0.7 pp " +
-      "[−4.3, +3.0] on 600 paired test episodes.", options: { bold: true, breakLine: true, color: C.text2 } },
+    { text: "All four ranges include zero.", options: { bold: true, breakLine: true, color: C.text2 } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "Told that a partner's part is unfinished, agents rarely manage to finish it themselves: early stops " +
-      "turn into running out of budget.", options: { breakLine: true } },
+    { text: "The true-position check is not a perfect-knowledge test: it still reads messages with a model, matches names, " +
+      "and only warns.", options: { breakLine: true } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "Re-running the same condition moves a planner by up to 8 points, so we compare pooled, paired effects.",
-      options: { color: C.accent6 } },
-  ], { x: 8.7, y: 1.6, w: 4.0, h: 4.9, fontSize: 15 });
-  s.addNotes("Message-time typing: pooled minus 2.9 points over 8 planners on the test split, CI minus 5.4 to minus 0.5. " +
-    "Decision-time variants were developed on separate dev episodes. The oracle check uses the simulator's true state; " +
-    "on 600 paired test episodes over four planners it changes success by -0.7 points, CI -4.3 to +3.0, so any real " +
-    "benefit is below about three points. Re-running raw history: -0.5 points pooled, but up to 8 points for a single planner.");
+    { text: "Running the same test twice can move one model by 8 points, so one run is not enough.", options: {} },
+  ], { x: 8.8, y: 1.6, w: 3.9, h: 4.6, fontSize: 16 });
+  s.addNotes("95% ranges: true-position check -4.3 to +3.0; rerun -4.0 to +2.8; labels + check -8.3 to +4.3; check only -10.0 " +
+    "to +2.7. Three of the four test models were also development models, chosen partly because the first version hurt them.");
 
   // ================================================================ 12. what we learned
   pres.addSection({ title: "Conclusion" });
   s = content("What we learned", "Conclusion");
-  const learned = [
-    ["Recognize", "Models know what a plan is. Failures are not comprehension: 87.5% happen on correctly typed messages.", ic.talk, H.accent2],
-    ["Update", "Explicit typed beliefs fix belief updating across 29 models, and the correction is causal in controlled episodes.", ic.brain, H.dk2],
-    ["Recover", "In embodied tasks, the right belief is not enough: agents also need to renegotiate or take over unfinished work.", ic.redo, H.accent1],
-  ];
-  learned.forEach(([t, d, img, col], i) => {
-    const y = 1.6 + i * 1.6;
-    iconDot(s, 0.6, y + 0.1, img, col, "learned " + t);
-    txt(s, t, { x: 1.6, y, w: 3, h: 0.5, fontFace: "Cambria", bold: true, fontSize: 22, color: C.text2 });
+  [["Recognizing helps, but is not enough", "Some models recognize every plan and still treat plans as done up to 11.8% of the time.", ic.talk, H.accent2],
+   ["Controls changed our story", "Our layer beats plain history, but advice without labels nearly matches it and the EVU prompt beats it on Qwen.", ic.flask, H.dk2],
+   ["Small-world gains did not carry over", "The layer lowered success by 2.9 points on PARTNR-Dialog, and repeat runs can differ by 8 points.", ic.redo, H.accent1],
+  ].forEach(([t, d, img, col], i) => {
+    const y = 1.6 + i * 1.55;
+    iconDot(s, 0.6, y + 0.1, img, col, "learned " + i);
+    txt(s, t, { x: 1.6, y, w: 11, h: 0.5, fontFace: "Cambria", bold: true, fontSize: 22, color: C.text2 });
     txt(s, d, { x: 1.6, y: y + 0.5, w: 11.1, h: 0.9, fontSize: 17 });
   });
-  txt(s, "Limitations: symbolic environment with a scripted partner; PARTNR-Dialog channel restored by us; open-weight " +
-    "models only; embodied comparisons carry large run-to-run variation.", { x: 0.6, y: 6.35, w: 12.1, h: 0.6,
-    fontSize: 13, color: C.accent6 });
-  s.addNotes("Language understanding, belief formation and recovery are separate capabilities; current agents need all " +
-    "three. Next: couple belief tracking with recovery, and test on human-written dialogue (296 real negotiation " +
-    "messages from PARTNR are being double-annotated).");
+  txt(s, "Limits: scripted partner in the simulator; 50 hand-labeled items; open models only; rebuilt PARTNR message channel.",
+    { x: 0.6, y: 6.4, w: 12.1, h: 0.4, fontSize: 14, color: C.accent6 });
+  s.addNotes("Next: separate labels from advice inside the method, and let agents renegotiate or take over unfinished work.");
 
   // ================================================================ 13. closing
   s = pres.addSlide({ masterName: "TITLE_DARK", sectionTitle: "Conclusion" });
-  s.addText("Plans are not facts, and knowing that is not enough", { placeholder: "title" });
+  s.addText("Knowing it is a plan is not always enough", { placeholder: "title" });
   s.addText("Thank you. Questions?", { placeholder: "body" });
   txt(s, "Code and data: github.com/rajdeeepm/Dont-Turn-Plans-Into-Facts", { x: 0.8, y: 5.4, w: 11.7, h: 0.4,
     fontSize: 16, color: C.background1 });
   txt(s, "Rajdeep Mukherjee · Haebin Shin · Wonje Jeung · Lening (Nick) Cui · Team 39", { x: 0.8, y: 5.9, w: 11.7,
     h: 0.4, fontSize: 14, color: C.accent5 });
-  s.addNotes("Division of work (drafted from proposal roles; team to confirm): Rajdeep: design, planner integration, " +
-    "model runs, PARTNR reconstruction and Stage 2; Haebin: rubric, variants, parser and prompting baselines, " +
-    "annotation; Wonje: belief tracker, rules, EVU, ablations, annotation; Nick: simulator, metrics, PARTNR setup, " +
-    "independent second Stage 1 environment.");
+  s.addNotes("Team: say what each person actually did, and how AI tools were used.");
 
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, THEME);

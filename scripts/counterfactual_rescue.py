@@ -34,7 +34,11 @@ from p2f.scenarios.schema import Variant
 ROOT = Path(__file__).resolve().parents[1]
 GEN = ROOT / "paper/generated"
 MODELS = {"qwen35_9b": "Qwen3.5-9B", "gemma4_12b": "Gemma-4-12B"}
-INTERVENTIONS = {"ours_gold": "do(belief = gold)", "ours": "do(belief = parsed)",
+# ours/ours_gold add a belief summary AND planning advice; ours_notype_guided is the advice without act types, so the
+# contrast with it (not with raw history) is what speech-act typing contributes.
+INTERVENTIONS = {"ours_gold": "typed summary (gold acts)", "ours": "typed summary (parsed acts)",
+                 "ours_notype_guided": "advice only, no act types", "ours_notype": "untyped memory, no advice",
+                 "evu_prompt": "EVU prompt", "speech_act_prompt": "speech-act prompt",
                  "oracle_state": "do(world state shown)", "raw_history_verify": "do(action = verify first)",
                  "raw_history_rep": "raw re-run (noise)"}
 

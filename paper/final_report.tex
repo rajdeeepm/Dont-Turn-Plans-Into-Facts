@@ -45,17 +45,16 @@ commitment, not a relocated cup. We ask whether LLM agents keep this distinction
 through language, and whether making it explicit helps. We separate three steps: \emph{recognizing}
 a message's speech act, \emph{updating} beliefs about the world accordingly, and \emph{deciding} what to
 do. In a controlled two-agent household benchmark (\NVariantsTest{} matched test variants that vary
-the speech act, whether the action happened, and what the listener later sees), the steps come apart:
-across \PanelN{} open-weight model configurations, \DisRawShare\% of plan-as-fact errors are made on
-messages the same model classifies correctly. A lightweight layer that types each message and updates
-a belief state with deterministic rules lowers belief error in \PanelFamBest{} of \PanelN{}
-configurations (mean \PanelMeanRawFam\% $\rightarrow$ \PanelMeanOursFam\%) and raises closed-loop task
-success (Qwen3.5-9B \RSuccessRawQwen\% $\rightarrow$ \RSuccessOursQwen\%). Exact counterfactual
-replays show that correcting the belief rescues \RescueQwenOursgold--\RescueGemmaOursgold\% of failed
-episodes against a \RescueGemmaRawhistoryrep--\RescueQwenRawhistoryrep\% noise floor. On the embodied
-PARTNR-Dialog benchmark, speech-act failures account for \TaxRawSpeechShare\% of failures, yet neither
-message-time typing nor decision-time grounding, even with the true state, improves success:
-correct beliefs are necessary but not sufficient for recovery.
+the speech act, whether the action happened, and what the listener later sees), models usually recognize a
+plan (\DisBaseRecog\% of items) yet some still treat it as done: \DisRawPafRecog\% of recognized items overall,
+up to 11.8\% for one model that recognizes every plan. A layer that types each message and updates a belief
+state with fixed rules raises closed-loop success over raw history (Qwen3.5-9B \RSuccessRawQwen\%
+$\rightarrow$ \RSuccessOursQwen\%, Gemma-4-12B \RSuccessRawGemma\% $\rightarrow$ \RSuccessOursGemma\%). A
+control shows that much of this comes from the planning advice in the layer's summary: advice without act
+types reaches \RSuccessNoTypeGuidedQwen\% and \RSuccessNoTypeGuidedGemma\%, and an EVU prompt does better on
+Qwen (\RSuccessEvuQwen\%). On the embodied PARTNR-Dialog benchmark the layer lowers success by 2.9 points
+pooled over eight planners (\PdLadderPooled{}), and checking partner commitments at decision time does not
+help. We report which parts of the idea survive these controls and which do not.
 \end{abstract}
 
 \section{Introduction}
@@ -84,9 +83,8 @@ cause task failures? (RQ4) Does the approach transfer to an embodied benchmark w
 speech act, ground truth and the listener's observations vary independently, with gold warranted
 beliefs and human double annotation; (2) a speech-act-aware belief-update layer; (3) an evaluation
 against six baselines, ablations and upper bounds on \PanelN{} model configurations; (4) a same-model
-dissociation analysis and exact counterfactual replays; (5) a reconstruction of PARTNR-Dialog's
-dialogue channel, a failure taxonomy over 8 planners, and a negative transfer result with an oracle
-upper bound that explains it.
+recognition analysis and controlled replays of failed episodes; (5) a reconstruction of PARTNR-Dialog's
+dialogue channel and a negative transfer result on 8 planners.
 
 \section{Related Work}
 \paragraph{Embodied multi-agent collaboration.} PARTNR \citep{chang_partnr_2024} evaluates planning and
@@ -185,7 +183,7 @@ and reasoning models). The method was frozen on the dev split before testing.
 \emph{tagged memory} (time- and source-tagged history, no act types); an \emph{EVU prompt}
 \citep{wang_seeing_2026}; \emph{cooperation rules} in the style of LLawCo \citep{zhou_llawco_2026} (prompt
 only); \emph{SimToM} perspective-taking \citep{wilf_think_2024}; \emph{ours}; \emph{ours $-$ act types}
-(same parser call and memory, no labels; also a guidance-matched variant); and upper bounds \emph{ours +
+(same parser call and memory, no labels; also a guidance-matched variant); and reference conditions \emph{ours +
 gold acts} and an \emph{oracle} that shows the true object locations.
 
 \paragraph{Evaluation.} From identical checkpoints we (a) ask belief probes on copied histories (``Is the X
@@ -197,16 +195,19 @@ Rollout metrics: success, false ``done'', timeouts, verification actions. We rep
 confidence intervals over base scenarios and paired differences on identical items.
 
 \section{Results}
-\subsection{RQ1: recognition is not the bottleneck}
-For each model we join, on the same item, its own parse of the partner's message (in the typed condition
+\subsection{RQ1: recognizing a plan does not always prevent the error}
+For each model we join, on the same test item, its own parse of the partner's message (in the typed condition
 the model is its own parser) with its belief answers under raw history. Items are plans with no later
-observation, so any ``yes'' to the location or completion probe is a plan-as-fact error. Pooled over
-\PanelN{}+ runs, \DisRawShare\% of the \DisRawNErr{} plan-as-fact errors (95\% CI
-\DisRawShareLo--\DisRawShareHi) are on messages the model itself typed correctly; with a prompt that
-explains act types, \DisPromptShare\% of the remaining \DisPromptNErr{} still are (Table~\ref{tab:dis}).
-The error grows with coordination load (Qwen3.5-9B: 0.2\% at low and 7.3\% at high load, with perfect
-recognition in both) and does not shrink with scale (Qwen3.5-27B 11.8\%, Gemma-4-31B 10.5\%,
-Qwen3.5-122B 9.0\%, vs.\ Qwen3.5-4B 0.5\%). Reasoning mode removes it for both models tested.
+observation, so any ``yes'' to the location or completion probe is a plan-as-fact error. Models recognize
+\DisBaseRecog\% of items. Recognition helps: the error rate is \DisRawPafRecog\% on recognized items and
+\DisPafUnrecog\% on unrecognized ones. But it is not enough: \DisRawShare\% of the \DisRawNErr{} errors
+(95\% CI \DisRawShareLo--\DisRawShareHi) fall on recognized items. That share must be read next to its base
+rate, since nearly all items are recognized; the direct evidence is that models recognizing every plan still
+err, from 0\% (Gemma-4-26B, Granite) to 11.8\% (Qwen3.5-27B). We see no simple trend with size: Qwen3.5-0.8B is
+worst (43.5\%, recognizing 63\%), while Qwen2.5-72B is at 1.2\% (Table~\ref{tab:dis}). Load matters for
+Qwen3.5-9B (\DisQwenLoadLow\% at low and \DisQwenLoadHigh\% at high load). Reasoning mode lowers Qwen's error on
+terse wording from \ThPafwordingRawQwenOff\% to \ThPafwordingRawQwenOn\% but does not help Gemma
+(\ThPafwordingRawGemmaOff\% vs.\ \ThPafwordingRawGemmaOn\%).
 
 \begin{table}[t]
 \centering\small
@@ -217,7 +218,7 @@ made on correctly typed messages (count).}
 \label{tab:dis}
 \end{table}
 
-\subsection{RQ2: typed beliefs fix belief updating}
+\subsection{RQ2: what the typed layer changes, and why}
 \begin{table*}[t]
 \centering\small
 \input{generated/tab_probes.tex}
@@ -231,15 +232,18 @@ rubric-free family gold, the layer is the most accurate condition for both model
 vs.\ \FamRawHighQwen\%, paired \FamDiffHighQwen; Gemma \FamOursHighGemma\% vs.\ \FamRawHighGemma\%). On the
 terse, natural wording of plans under load (``I'll put the X in the Y''), raw-history Qwen treats plans as
 facts in \WPlanasfactRawQwen\% of plan probes and the layer in \WPlanasfactOursQwen\%; removing act labels
-brings the error back (\WPlanasfactNoTypeQwen\%), so the gain comes from speech-act typing, not from
-structured memory or the extra parser call (Table~\ref{tab:wording}). Holding B's own observation fixed
+brings the error back (\WPlanasfactNoTypeQwen\%). However, adding the layer's planning advice without any act
+labels gives 0.4\%, nearly the same as the full layer, so on this test the advice is enough and the gain cannot
+be credited to act typing alone (Table~\ref{tab:wording}). Holding B's own observation fixed
 and varying only the message shows how strongly words can override evidence (Figure~\ref{fig:actobs}):
 after a completion report, raw-history Qwen often keeps believing the report even when it later sees the
 target empty. Across the \PanelN{}-configuration panel
 (Figure~\ref{fig:panel}), the layer has the lowest family-gold error in \PanelFamBest{} configurations
 (mean \PanelMeanRawFam\% $\rightarrow$ \PanelMeanOursFam\%), lowers plan-as-fact errors in all
 \PanelPafLower{} (\PanelMeanRawPaf\% $\rightarrow$ \PanelMeanOursPaf\%), and dropping act types worsens
-accuracy in all \PanelN{}. The gain holds on LLM-paraphrased messages (family-gold accuracy Qwen
+family-gold accuracy in all \PanelN{}. This depends on the gold: the family gold rewards answering ``unknown''
+to an unverified report, which our layer does by design. Under the original cooperative rubric the layer has
+lower error than raw history in only \PanelRubricLowerRaw{} of \PanelN{} configurations. The gain holds on LLM-paraphrased messages (family-gold accuracy Qwen
 \NatFamRawQwen\% $\rightarrow$ \NatFamOursQwen\%, Gemma \NatFamRawGemma\% $\rightarrow$ \NatFamOursGemma\%).
 
 \begin{table}[t]
@@ -269,11 +273,11 @@ low load). Same observation, different speech act, different belief.}
 history (Qwen \RSuccessRawQwen\% $\rightarrow$ \RSuccessOursQwen\%, paired \RDiffSuccessQwen; Gemma
 \RSuccessRawGemma\% $\rightarrow$ \RSuccessOursGemma\%, paired \RDiffSuccessGemma) and halves premature
 ``done'' (Qwen \RFalsedoneRawQwen\% $\rightarrow$ \RFalsedoneOursQwen\%). With reasoning mode on, success
-rises to \ThSuccessOursQwenOn\% (raw \ThSuccessRawQwenOn\%): explicit beliefs and reasoning are complementary.
-Not everything favors the layer: the EVU prompt is the strongest Qwen baseline in rollouts
-(\RSuccessEvuQwen\%), the no-type ablation is close in some settings, under the cooperative rubric the layer
-is over-cautious toward unverified reports, and it costs about \CostRatioQwen$\times$ the prompt tokens.
-Gold act labels change little (parser act accuracy \ParserActQwen\% / \ParserActGemma\%).
+reaches \ThSuccessOursQwenOn\% (raw \ThSuccessRawQwenOn\%; 300 episodes per condition).
+Two comparisons limit the claim. Against advice without act types, the layer's success differs by $-1.2$ points
+[$-4.0$, $+1.6$] on Qwen and $+1.7$ [$-0.1$, $+3.4$] on Gemma: no reliable difference on either model. The EVU
+prompt beats the layer on Qwen (\RSuccessEvuQwen\%; $-4.4$ [$-6.8$, $-2.0$]) and is close on Gemma. The layer
+also costs about \CostRatioQwen$\times$ the prompt tokens on Qwen. Gold act labels change little (parser act accuracy \ParserActQwen\% / \ParserActGemma\%).
 
 \begin{table}[t]
 \centering\small
@@ -282,26 +286,23 @@ Gold act labels change little (parser act accuracy \ParserActQwen\% / \ParserAct
 \label{tab:rollouts}
 \end{table}
 
-\subsection{RQ3: which belief errors matter? Exact counterfactual replays}
-Each rollout replays the same prefix and A follows a fixed script, so for every failed raw-history episode
-we can observe its outcome when \emph{only} B's belief, state access or first action is changed
-(Table~\ref{tab:rescue}). Because vLLM decoding is not batch-invariant, we also re-run raw history with a
-fresh cache: this rescues \RescueQwenRawhistoryrep\% (Qwen) and \RescueGemmaRawhistoryrep\% (Gemma) of
-failures, the noise floor. Correcting the belief rescues \RescueQwenOursgold\% and \RescueGemmaOursgold\%;
-the deployable parser does as well (\RescueQwenOurs\%, \RescueGemmaOurs\%). Forcing B to look first
-rescues fewer (\RescueQwenRawhistoryverify\%, \RescueGemmaRawhistoryverify\%), and revealing the true state
-\RescueQwenOraclestate\% and \RescueGemmaOraclestate\%. Most belief errors are not consequential: only
-\CausalBeliefGemma\% (Gemma) and \CausalBeliefQwen\% (Qwen) of episodes with a probed belief error fail and
-are rescued by the correction. Conversely, failures whose \emph{probed} beliefs were correct are still
-rescued far above the noise floor (53\% and 76\%): the belief a model reports when asked is not the one it
-acts on.
+\subsection{RQ3: replaying failed episodes with one component changed}
+Each rollout replays the same prefix and A follows a fixed script, so for every failed raw-history episode we can
+see what happens when only B's inputs change (Table~\ref{tab:rescue}). Re-running raw history rescues
+\RescueQwenRawhistoryrep\% (Qwen) and \RescueGemmaRawhistoryrep\% (Gemma) of failures; this is the noise floor. The
+typed summary rescues \RescueQwenOurs\% and \RescueGemmaOurs\%, and gold acts do no better. This is not a clean
+belief correction, because the summary also contains planning advice: advice without act types rescues 48.0\% and
+51.4\%, untyped memory without advice 22.9\% and 21.2\%, and the EVU prompt 56.6\% and 53.1\%. Typing therefore adds
+clearly to rescue on Gemma, and less on Qwen. Only 85 of 410 (Qwen) and 21 of 179 (Gemma) failures had a wrong
+probed belief, so most failures are not wrong answers about the world; they are choices such as stopping without
+checking. Looking first rescues \RescueQwenRawhistoryverify\% and \RescueGemmaRawhistoryverify\%.
 
 \begin{table}[t]
 \centering\small
 \resizebox{\columnwidth}{!}{\input{generated/tab_rescue.tex}}
-\caption{Counterfactual rescue on the test split: share of raw-history failures that succeed when only
-B's belief, state access or first action changes (same prefix and partner script); harm on raw successes;
-net change in success (pp). The raw re-run is the noise floor.}
+\caption{Share of raw-history failures that succeed when one component changes (same prefix and partner script);
+harm on raw successes; net change in success (pp). The raw re-run is the noise floor. Typed summaries include
+planning advice.}
 \label{tab:rescue}
 \end{table}
 
@@ -311,11 +312,10 @@ with a dialogue channel. The public release omits the package that delivers mess
 restored it and fixed two bookkeeping errors (Appendix~\ref{app:partnr}). We evaluate 8 open planners on
 150 test episodes each, paired across conditions, and develop only on separate episodes (150+).
 
-\paragraph{Speech-act failures are frequent.} A rule-based taxonomy of both agents' traces attributes
-\TaxRawSpeechShare\% of the \TaxRawFailures{} raw-history failures to two speech-act modes: stopping because
-the partner \emph{said} they would do the rest (\TaxRawPlanDone{}) and waiting on a partner's plan until the
-budget runs out (\TaxRawWaitLoop{}); most others are the agent's own false ``done'' (\TaxRawOwnDone{}) or
-running out of budget while searching (\TaxRawOtherCap{}) (Table~\ref{tab:tax}).
+\paragraph{A first look at failures.} A keyword-based taxonomy of both agents' traces, not yet checked by a person,
+puts \TaxRawSpeechShare\% of the \TaxRawFailures{} raw-history failures in two groups: stopping with a reason that
+mentions the partner's plan (\TaxRawPlanDone{}), and long waiting until the budget runs out (\TaxRawWaitLoop{}). The
+rules are broad, so treat this as a rough estimate (Table~\ref{tab:tax}).
 
 \begin{table}[t]
 \centering\small
@@ -332,17 +332,15 @@ Repeated failing action & \TaxRawFailLoop & \TaxPromptFailLoop & \TaxOursFailLoo
 All failures & \TaxRawFailures & \TaxPromptFailures & \TaxOursFailures \\
 \bottomrule
 \end{tabular}
-\caption{PARTNR-Dialog failure taxonomy (rule-based over both agents' traces; a stratified sample of 100
-episodes is being checked by hand). The first two rows are the speech-act failure modes.}
+\caption{Keyword-based failure groups on PARTNR-Dialog; not yet validated by hand.}
 \label{tab:tax}
 \end{table}
 
 \paragraph{Message-time typing does not transfer.} Applying the controlled method when messages arrive
-leaves success unchanged or lower for 5 of 8 planners (Table~\ref{tab:pd}; pooled \PdLadderPooled{} points)
-and increases exactly the two speech-act failure modes (\TaxOursPlanDone{} and \TaxOursWaitLoop{}). Agents
+lowers success for 5 of 8 planners (Table~\ref{tab:pd}; pooled \PdLadderPooled{} points)
+and raises total failures from \TaxRawFailures{} to \TaxOursFailures{}. Agents
 talk only in an opening negotiation (\PdMsgPerEpQwen{} messages per episode for Qwen), \PdPlanShareQwen\% of
-messages are plans or requests, and none can be checked when it arrives; the error surfaces thousands of
-steps later, when the agent decides to stop or keep waiting.
+messages contain a plan or request, so there is little to check when a message arrives.
 
 \begin{table}[t]
 \centering\small
@@ -351,29 +349,22 @@ steps later, when the agent decides to stop or keep waiting.
 \label{tab:pd}
 \end{table}
 
-\paragraph{Decision-time grounding, and an oracle.} We therefore checked partner commitments at the
-decision: when the planner chooses \texttt{Done} or keeps waiting, its partner's commitments are checked
-against its own observations and unverified ones returned as feedback. On \CfDevN{} development episodes
-(three planners) no variant improved on raw history: the full method \CfDevOursRaw{} points, the check
-without message-time annotation \CfDevGateRaw{}. The decisive condition is an \emph{oracle} check that
-grounds commitments in the simulator's true state and therefore never raises a false alarm. We confirmed it
-on the \CfTestN{} paired test episodes of four planners (Qwen3.5-4B/9B, Gemma-4-E4B/31B), together with a
-second, independent run of raw history: the oracle changes success by \CfTestOracleRaw{} points, i.e.\ any
-real benefit is below about three points, while message-time typing is reliably worse than the raw
-replicate (\CfTestOursRawTwo{}). Re-running raw history leaves the pooled rate unchanged
-(\CfTestRawTwoRaw{}) but moves single planners by up to 8 points (Gemma-4-E4B 72.7\% vs.\ 64.7\%), so we
-report pooled paired effects throughout. Even perfect information at the moment of decision does not help:
-told that its partner's part is unfinished, an agent rarely manages to finish it within the budget.
+\paragraph{Checking at decision time.} We then checked partner commitments when the planner chooses \texttt{Done} or
+keeps waiting, and returned unfulfilled ones as feedback, at most twice of each kind per episode. On \CfDevN{}
+development episodes (three planners) no version improved on raw history: full method \CfDevOursRaw{}, check only
+\CfDevGateRaw{}. We also tried a version that looks up objects in the simulator's true state. On \CfTestN{} test
+episodes (four planners) it changed success by \CfTestOracleRaw{}. This is not an upper bound on perfect beliefs:
+it still relies on parsed messages and name matching, so it can raise false alarms, it also annotates messages, and
+it only gives warnings. Three of the four planners were development planners, chosen partly because the first
+version hurt them most. Re-running raw history moved single planners by up to 8 points on test, so single-run,
+per-planner differences are not reliable.
 
 \section{Discussion}
-\paragraph{What we learned.} Current models know what an intention is; the failure is in using that
-knowledge. It appears under coordination load and with terse, natural phrasing, it does not shrink with
-scale, and it is removed by making the distinction explicit or by reasoning. In a controlled environment,
-correcting the belief rescues most failures it is responsible for. In an embodied benchmark the same failure
-modes are common, but giving the agent the right belief, even the true state, at the moment it decides does
-not help: an agent told that its partner's part is unfinished rarely manages to finish it itself within the
-budget, and an interruption at the decision has a cost of its own. Recognizing a speech act, updating
-beliefs, and recovering are separate capabilities.
+\paragraph{What we learned.} First, a model can name a plan correctly and still treat it as done, though recognizing
+it does help. Second, strong baselines and controls changed our conclusions: against raw history the layer looks
+clearly useful, but advice without act types nearly matches it, and the EVU prompt beats it on Qwen. Third, gains in
+a small scripted simulator did not carry over to PARTNR-Dialog. Fourth, language-model runs vary: repeating the same
+PARTNR-Dialog condition can move one planner by 8 points, so repeated runs are needed before trusting small gains.
 
 \paragraph{Development history.} All method development used dev splits. In Stage 1 we fixed over-skepticism
 toward reports, passivity toward pending commitments, and a missing record of held objects before freezing.
@@ -382,28 +373,23 @@ agent's own observations, plural-aware object matching) and measured run-to-run 
 
 \paragraph{Limitations.} The controlled environment is symbolic with a scripted partner. PARTNR-Dialog's
 message channel had to be restored, and its comparisons carry substantial run-to-run variation. All models
-are open-weight. The embodied failure taxonomy is rule-based and is being checked by hand.
+are open-weight. The embodied failure taxonomy is keyword-based and unvalidated.
 
 \section{Conclusion}
-Telling plans from facts is easy for current LLMs in isolation and unreliable in the middle of coordination.
-A small speech-act-aware belief layer, a parser plus a handful of rules, removes most unwarranted and stale
-belief updates across \PanelN{} model configurations and improves closed-loop success in a controlled
-environment, and counterfactual replays show that these corrections are causal. In embodied collaboration
-the same failures are common, but better beliefs are not enough: future work should couple belief tracking
-with the ability to recover, by renegotiating or taking over a partner's unfinished commitment.
+A speech-act-aware belief layer raises task success over raw history in a controlled simulator and nearly removes
+plan-as-fact errors on tersely worded plans. Much of that benefit can be had from planning advice alone, the result
+depends on how unverified reports are scored, and it does not transfer to PARTNR-Dialog. Future work should separate
+act typing from advice in the method itself, and test agents that can renegotiate or take over unfinished work.
 
 \section*{Division of Work}
-\textcolor{red}{[Drafted from the proposal's planned roles; TEAM TO CONFIRM before submission.]}
-Rajdeep Mukherjee: experimental design, planner integration, model runs on the GPU cluster, PARTNR-Dialog
-reconstruction and Stage 2 experiments, analysis. Haebin Shin: rubric, scenario variants, parser and
-prompting baselines; annotator. Wonje Jeung: belief tracker, update rules, EVU baselines, ablations;
-annotator. Lening (Nick) Cui: simulator, metrics, PARTNR setup; an independent second Stage 1 environment
-whose design informed the rubric-free family gold, the oracle condition and the guidance-matched ablation.
+\textcolor{red}{[TEAM: these are the PLANNED roles from the proposal. Replace with what each person actually did.]}
+Rajdeep Mukherjee: experimental design, planner integration, model runs. Haebin Shin: rubric, variants, parser and
+prompting baselines; annotation. Wonje Jeung: belief tracker, update rules, EVU baseline, ablations; annotation.
+Lening (Nick) Cui: simulator, metrics, PARTNR setup; an independent second Stage 1 environment.
 
 \section*{Use of AI Assistants}
-\textcolor{red}{[TEAM TO CONFIRM wording.]} We used an AI coding assistant (Claude Code) to help implement
-the simulator, experiment and analysis scripts, and to draft text; all design decisions, results and
-claims were checked by the authors.
+\textcolor{red}{[TEAM: check and edit so this is accurate.]} An AI coding assistant (Claude Code) wrote most of the
+code, ran and analyzed most experiments, and drafted this report and the slides under the team's direction.
 
 \section*{Code}
 \url{https://github.com/rajdeeepm/Dont-Turn-Plans-Into-Facts}

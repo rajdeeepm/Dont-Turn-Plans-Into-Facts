@@ -2,14 +2,22 @@
 \toprule
 Model & Intervention & failures & rescue & harm & net $\Delta$ succ. \\
 \midrule
-Qwen3.5-9B & do(belief = gold) & 410 & 56.8 & 7.9 & +9.4 \\
-Qwen3.5-9B & do(belief = parsed) & 410 & 56.3 & 8.1 & +9.1 \\
+Qwen3.5-9B & typed summary (gold acts) & 410 & 56.8 & 7.9 & +9.4 \\
+Qwen3.5-9B & typed summary (parsed acts) & 410 & 56.3 & 8.1 & +9.1 \\
+Qwen3.5-9B & advice only, no act types & 410 & 48.0 & 3.5 & +10.3 \\
+Qwen3.5-9B & untyped memory, no advice & 410 & 22.9 & 6.9 & +1.0 \\
+Qwen3.5-9B & EVU prompt & 410 & 56.6 & 2.1 & +13.5 \\
+Qwen3.5-9B & speech-act prompt & 410 & 36.1 & 6.7 & +4.7 \\
 Qwen3.5-9B & do(world state shown) & 410 & 48.0 & 9.0 & +6.2 \\
 Qwen3.5-9B & do(action = verify first) & 410 & 22.7 & 2.2 & +4.4 \\
 Qwen3.5-9B & raw re-run (noise) & 410 & 6.3 & 1.7 & +0.5 \\
 \midrule
-Gemma-4-12B & do(belief = gold) & 179 & 78.8 & 4.8 & +4.9 \\
-Gemma-4-12B & do(belief = parsed) & 179 & 79.3 & 4.9 & +4.9 \\
+Gemma-4-12B & typed summary (gold acts) & 179 & 78.8 & 4.8 & +4.9 \\
+Gemma-4-12B & typed summary (parsed acts) & 179 & 79.3 & 4.9 & +4.9 \\
+Gemma-4-12B & advice only, no act types & 179 & 51.4 & 3.2 & +3.2 \\
+Gemma-4-12B & untyped memory, no advice & 179 & 21.2 & 5.1 & -2.0 \\
+Gemma-4-12B & EVU prompt & 179 & 53.1 & 3.0 & +3.5 \\
+Gemma-4-12B & speech-act prompt & 179 & 62.0 & 4.0 & +3.7 \\
 Gemma-4-12B & do(world state shown) & 179 & 84.9 & 2.4 & +7.8 \\
 Gemma-4-12B & do(action = verify first) & 179 & 40.8 & 2.4 & +2.7 \\
 Gemma-4-12B & raw re-run (noise) & 179 & 5.6 & 0.7 & +0.1 \\

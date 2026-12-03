@@ -1,0 +1,224 @@
+<title>Failure Mode Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: episode queue on the left, one failed episode at a time on the right; stacks on phones. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #14171c; --ink-2: #4f5663; --line: #dde1e7;
+  --accent: #1f6feb; --accent-ink: #ffffff; --accent-soft: #e4eefc;
+  --msg: #fff5e0; --msg-line: #e0a63a; --done: #1a7f4b; --done-soft: #ddf2e6; --warn: #9a5b00; --bad: #b42318;
+  --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111418; --panel: #191d23; --ink: #e8ebf0; --ink-2: #a3abb8; --line: #2c323b;
+  --accent: #5b9dff; --accent-ink: #0b1220; --accent-soft: #1d2a3f;
+  --msg: #2d2516; --msg-line: #d49a2a; --done: #4cc38a; --done-soft: #17301f; --warn: #e0a64a; --bad: #f97066; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111418; --panel: #191d23; --ink: #e8ebf0; --ink-2: #a3abb8; --line: #2c323b;
+  --accent: #5b9dff; --accent-ink: #0b1220; --accent-soft: #1d2a3f;
+  --msg: #2d2516; --msg-line: #d49a2a; --done: #4cc38a; --done-soft: #17301f; --warn: #e0a64a; --bad: #f97066; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 40px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; }
+h1 { font-size: 1.35rem; } h2 { font-size: 1.05rem; } h3 { font-size: .95rem; }
+.top { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; max-width: 1280px; margin: 0 auto 16px; }
+.who { color: var(--ink-2); font-size: .9rem; }
+.progress { display: flex; align-items: center; gap: 10px; min-width: 220px; flex: 1 1 260px; max-width: 420px; }
+.bar { flex: 1; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--done); transition: width .3s; }
+.count { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: .9rem; white-space: nowrap; }
+.wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; max-width: 1280px; margin: 0 auto; }
+@media (max-width: 760px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
+.queue { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; max-height: 80vh; overflow: auto; }
+.queue h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin: 4px 6px 8px; }
+.qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; }
+.qgrid button { font: 600 .78rem var(--f-mono); padding: 6px 0; border-radius: 6px; border: 1px solid var(--line);
+  background: transparent; color: var(--ink-2); cursor: pointer; font-variant-numeric: tabular-nums; }
+.qgrid button.done { background: var(--done-soft); color: var(--done); border-color: transparent; }
+.qgrid button.cur { outline: 2px solid var(--accent); outline-offset: 1px; color: var(--ink); }
+.work { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0;
+  display: flex; flex-direction: column; gap: 16px; }
+.head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+.status { font-size: .85rem; color: var(--ink-2); } .status.ok { color: var(--done); }
+.task { margin: 0; } .task strong { font-family: var(--f-display); }
+.outcome { display: inline-block; font-size: .85rem; padding: 3px 10px; border-radius: 999px; background: var(--msg); border: 1px solid var(--msg-line); }
+.agents { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 980px) { .agents { grid-template-columns: minmax(0, 1fr); } }
+.agent { border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.agent .meta { color: var(--ink-2); font-size: .82rem; }
+.doneq { background: var(--msg); border-left: 3px solid var(--msg-line); padding: 8px 10px; border-radius: 6px; font-size: .88rem; }
+.steps { list-style: none; margin: 0; padding: 0; font-size: .84rem; display: flex; flex-direction: column; gap: 6px; }
+.steps li { border-top: 1px solid var(--line); padding-top: 6px; }
+.steps .act { font-family: var(--f-mono); font-size: .8rem; overflow-wrap: anywhere; }
+.steps .fail { color: var(--bad); font-weight: 700; }
+.steps .th { color: var(--ink-2); }
+fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+legend { font-weight: 700; margin-bottom: 6px; padding: 0; }
+.opts { display: flex; flex-direction: column; gap: 6px; }
+.opt { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.opt input { margin-top: 4px; }
+.opt.sel { border-color: var(--accent); background: var(--accent-soft); }
+textarea { width: 100%; min-height: 52px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { font: 600 .9rem var(--f-body); border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--ink); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn:focus-visible, .qgrid button:focus-visible, .opt input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+details { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; background: var(--panel); max-width: 1280px; margin: 0 auto 16px; }
+summary { cursor: pointer; font-weight: 700; }
+details ul { margin: 8px 0 0; padding-left: 20px; } details li { margin: 4px 0; max-width: 80ch; }
+.notice { max-width: 1280px; margin: 0 auto 16px; padding: 10px 14px; border-radius: 8px; background: var(--accent-soft); }
+@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
+</style>
+
+<div class="top">
+  <div>
+    <h1>Failure Mode Review</h1>
+    <div class="who" id="who">Connecting to the shared label store…</div>
+  </div>
+  <div class="progress"><div class="bar"><i id="bar"></i></div><span class="count" id="count">0 / 0 reviewed</span></div>
+</div>
+<div class="notice" id="notice" hidden></div>
+<details open>
+  <summary>How to review</summary>
+  <ul>
+    <li>Each item is a <strong>failed</strong> PARTNR-Dialog episode: two household robots split a task by talking, then act. You see the task, how it ended, and each robot's final reasoning and actions.</li>
+    <li>Pick the <strong>main reason</strong> the episode failed. If several apply, choose the one that best explains why the task was left incomplete.</li>
+    <li><em>Partner said they would</em>: a robot stopped (or skipped part of the task) because its partner had said it would do it, without checking. <em>Own wrong belief</em>: a robot stopped thinking its own part was done when it was not, or misjudged the task.</li>
+    <li><em>Waited for partner</em>: a robot kept waiting on its partner's plan until the budget ran out. <em>Same action kept failing</em>: a robot repeated an action that kept failing. <em>Argued with feedback</em>: a robot kept responding to system messages instead of making progress.</li>
+  </ul>
+</details>
+<div class="wrap">
+  <nav class="queue" aria-label="Episodes"><h2>Episodes</h2><div class="qgrid" id="queue"></div></nav>
+  <main class="work" id="work"><p class="status">Loading episodes…</p></main>
+</div>
+
+<script>
+const CATS = [
+  ["plan_as_fact_done", "Stopped because the partner said they would do it"],
+  ["own_false_done", "Stopped on its own wrong belief that the task (or its part) was done"],
+  ["wait_loop", "Waited for the partner's plan until the budget ran out"],
+  ["failing_action_loop", "The same action kept failing"],
+  ["feedback_loop", "Kept arguing with feedback or system messages"],
+  ["other_cap", "Ran out of budget searching or replanning (other)"],
+  ["unclear", "Unclear from what is shown"],
+];
+let ITEMS = [];
+const state = { idx: 0, labels: {}, col: null, parent: null, canWrite: true, pending: {}, dirty: {} };
+const $ = (id) => document.getElementById(id);
+const isDone = (it) => !!state.labels[it.id] && CATS.some(([k]) => k === state.labels[it.id].category);
+const current = () => state.labels[ITEMS[state.idx].id] || { category: "", notes: "" };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+function renderProgress() {
+  const n = ITEMS.filter(isDone).length;
+  $("count").textContent = `${n} / ${ITEMS.length} reviewed`;
+  $("bar").style.width = `${ITEMS.length ? (100 * n / ITEMS.length) : 0}%`;
+}
+function renderQueue() {
+  const q = $("queue"); q.textContent = "";
+  ITEMS.forEach((it, i) => {
+    const b = el("button", (isDone(it) ? "done" : "") + (i === state.idx ? " cur" : ""), it.id.slice(1));
+    b.type = "button"; b.setAttribute("aria-label", `Episode ${it.id.slice(1)}${isDone(it) ? ", reviewed" : ""}`);
+    b.addEventListener("click", () => go(i)); q.appendChild(b);
+  });
+}
+function update(patch, rerender) {
+  const it = ITEMS[state.idx]; const next = { ...current(), ...patch };
+  state.labels[it.id] = next; renderProgress(); renderQueue(); save(it.id, next);
+  if (rerender) render();
+}
+function save(id, body) {
+  if (!state.col || !state.canWrite) return;
+  clearTimeout(state.pending[id]); state.dirty[id] = true; setStatus("Saving…");
+  state.pending[id] = setTimeout(async () => {
+    try {
+      await state.col.doc(id).set({ category: body.category || "", notes: body.notes || "", updatedAt: Date.now() });
+      delete state.dirty[id];
+      if (!state.parentWritten && state.parent) {
+        state.parentWritten = true;
+        try { await state.parent.set({ reviewer: true, updatedAt: Date.now() }); } catch (e) { state.parentWritten = false; }
+      }
+      setStatus("Saved", true);
+    } catch (e) {
+      if (e && (e.code === "invalid_argument" || e.code === "permission_denied")) { state.canWrite = false; notice("Your access level can read these episodes but not save. Ask the owner for Contributor access."); render(); }
+      else setStatus("Not saved. Check your connection and change your answer to retry.");
+    }
+  }, 350);
+}
+function setStatus(text, ok) { const s = $("status"); if (s) { s.textContent = text; s.className = "status" + (ok ? " ok" : ""); } }
+function notice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; }
+
+function render() {
+  const it = ITEMS[state.idx]; if (!it) return;
+  const lab = current(); const w = $("work"); w.textContent = "";
+  const head = el("div", "head");
+  head.append(el("h2", null, `Episode ${it.id.slice(1)} of ${ITEMS.length}`));
+  const st = el("span", "status" + (isDone(it) ? " ok" : ""), isDone(it) ? "Reviewed" : "Not reviewed yet"); st.id = "status";
+  head.append(st);
+  const task = el("p", "task"); task.append(el("strong", null, "Task: "), document.createTextNode(it.task || "(not shown)"));
+  const oc = el("span", "outcome", `Ended: ${it.outcome}`);
+  const agents = el("div", "agents");
+  it.agents.forEach((a) => {
+    const box = el("section", "agent");
+    box.append(el("h3", null, a.agent), el("div", "meta", `${a.n_steps} decisions in total; last ${a.tail.length} shown`));
+    a.done.forEach((d) => { const q = el("div", "doneq"); q.append(el("strong", null, "Why it called Done: "), document.createTextNode(d)); box.append(q); });
+    const ol = el("ol", "steps");
+    a.tail.forEach((s) => {
+      const li = el("li");
+      const act = el("div", "act", s.action); if (!s.ok) act.append(el("span", "fail", "  (failed)"));
+      li.append(act, el("div", "th", s.thought)); ol.append(li);
+    });
+    box.append(ol); agents.append(box);
+  });
+  const fs = el("fieldset"); fs.append(el("legend", null, "Main reason the episode failed"));
+  const opts = el("div", "opts");
+  CATS.forEach(([k, label]) => {
+    const row = el("label", "opt" + (lab.category === k ? " sel" : ""));
+    const r = document.createElement("input"); r.type = "radio"; r.name = "cat"; r.id = `cat-${k}`; r.value = k;
+    r.checked = lab.category === k; r.disabled = !state.canWrite; r.addEventListener("change", () => update({ category: k }, true));
+    row.htmlFor = r.id; row.append(r, el("span", null, label)); opts.append(row);
+  });
+  fs.append(opts);
+  const nf = el("fieldset"); nf.append(el("legend", null, "Notes (optional)"));
+  const ta = document.createElement("textarea"); ta.id = "notes"; ta.value = lab.notes || ""; ta.disabled = !state.canWrite;
+  ta.placeholder = "Anything ambiguous about this episode"; ta.addEventListener("input", () => update({ notes: ta.value })); nf.append(ta);
+  const nav = el("div", "nav");
+  const prev = el("button", "btn", "Previous"); prev.type = "button"; prev.disabled = state.idx === 0; prev.addEventListener("click", () => go(state.idx - 1));
+  const nextB = el("button", "btn primary", "Next unreviewed episode"); nextB.type = "button";
+  nextB.addEventListener("click", () => {
+    const j = ITEMS.findIndex((x, i) => i > state.idx && !isDone(x)); const k = j >= 0 ? j : ITEMS.findIndex((x) => !isDone(x));
+    if (k >= 0) go(k); else setStatus("All episodes are reviewed. Thank you!", true);
+  });
+  nav.append(prev, nextB);
+  w.append(head, task, oc, agents, fs, nf, nav);
+}
+function go(i) { state.idx = Math.max(0, Math.min(ITEMS.length - 1, i)); render(); renderQueue(); try { localStorage.setItem("p2f-tax-idx", String(state.idx)); } catch (e) {} window.scrollTo({ top: 0 }); }
+
+async function start() {
+  try { ITEMS = await (await fetch("items.json")).json(); } catch (e) { $("work").innerHTML = '<p class="status">Could not load the episodes. Reload the page.</p>'; return; }
+  try { const v = parseInt(localStorage.getItem("p2f-tax-idx") || "0", 10); if (!Number.isNaN(v) && v < ITEMS.length) state.idx = v; } catch (e) {}
+  render(); renderQueue(); renderProgress();
+  const timer = setTimeout(() => { $("who").textContent = "The label store did not answer. Your answers will not be saved; reload to try again."; }, 10000);
+  const [db, user] = await Promise.all([window.claude?.use?.("db") ?? null, window.claude?.use?.("user") ?? null]);
+  if (!db || !user) { clearTimeout(timer); state.canWrite = false; $("who").textContent = "Read-only: sign in to claude.ai to save reviews."; render(); return; }
+  const uid = await user.id();
+  if (!uid) { clearTimeout(timer); state.canWrite = false; $("who").textContent = "Read-only: this view has no reviewer identity."; render(); return; }
+  const me = await user.me();
+  $("who").textContent = `Reviewing as ${me.name || "you"} · your answers are private to you and the project owner`;
+  if ((await user.can("data.write")) === false) { state.canWrite = false; notice("Your access level can read these episodes but not save. Ask the owner for Contributor access."); }
+  state.col = db.collection(`labels/${uid}/items`); state.parent = db.doc(`labels/${uid}`);
+  state.col.onSnapshot((snap) => {
+    clearTimeout(timer);
+    snap.docs.forEach((d) => { const b = d.data(); if (b && !state.dirty[d.id]) state.labels[d.id] = { category: b.category || "", notes: b.notes || "" }; });
+    renderProgress(); renderQueue();
+    const a = document.activeElement; if (!a || a.tagName !== "TEXTAREA") render();
+  }, () => { clearTimeout(timer); setStatus("Lost connection to the label store. Reload the page."); });
+  render();
+}
+start();
+</script>

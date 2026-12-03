@@ -87,7 +87,7 @@ def load() -> pd.DataFrame:
             if not rec or not base:
                 continue
             df = probe_frame(base, V)
-            df = df[df.plan_as_fact.notna()].copy()
+            df = df[df.plan_as_fact.notna() & (df.split == "test")].copy()  # never dev items
             df["recognized"] = df.variant.map(rec)
             df = df[df.recognized.notna()]
             df["set"], df["run"], df["short"] = name, f.parent.name, short_of(f.parent.name)
@@ -127,6 +127,13 @@ def main() -> None:
         print(f"{cond}: {len(err)} plan-as-fact errors over {d.run.nunique()} runs; "
               f"{100 * share[0]:.1f}% [{100 * share[1]:.1f}, {100 * share[2]:.1f}] on items the same model typed "
               f"correctly; P(plan-as-fact | recognized) = {100 * rec[0]:.1f}% [{100 * rec[1]:.1f}, {100 * rec[2]:.1f}]")
+    # the share above is only meaningful next to its base rate: most items are recognized, so most errors fall there
+    raw = df[df.condition == "raw_history"]
+    mac["DisBaseRecog"] = f"{100 * raw.recognized.astype(bool).mean():.1f}"
+    mac["DisPafUnrecog"] = f"{100 * raw[raw.recognized == False].plan_as_fact.mean():.1f}"  # noqa: E712
+    for st, k in (("main", "Low"), ("high", "High")):
+        q = raw[(raw.set == st) & (raw.run == "qwen35_9b")]
+        mac[f"DisQwenLoad{k}"] = f"{100 * q.plan_as_fact.mean():.1f}"
     mac["DisRecogRate"] = f"{100 * df.drop_duplicates(['run', 'set', 'variant']).recognized.mean():.1f}"
 
     # per-model table on the panel set, raw history
