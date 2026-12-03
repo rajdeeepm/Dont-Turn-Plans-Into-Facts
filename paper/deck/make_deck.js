@@ -273,25 +273,28 @@ async function icon(Comp, color, size = 256) {
     "Gemma -0.1 to +3.4. Against EVU: Qwen -6.8 to -2.0, Gemma -0.3 to +2.9. With thinking on (300 episodes, Qwen), " +
     "plain history gets 90.0% and the layer 99.7%.");
 
-  // ================================================================ thinking on (300 test episodes per condition)
-  s = content("Thinking on: our layer beats all six baselines", "Results");
-  const lt = ["Memory, no labels or advice", "Plain history", "Tagged memory", "Cooperation rules", "EVU prompt", "Speech-act prompt", "Our layer"];
+  // ================================================================ thinking on (results/thinking_full.md)
+  s = content("With thinking on, our layer beats every method", "Results");
+  const lt = ["Plain history", "EVU prompt", "Speech-act prompt", "Advice, no labels", "Our layer"];
   s.addChart(pres.ChartType.bar, [
-    { name: "Qwen3.5-9B", labels: lt, values: [90.0, 90.0, 90.3, 90.7, 91.3, 92.3, 99.7] },
-    { name: "Gemma-4-12B", labels: lt, values: [89.7, 90.7, 90.3, 90.7, 90.7, 96.0, 100] },
+    { name: "Qwen3.5-9B", labels: lt, values: [92.7, 93.2, 94.4, 98.7, 99.5] },
+    { name: "Gemma-4-12B", labels: lt, values: [91.1, 91.7, 95.3, 99.1, 99.8] },
   ], axis({ x: 0.6, y: 1.4, w: 7.8, h: 5.5, barDir: "bar", barGrouping: "clustered", chartColors: [H.dk2, H.accent2],
     showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: 0, valAxisMaxVal: 110,
     showLegend: true, legendPos: "b", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: H.dk1,
-    catAxisOrientation: "maxMin", showTitle: true, title: "Task success (%), 300 test episodes per method" }));
+    catAxisOrientation: "maxMin", showTitle: true, title: "Task success (%), 1,540 test episodes, two runs each" }));
   txt(s, [
-    { text: "99.7% on Qwen and 100% on Gemma.", options: { bold: true, breakLine: true, color: C.text2 } },
+    { text: "99.5% on Qwen and 99.8% on Gemma.", options: { bold: true, breakLine: true, color: C.text2 } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "+7.3 to +9.7 over every other method on Qwen, +4.0 to +10.3 on Gemma. All reliable.", options: { breakLine: true } },
+    { text: "It beats plain history by 6.9 (Qwen) and 8.7 (Gemma) points.", options: { breakLine: true } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "Not tested yet with thinking on: advice without labels.", options: { color: C.accent3 } },
+    { text: "Labels beat the same advice without labels by 0.8 and 0.7. Small but reliable.", options: { breakLine: true } },
+    { text: " ", options: { breakLine: true, fontSize: 6 } },
+    { text: "Most of the gain comes from the advice.", options: { color: C.accent3 } },
   ], { x: 8.8, y: 1.6, w: 3.9, h: 4.6, fontSize: 16 });
-  s.addNotes("300 of the 1,540 test episodes, one run each. The advice-only comparison tied our layer with thinking off, so it " +
-    "is the key missing check here.");
+  s.addNotes("We wrote the plan before seeing results. 95% ranges for our layer minus advice: Qwen +0.3 to +1.3, Gemma +0.3 to " +
+    "+1.1. On the 1,240 episodes not used in November: +0.8 on both. Gemma also beats tagged memory (91.9), cooperation rules " +
+    "(91.4) and memory only (91.1). Scores are near 100%, so differences are small.");
 
   // ================================================================ 10. PARTNR
   pres.addSection({ title: "Embodied" });
@@ -336,7 +339,7 @@ async function icon(Comp, color, size = 256) {
   pres.addSection({ title: "Conclusion" });
   s = content("What we learned", "Conclusion");
   [["Recognizing helps, but is not enough", "Some models recognize every plan and still treat plans as done up to 11.8% of the time.", ic.talk, H.accent2],
-   ["Labels give more accurate beliefs than advice alone", "With thinking on, our layer beat all six methods we compared. With thinking off, advice alone tied it and EVU won on Qwen.", ic.flask, H.dk2],
+   ["Labels give more accurate beliefs than advice alone", "With thinking on, our layer beat every method, and labels beat advice by a little. With thinking off, EVU won on Qwen.", ic.flask, H.dk2],
    ["Test the same method you built", "A simplified version lowered robot success by 2.9 points. The full method is not tested there yet.", ic.redo, H.accent1],
   ].forEach(([t, d, img, col], i) => {
     const y = 1.6 + i * 1.55;

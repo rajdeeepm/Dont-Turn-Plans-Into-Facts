@@ -5,7 +5,7 @@ Full tables, wins and losses: `results/verified_numbers.md` (made by `scripts/ch
 ## Strongest results
 | Result | Numbers | Know this too |
 |---|---|---|
-| **Thinking on: we beat all 6 compared methods** | Qwen 99.7% (best other 92.3, plain 90.0). Gemma 100% (best other 96.0, plain 90.7) | 300 test episodes, one run. **Advice-only not tested here yet** |
+| **Thinking on: we beat every method fully compared** (`results/thinking_full.md`; plan written first) | Qwen 99.5 (advice 98.7, speech-act 94.4, EVU 93.2, plain 92.7). Gemma 99.8 (99.1, 95.3, 91.7, 91.1). All 1,540 test episodes, two runs | Labels add +0.8 [0.3, 1.3] and +0.7 [0.3, 1.1] over advice: small, near the ceiling. Most of the gain is advice. Three extra baselines are done for Gemma only |
 | **Labels beat the same advice without labels on belief accuracy** | +4.3, +3.9 (Qwen normal, busy); +8.4, +10.5 (Gemma). Second scoring: +11 to +19 | EVU is higher on the original scoring in all four settings |
 | **Almost no belief without evidence** | at most 0.1% in 8 settings; plain 0.5-5.7% | We answer "unknown" more, so we miss more true reports (5-7%) |
 | **Success beats plain history** | Qwen 73.4 to 82.5; Gemma 88.4 to 93.2. Rerun noise about 0.5 | Advice-only ties us; EVU beats us on Qwen (86.9) |

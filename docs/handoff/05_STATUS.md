@@ -8,9 +8,8 @@ Simulator study, 29-model panel, natural wording, thinking (300 episodes), track
 check, corrected report and slides.
 
 ## Next, in order
-1. **Thinking on, advice-only control** (both models), then all 1,540 test episodes. Most important missing test. It may
-   strengthen or weaken our top claim. Report it either way. Needs one GPU.
-2. **Full method on the robots** (`07_FULL_ROBOT_PLAN.md`): code ready, runs wait for free GPUs.
+1. **Thinking-on test:** main part DONE (Dec 3). Three extra Qwen baselines are finishing.
+2. **Full method on the robots** (`07_FULL_ROBOT_PLAN.md`): scored runs started Dec 3, 9:07 AM on dl23 GPUs 5 and 7.
 3. **Label 296 real messages** (two people, ids `m001`-`m296`). Rajdeep shares the page.
 4. **Check 100 failure labels** by hand (blind). Rajdeep shares the page. Scoring script not written yet.
 5. **Team writes Division of Work** and checks the AI-use statement (red text in the report).

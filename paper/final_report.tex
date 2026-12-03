@@ -50,8 +50,9 @@ plan (\DisBaseRecog\% of items) yet some still treat it as done: \DisRawPafRecog
 up to 11.8\% for one model that recognizes every plan. A layer that types each message and updates a belief
 state with fixed rules raises closed-loop success over raw history (Qwen3.5-9B \RSuccessRawQwen\%
 $\rightarrow$ \RSuccessOursQwen\%, Gemma-4-12B \RSuccessRawGemma\% $\rightarrow$ \RSuccessOursGemma\%). With
-reasoning mode on, the layer reaches 99.7\% (Qwen) and 100\% (Gemma) on 300 test episodes and beats all six
-compared methods. Act labels also make beliefs more accurate than the same planning advice without labels ($+3.9$ to
+reasoning mode on, on all 1,540 test episodes and two runs each, the layer succeeds on 99.5\% (Qwen) and 99.8\% (Gemma)
+and beats plain history, an EVU prompt, a speech-act prompt, and the same advice without labels (by 0.8 and 0.7 points).
+Act labels also make beliefs more accurate than the same planning advice without labels ($+3.9$ to
 $+10.5$ points). With reasoning off, however, that advice alone ties the layer on task success, and an EVU prompt does
 better on Qwen (\RSuccessEvuQwen\%). On the embodied PARTNR-Dialog benchmark a simplified version of the layer lowers success by 2.9 points
 pooled over eight planners (\PdLadderPooled{}), and checking partner commitments at decision time does not
@@ -278,16 +279,18 @@ answer ``unknown'' too often. Across eight test settings (two models, two loads,
 layer makes unsupported updates on at most 0.1\% of probes, against 0.5--5.7\% for raw history. The cost is more
 ``unknown'' answers: under the original rubric the EVU prompt is more accurate in all four template-wording settings.
 
-\paragraph{Reasoning mode.} With reasoning on (300 test episodes per condition, one run each) the layer succeeds on
-99.7\% of episodes with Qwen and 100\% with Gemma. It beats every compared method: by $+7.3$ (speech-act prompt) to
-$+9.7$ points on Qwen and $+4.0$ to $+10.3$ on Gemma, all with intervals above zero. Advice without act labels has not
-been run in this mode, so we cannot yet say how much of this gain comes from typing.
+\paragraph{Reasoning mode.} We wrote the analysis plan before this test. With reasoning on, over all 1,540 test episodes
+and two runs each, success is 99.5\% for the layer on Qwen, against 98.7\% for advice without labels, 94.4\% for the
+speech-act prompt, 93.2\% for EVU and 92.7\% for raw history. On Gemma it is 99.8\%, against 99.1\%, 95.3\%, 91.7\% and
+91.1\%. The layer beats every one of these on both models. Labels add $+0.8$ [$+0.3$, $+1.3$] points over the same advice on
+Qwen and $+0.7$ [$+0.3$, $+1.1$] on Gemma, and $+0.8$ on both for the 1,240 episodes not used in our earlier 300-episode
+run. This is small because success is close to 100\%; most of the gain over raw history comes from the advice.
 
 \paragraph{Closed-loop behavior.} In rollouts (Table~\ref{tab:rollouts}) the layer raises success over raw
 history (Qwen \RSuccessRawQwen\% $\rightarrow$ \RSuccessOursQwen\%, paired \RDiffSuccessQwen; Gemma
 \RSuccessRawGemma\% $\rightarrow$ \RSuccessOursGemma\%, paired \RDiffSuccessGemma) and halves premature
 ``done'' (Qwen \RFalsedoneRawQwen\% $\rightarrow$ \RFalsedoneOursQwen\%). With reasoning mode on, success
-reaches \ThSuccessOursQwenOn\% (raw \ThSuccessRawQwenOn\%; 300 episodes per condition).
+reaches 99.5\% (raw 92.7\%; see above).
 Two comparisons limit the claim. Against advice without act types, the layer's success differs by $-1.2$ points
 [$-4.0$, $+1.6$] on Qwen and $+1.7$ [$-0.1$, $+3.4$] on Gemma: no reliable difference on either model. The EVU
 prompt beats the layer on Qwen (\RSuccessEvuQwen\%; $-4.4$ [$-6.8$, $-2.0$]) and is close on Gemma. The layer
