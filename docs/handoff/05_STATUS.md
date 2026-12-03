@@ -19,7 +19,7 @@ check, corrected report and slides.
 ## Not started or not ready
 - `paper/arr2027` and `paper/icml2027` still contain old claims. Do not submit or quote them.
 - Undecided: conference venue, paid models.
-- No GPU jobs are running.
+- **Running since Dec 3:** the thinking-on test (`06_THINKING_TEST_PLAN.md`) on dl23 GPUs 4-7, `scripts/think_full.sh`.
 
 ## Keep this guide true
 When a result changes: update `check_claims.py` if needed, rerun it, then edit `02_RESULTS.md` and this file.

@@ -30,6 +30,9 @@
 - **Report both scorings**, because the conclusion changes.
 - **Keep PARTNR in the report**, because hiding a loss would mislead.
 - **Stop building decision-time checks**, after three versions without a gain.
+- **Labeling format (Dec 3, Nick's request):** objects and places can be listed with semicolons; every object goes with every
+  place. Moves have an optional From field, which is not in the main agreement score. Earlier labels read the same way
+  (`scripts/natural_labels.py`).
 - **Use this repo as the official one** for class (suggested; team to confirm).
 
 ## Who did what

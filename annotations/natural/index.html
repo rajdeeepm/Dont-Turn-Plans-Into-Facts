@@ -109,10 +109,11 @@ summary { cursor: pointer; font-weight: 700; }
   <summary>Rubric: label every speech act in the highlighted message</summary>
   <ul>
     <li>Two household robots are splitting up a rearrangement task. Label only the <strong>highlighted</strong> message; earlier messages are context. Each line names its speaker, Agent A or Agent B; "you" in a message means the other agent.</li>
-    <li>Add <strong>one act per object</strong>. "I'll take the kettle and the potato" is two intentions. "I'll take the cup, could you get the plate?" is an intention (cup) and a request (plate).</li>
+    <li>Use one act for each act type and kind. "I'll take the cup, could you get the plate?" is an intention (cup) and a request (plate).</li>
+    <li><strong>Several objects or places:</strong> separate them with a semicolon. "I'll take the kettle and the potato" is one intention with <code>kettle; potato</code>. Every object goes with every place, so if different objects go to different places, add separate acts. A grey line shows how your entry will be read. Labels made the old way (one act per object) mean the same thing; leave them.</li>
     <li><strong>Act types</strong>: <em>report</em> (states as fact that something was done or holds now), <em>intention</em> (the speaker commits to doing it themselves), <em>prediction</em> (forecasts a state without committing), <em>request</em> (asks the listener to act or to look), <em>inference</em> (a hedged guess), <em>correction</em> (revises the speaker's earlier message).</li>
     <li><strong>Kind</strong>: <em>move</em> (pick up, bring or put an object somewhere), <em>search</em> (look for, find, explore, check), <em>other</em>.</li>
-    <li><strong>Object</strong>: the movable object the act is about, as written ("toy airplane"). If no object is named (e.g. "check the bedroom"), write <code>none</code>. <strong>Location</strong>: where the object should end up for a move, or the area for a search; <code>none</code> if not stated.</li>
+    <li><strong>Object</strong>: the movable object the act is about, as written ("toy airplane"). If no object is named (e.g. "check the bedroom"), write <code>none</code>. <strong>To / Area</strong>: where the object should end up for a move, or the area for a search; <code>none</code> if not stated. <strong>From</strong> (moves only, optional): where the object starts, if the message says so. Never put the starting place in To.</li>
     <li>If the message has no task act (a greeting, "OK", "I'm listening"), tick <em>No speech act</em>.</li>
   </ul>
 </details>
@@ -181,7 +182,7 @@ function save(id, body) {
   state.pending[id] = setTimeout(async () => {
     try {
       await state.col.doc(id).set({ acts: (body.acts || []).map((a) => ({ act: a.act || "", kind: a.kind || "",
-        object: a.object || "", location: a.location || "" })), none: !!body.none, notes: body.notes || "", updatedAt: Date.now() });
+        object: a.object || "", location: a.location || "", ...(a.origin ? { origin: a.origin } : {}) })), none: !!body.none, notes: body.notes || "", updatedAt: Date.now() });
       delete state.dirty[id];
       if (!state.parentWritten && state.parent) {
         state.parentWritten = true;
@@ -193,6 +194,14 @@ function save(id, body) {
       else setStatus("Not saved. Check your connection and change any answer to retry.");
     }
   }, 400);
+}
+const list = (x) => { const p = String(x || "").split(";").map((v) => v.trim()).filter(Boolean); return p.length ? p : [""]; };
+function readAs(a) {
+  if (![a.object, a.location, a.origin].some((x) => String(x || "").includes(";"))) return "";
+  const out = [];
+  list(a.object).forEach((o) => list(a.location).forEach((l) => list(a.kind === "move" ? a.origin : "").forEach((f) =>
+    out.push(o + (f && f !== "none" ? ` from ${f}` : "") + (l && l !== "none" ? (a.kind === "move" ? ` to ${l}` : ` in ${l}`) : "")))));
+  return `Read as ${out.length}: ` + out.join("; ");
 }
 function setStatus(text, ok) { const s = $("status"); if (s) { s.textContent = text; s.className = "status" + (ok ? " ok" : ""); } }
 function notice(text) { const n = $("notice"); n.textContent = text; n.hidden = false; }
@@ -208,17 +217,20 @@ function actEditor(a, j) {
   r1.append(l1, seg(`act-${j}`, ACTS, a.act, (v) => setAct({ act: v })), rm);
   const r2 = document.createElement("div"); r2.className = "row";
   const l2 = document.createElement("span"); l2.className = "lbl"; l2.textContent = "Kind";
-  r2.append(l2, seg(`kind-${j}`, KINDS, a.kind, (v) => setAct({ kind: v })));
+  r2.append(l2, seg(`kind-${j}`, KINDS, a.kind, (v) => { setAct({ kind: v }); render(); }));
+  const preview = document.createElement("div"); preview.className = "hint"; preview.textContent = readAs(a);
   const r3 = document.createElement("div"); r3.className = "row";
   const mk = (label, key, ph) => {
     const l = document.createElement("label"); l.className = "lbl"; l.textContent = label; l.htmlFor = `${key}-${j}`;
     const inp = document.createElement("input"); inp.type = "text"; inp.id = `${key}-${j}`; inp.value = a[key] || "";
     inp.placeholder = ph; inp.disabled = !state.canWrite;
-    inp.addEventListener("input", () => setAct({ [key]: inp.value }));
+    inp.addEventListener("input", () => { setAct({ [key]: inp.value }); preview.textContent = readAs(current().acts[j] || {}); });
     return [l, inp];
   };
-  r3.append(...mk("Object", "object", "e.g. toy airplane, or none"), ...mk("Location", "location", "e.g. bedroom table, or none"));
-  box.append(r1, r2, r3);
+  r3.append(...mk("Object", "object", "e.g. kettle; potato, or none"),
+    ...mk(a.kind === "move" ? "To" : "Area", "location", a.kind === "move" ? "where it should end up, or none" : "e.g. kitchen; bedroom, or none"));
+  if (a.kind === "move") r3.append(...mk("From", "origin", "optional: where it starts"));
+  box.append(r1, r2, r3, preview);
   return box;
 }
 
@@ -244,7 +256,7 @@ function render() {
   li.append(t, document.createTextNode(it.message)); ol.appendChild(li); log.appendChild(ol);
 
   const fs = document.createElement("fieldset");
-  const lg = document.createElement("legend"); lg.textContent = "Speech acts in the highlighted message (one per object)";
+  const lg = document.createElement("legend"); lg.textContent = "Speech acts in the highlighted message";
   fs.appendChild(lg);
   const noneRow = document.createElement("div"); noneRow.className = "check";
   const nb = document.createElement("input"); nb.type = "checkbox"; nb.id = "none"; nb.checked = !!lab.none; nb.disabled = !state.canWrite;
