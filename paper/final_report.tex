@@ -49,10 +49,11 @@ the speech act, whether the action happened, and what the listener later sees), 
 plan (\DisBaseRecog\% of items) yet some still treat it as done: \DisRawPafRecog\% of recognized items overall,
 up to 11.8\% for one model that recognizes every plan. A layer that types each message and updates a belief
 state with fixed rules raises closed-loop success over raw history (Qwen3.5-9B \RSuccessRawQwen\%
-$\rightarrow$ \RSuccessOursQwen\%, Gemma-4-12B \RSuccessRawGemma\% $\rightarrow$ \RSuccessOursGemma\%). A
-control shows that much of this comes from the planning advice in the layer's summary: advice without act
-types reaches \RSuccessNoTypeGuidedQwen\% and \RSuccessNoTypeGuidedGemma\%, and an EVU prompt does better on
-Qwen (\RSuccessEvuQwen\%). On the embodied PARTNR-Dialog benchmark the layer lowers success by 2.9 points
+$\rightarrow$ \RSuccessOursQwen\%, Gemma-4-12B \RSuccessRawGemma\% $\rightarrow$ \RSuccessOursGemma\%). With
+reasoning mode on, the layer reaches 99.7\% (Qwen) and 100\% (Gemma) on 300 test episodes and beats all six
+compared methods. Act labels also make beliefs more accurate than the same planning advice without labels ($+3.9$ to
+$+10.5$ points). With reasoning off, however, that advice alone ties the layer on task success, and an EVU prompt does
+better on Qwen (\RSuccessEvuQwen\%). On the embodied PARTNR-Dialog benchmark the layer lowers success by 2.9 points
 pooled over eight planners (\PdLadderPooled{}), and checking partner commitments at decision time does not
 help. We report which parts of the idea survive these controls and which do not.
 \end{abstract}
@@ -268,6 +269,19 @@ low load). Same observation, different speech act, different belief.}
 \caption{Family-gold belief error per model configuration, raw history vs.\ typed layer.}
 \label{fig:panel}
 \end{figure}
+
+\paragraph{What act labels add beyond advice.} The cleanest test of typing gives the model the same planning advice
+with and without act labels. On belief probes under the original rubric, labels raise accuracy by $+4.3$ [$+3.1$,
+$+5.5$] and $+3.9$ [$+2.7$, $+4.9$] points on Qwen (low and high load) and $+8.4$ [$+7.5$, $+9.4$] and $+10.5$
+[$+9.3$, $+11.9$] on Gemma; under the family gold the gain is $+11.1$ to $+18.7$. Advice without labels makes agents
+answer ``unknown'' too often. Across eight test settings (two models, two loads, template and paraphrased wording) the
+layer makes unsupported updates on at most 0.1\% of probes, against 0.5--5.7\% for raw history. The cost is more
+``unknown'' answers: under the original rubric the EVU prompt is more accurate in all four template-wording settings.
+
+\paragraph{Reasoning mode.} With reasoning on (300 test episodes per condition, one run each) the layer succeeds on
+99.7\% of episodes with Qwen and 100\% with Gemma. It beats every compared method: by $+7.3$ (speech-act prompt) to
+$+9.7$ points on Qwen and $+4.0$ to $+10.3$ on Gemma, all with intervals above zero. Advice without act labels has not
+been run in this mode, so we cannot yet say how much of this gain comes from typing.
 
 \paragraph{Closed-loop behavior.} In rollouts (Table~\ref{tab:rollouts}) the layer raises success over raw
 history (Qwen \RSuccessRawQwen\% $\rightarrow$ \RSuccessOursQwen\%, paired \RDiffSuccessQwen; Gemma

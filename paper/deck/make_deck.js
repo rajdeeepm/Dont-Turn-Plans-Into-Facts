@@ -227,8 +227,29 @@ async function icon(Comp, color, size = 256) {
   s.addNotes("The two scoring methods differ on unverified reports. The family gold says 'unknown' is right; the original " +
     "rubric says you may believe a partner's report. Our layer answers 'unknown' by design.");
 
+  // ================================================================ labels (test probes, original rubric; notype_guided vs ours)
+  s = content("Labeling messages makes beliefs more accurate", "Results");
+  s.addChart(pres.ChartType.bar, [
+    { name: "Advice, no labels", labels: ["Qwen, normal", "Qwen, busy", "Gemma, normal", "Gemma, busy"], values: [90.5, 90.4, 85.3, 84.1] },
+    { name: "Our layer", labels: ["Qwen, normal", "Qwen, busy", "Gemma, normal", "Gemma, busy"], values: [94.8, 94.3, 93.8, 94.5] },
+  ], axis({ x: 0.6, y: 1.4, w: 7.4, h: 5.4, barDir: "col", barGrouping: "clustered", chartColors: [H.accent1, H.accent2],
+    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: 0, valAxisMaxVal: 100,
+    showLegend: true, legendPos: "b", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: H.dk1, showTitle: true,
+    title: "Belief questions answered correctly (%), original scoring" }));
+  txt(s, [
+    { text: "+3.9 to +10.5 points over the same advice without labels. Reliable in all four settings.", options: { bold: true, breakLine: true, color: C.text2 } },
+    { text: " ", options: { breakLine: true, fontSize: 6 } },
+    { text: "Our layer believes something without evidence at most 0.1% of the time. Plain history: 0.5% to 4.7%.", options: { breakLine: true } },
+    { text: " ", options: { breakLine: true, fontSize: 6 } },
+    { text: "The cost: it says “unknown” more. On this scoring the EVU prompt is higher in all four settings (95.7% to 99.5%), " +
+      "and plain history in three.", options: {} },
+  ], { x: 8.5, y: 1.6, w: 4.2, h: 4.8, fontSize: 16 });
+  s.addNotes("This is the clean test of the labels: same advice, with and without them. Differences with 95% ranges: Qwen +4.3 " +
+    "(3.1 to 5.5) and +3.9 (2.7 to 4.9); Gemma +8.4 (7.5 to 9.4) and +10.5 (9.3 to 11.9). On the second scoring, the gain is " +
+    "+11 to +19. EVU: 97.6, 95.7, 99.5, 97.3. Plain: 95.2, 93.4, 97.5, 97.7. Busy means a history about twice as long.");
+
   // ================================================================ 8. task success
-  s = content("Task success rises over plain history", "Results");
+  s = content("Thinking off: success rises over plain history", "Results");
   s.addChart(pres.ChartType.bar, [
     { name: "Plain history", labels: ["Qwen3.5-9B", "Gemma-4-12B"], values: [73.4, 88.4] },
     { name: "Advice, no labels", labels: ["Qwen3.5-9B", "Gemma-4-12B"], values: [83.6, 91.6] },
@@ -252,26 +273,25 @@ async function icon(Comp, color, size = 256) {
     "Gemma -0.1 to +3.4. Against EVU: Qwen -6.8 to -2.0, Gemma -0.3 to +2.9. With thinking on (300 episodes, Qwen), " +
     "plain history gets 90.0% and the layer 99.7%.");
 
-  // ================================================================ 9. replay
-  s = content("Replaying failed episodes with one change", "Results");
-  const lab9 = ["Just run it again (noise)", "Memory, no labels or advice", "Force a look first", "Show the true state",
-    "Advice, no labels", "EVU prompt", "Our layer"];
+  // ================================================================ thinking on (300 test episodes per condition)
+  s = content("Thinking on: our layer beats all six baselines", "Results");
+  const lt = ["Memory, no labels or advice", "Plain history", "Tagged memory", "Cooperation rules", "EVU prompt", "Speech-act prompt", "Our layer"];
   s.addChart(pres.ChartType.bar, [
-    { name: "Qwen3.5-9B", labels: lab9, values: [6.3, 22.9, 22.7, 48.0, 48.0, 56.6, 56.3] },
-    { name: "Gemma-4-12B", labels: lab9, values: [5.6, 21.2, 40.8, 84.9, 51.4, 53.1, 79.3] },
+    { name: "Qwen3.5-9B", labels: lt, values: [90.0, 90.0, 90.3, 90.7, 91.3, 92.3, 99.7] },
+    { name: "Gemma-4-12B", labels: lt, values: [89.7, 90.7, 90.3, 90.7, 90.7, 96.0, 100] },
   ], axis({ x: 0.6, y: 1.4, w: 7.8, h: 5.5, barDir: "bar", barGrouping: "clustered", chartColors: [H.dk2, H.accent2],
-    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: 0, valAxisMaxVal: 100,
+    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: 0, valAxisMaxVal: 110,
     showLegend: true, legendPos: "b", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: H.dk1,
-    catAxisOrientation: "maxMin", showTitle: true, title: "Failed episodes that now succeed (%)" }));   // tab_rescue
+    catAxisOrientation: "maxMin", showTitle: true, title: "Task success (%), 300 test episodes per method" }));
   txt(s, [
-    { text: "Our layer fixes far more failures than chance (about 6%).", options: { bold: true, breakLine: true, color: C.text2 } },
+    { text: "99.7% on Qwen and 100% on Gemma.", options: { bold: true, breakLine: true, color: C.text2 } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "Its extra gain over advice alone is large on Gemma and small on Qwen.", options: { breakLine: true } },
+    { text: "+7.3 to +9.7 over every other method on Qwen, +4.0 to +10.3 on Gemma. All reliable.", options: { breakLine: true } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "Only 85 of 410 Qwen failures and 21 of 179 Gemma failures had a wrong belief when we asked.", options: {} },
+    { text: "Not tested yet with thinking on: advice without labels.", options: { color: C.accent3 } },
   ], { x: 8.8, y: 1.6, w: 3.9, h: 4.6, fontSize: 16 });
-  s.addNotes("The start of each episode and the partner's script are the same; only the agent's inputs change. Our layer adds " +
-    "both a belief summary and advice, so this is not a pure test of fixing beliefs. 410 Qwen and 179 Gemma failures.");
+  s.addNotes("300 of the 1,540 test episodes, one run each. The advice-only comparison tied our layer with thinking off, so it " +
+    "is the key missing check here.");
 
   // ================================================================ 10. PARTNR
   pres.addSection({ title: "Embodied" });
@@ -316,7 +336,7 @@ async function icon(Comp, color, size = 256) {
   pres.addSection({ title: "Conclusion" });
   s = content("What we learned", "Conclusion");
   [["Recognizing helps, but is not enough", "Some models recognize every plan and still treat plans as done up to 11.8% of the time.", ic.talk, H.accent2],
-   ["Controls changed our story", "Our layer beats plain history, but advice without labels nearly matches it and the EVU prompt beats it on Qwen.", ic.flask, H.dk2],
+   ["Labels give more accurate beliefs than advice alone", "With thinking on, our layer beat all six methods we compared. With thinking off, advice alone tied it and EVU won on Qwen.", ic.flask, H.dk2],
    ["Small-world gains did not carry over", "The layer lowered success by 2.9 points on PARTNR-Dialog, and repeat runs can differ by 8 points.", ic.redo, H.accent1],
   ].forEach(([t, d, img, col], i) => {
     const y = 1.6 + i * 1.55;
