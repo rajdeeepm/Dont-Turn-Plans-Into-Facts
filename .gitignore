@@ -33,7 +33,6 @@ annotations/disagreements.txt
 annotations/export/
 
 # report build output (rebuild with: cd paper && tectonic -X compile final_report.tex)
-paper/final_report.pdf
 paper/*.log
 annotations/sample_ids.txt
 data/tracker/
@@ -41,4 +40,3 @@ data/natural/
 paper/arr2027/main.pdf
 paper/icml2027/main.pdf
 paper/deck/*.pdf
-paper/final_report.pdf

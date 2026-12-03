@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Unpack the raw model outputs (about 350 MB) into outputs/ and data/natural/. Existing files are never overwritten.
+# Unpack raw model outputs, older result versions (.bak) and tracker training data. Existing files are never overwritten.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 (cd results && shasum -a 256 -c raw_results.sha256)
-tar -xJf results/raw_results.tar.xz --keep-old-files 2>/dev/null || tar -xJkf results/raw_results.tar.xz
-echo "done: outputs/ and data/natural/"
+for a in results/raw_results.tar.xz results/extra_results.tar.xz; do tar -xJkf "$a" 2>/dev/null || true; done
+for a in results/raw_results.tar.xz results/extra_results.tar.xz; do
+  tar -tJf "$a" | grep -v '/$' | while read -r f; do [ -e "$f" ] || { echo "MISSING $f"; exit 1; }; done
+done
+echo "done: outputs/, data/natural/ and data/tracker/"
