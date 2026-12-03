@@ -23,7 +23,7 @@ except ImportError:  # pragma: no cover
     from commitments import (Commitment, CommitmentTracker, _norm, groundable, parse_objects,  # type: ignore
                              phrase_words, place_matches, refers_to, split_objects)
 
-VERSION = "full-1"
+VERSION = "full-2"  # full-2: acts that name no specific object are not listed (they can never be seen done)
 MODES = ("full", "advice", "evu")
 EVU = ("Before choosing the next action, reason in your Thought in three stages. ESTIMATE: what do you expect the current "
        "state of the task objects to be? VERIFY: check each expectation against your own observations; which are supported "
@@ -106,6 +106,7 @@ class FullBelief(CommitmentTracker):
             lines.append("Partner statements:")
             lines += [f"- step {s}: \"{t.strip()}\"" for s, _, t, _ in self.messages[-6:]] or ["- none"]
             return "\n".join(lines + [ADVICE_ONLY])
+        active = named  # like the simulator, only specific objects are tracked; 'none', rooms and 'items' are not
         done = {id(c): self.observed_done(c, objs) for c in active}
 
         def pick(*acts):

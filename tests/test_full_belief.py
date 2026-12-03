@@ -55,3 +55,11 @@ def test_fillers_and_parser_failure_are_safe():
     assert t.summary(OBJ) == ""
     t.ingest([{"step": 2, "source": "task giver", "content": "hello"}])
     assert "plans, not facts): none" in t.summary(OBJ) and t.summary("No objects found yet")
+
+
+def test_acts_without_a_specific_object_are_not_listed():
+    t = make([a("intention", "none", "kitchen", "search"), a("request", "items", "bed"), a("report", "none"),
+              a("intention", "cushion", "bed")])
+    s = t.summary(OBJ)
+    assert "not facts): cushion -> bed" in s and "none in" not in s and "items" not in s and "(report)" not in s
+    assert "Requests to you, not seen done: none" in s

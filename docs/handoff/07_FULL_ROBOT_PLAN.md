@@ -25,3 +25,8 @@ be out of date. Name matching can be wrong. The public talk prompt leaves out th
 - With 100 episodes per model, only large effects (about 8+ points) can be seen. "No clear difference" is not "no effect".
 - If it helps, next: thinking on, and giving the method to one robot only (`P2F_ONLY_AGENT`). Thinking on needs its answer
   format checked first.
+
+## Bug check, Dec 3 (episodes 350-368; success numbers were not looked at)
+No crashes in 152 episodes; a summary was shown at every decision. One bug fixed (full-2): acts naming no specific object
+were shown as "look for none in kitchen". They are now left out, as in the simulator. Known and **not** changed: the message
+reader sometimes turns "I'll find the kettle; you check the kitchen" into "kettle -> kitchen".
