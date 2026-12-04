@@ -270,3 +270,11 @@ def test_different_table_needs_a_new_place():
 def test_target_without_place_words_is_no_place():
     t = tracker([a("intention", "the vase", "the rooms", "search")])
     assert "look for the vase" in done_line(t.summary("vase_0: table_54 in bedroom_1"))
+
+
+def test_relative_all_blocks_on_unknown_match():
+    t = FullBelief(mode="full")
+    t.observe_descr("cup_1: table_38 in living_room_1\ncup_2: table_38 in living_room_1", 1)
+    t.parse = lambda s, x: [a("intention", "all cups", "a different table in the living room")]
+    t.ingest([{"step": 2, "source": "task giver", "content": "I'll move all cups to a different table."}])
+    assert "cups" not in done_line(t.summary("cup_1: table_39 in living_room_1\ncup_2: unknown", step=9))

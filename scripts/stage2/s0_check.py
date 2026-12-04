@@ -13,6 +13,7 @@ Fails unless, for every condition and every expected episode:
     messages (each message reaches the tracker once); evu/state/raw: zero.
 Prints the Stage 0 counters per episode (episode_log.py).
 """
+import ast
 import json
 import re
 import sys
@@ -36,8 +37,19 @@ def talks(trace: str) -> list:
     return out
 
 
-def count_msg(text: str, step: int, role: str) -> int:
-    return len(re.findall(rf"Step {step}, {role}:", text))
+def norm(s: str) -> str:
+    return " ".join(re.sub(r'[\"\\]', " ", s).split()).lower()
+
+
+def entries(text: str) -> list:
+    """(step, role, normalized body) of every dialogue line 'Step k, <role>:"..."' in a prompt or trace."""
+    return [(int(m[1]), m[2], norm(m[3])) for m in
+            re.finditer(r"Step (\d+), (task giver|task receiver):(.*?)(?=\n\n|\nCurrent step|\nStep \d+, task|\Z)", text, re.S)]
+
+
+def count_msg(ents: list, step: int, role: str, body: str) -> int:
+    """How many dialogue lines carry THIS message: same step, same sender role, same text."""
+    return sum(1 for s, r, b in ents if s == step and r == role and b == norm(body))
 
 
 def main() -> None:
@@ -74,18 +86,25 @@ def main() -> None:
                 last = {"0": 6, "1": 5}[recv]  # last scheduled talk turn (LLawCo: agent 0 at 2/4/6, agent 1 at 1/3/5);
                 # a Talk the planner chooses later is sent as an action and never builds a talk prompt
                 talk_text = tp[recv].read_text(errors="replace") if tp[recv] else ""
+                ents_a, ents_t = entries(tr[recv]), entries(talk_text)
                 if not talk_text:
                     fails.append(f"{cond} ep {ep}: no saved talk prompt for agent {recv}")
                 for s, t in sent:
-                    a = count_msg(tr[recv], s + 1, ROLE[sender])
-                    b = count_msg(talk_text, s + 1, ROLE[sender]) if s + 1 <= last else 1  # read before its last talk turn
+                    a = count_msg(ents_a, s + 1, ROLE[sender], t)
+                    b = count_msg(ents_t, s + 1, ROLE[sender], t) if s + 1 <= last else 1  # read before its last talk turn
+                    if base in ("full", "advice"):  # this exact message reached the tracker once
+                        ing = [(int(m[1]), m[2], norm(ast.literal_eval(m[3])))
+                               for m in re.finditer(r"\[p2f\] ingest step=(\d+) src=(.*?) text=(.*)", "\n".join(eps[ep]["lines"]))]
+                        k = sum(1 for st, src, x in ing if st == s + 1 and src == ROLE[sender] and norm(t).startswith(x[:40]))
+                        if k != 1:
+                            fails.append(f"{cond} ep {ep} {sender}->{recv} step {s}: tracker ingested it x{k}: {t[:60]}")
                     if a != 1 or b != 1:
                         fails.append(f"{cond} ep {ep} {sender}->{recv} step {s}: action prompt x{a}, talk prompt x{b}: {t[:60]}")
                 print(f"  ep {ep} {sender}->{recv}: {len(sent)} messages checked")
             ing = len(re.findall(r"\[p2f\] ingest step=", "\n".join(eps[ep]["lines"])))
             exp = n_msgs if base in ("full", "advice") else 0
-            if ing != exp:
-                fails.append(f"{cond} ep {ep}: tracker ingested {ing} messages, expected {exp}")
+            if ing != exp:  # nothing extra (no duplicates, no messages that were never sent)
+                fails.append(f"{cond} ep {ep}: tracker ingested {ing} messages in total, expected {exp}")
             fx = facts(eps[ep])
             print("  counters", json.dumps({k: fx[k] for k in fx if k not in ("task_state_success", "task_percent_complete", "lines")}))
     print("\n".join(["FAILURES:"] + fails) if fails else "")

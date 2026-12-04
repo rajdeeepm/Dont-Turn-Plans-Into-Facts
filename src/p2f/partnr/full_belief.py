@@ -240,7 +240,7 @@ class FullBelief(CommitmentTracker):
         if rel:  # "a different table": a matching place other than where it was when said
             seen_now = {nm: w for nm, w in objs.items() if matches(nm, c.object) and known(w)}
             ok = [nm for nm, w in seen_now.items() if place_ok(w, c.location) and c.before.get(nm) not in (None, w)]
-            return (len(ok) == len(seen_now) and len(ok) >= 1) if n == "all" else len(ok) >= (1 if n == "all" else n)
+            return (len(ok) == len(match) and len(ok) >= 1) if n == "all" else len(ok) >= n
         if c.kind == "search":
             found = [w for w in seen if place_ok(w, c.location)] if placed else seen
             return (len(found) == len(match) and len(found) >= 1) if n == "all" else len(found) >= n

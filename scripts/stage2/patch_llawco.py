@@ -607,7 +607,8 @@ def patch_s0c(root: Path) -> None:
 def patch_s0d(root: Path) -> None:
     """Thinking-mode check (Dec 4): Qwen3.5-9B with thinking hit the token cap in ~30% of calls with repetition loops
     ("Wait, I need to check ... Okay."). P2F_TOP_K and P2F_PRESENCE_PENALTY add the vendor's recommended thinking
-    sampling (Qwen: top_k 20, presence_penalty up to 2 against endless repetition). Unset = unchanged."""
+    sampling (Qwen: top_k 20, presence_penalty up to 2 against endless repetition). Both apply ONLY with P2F_THINKING=1
+    (presence_penalty sits in the thinking branch; top_k is gated on it). Unset = unchanged."""
     tag = f"{MARK}: s0d"
     p = root / "habitat_llm/llm/openai_chat.py"
     s = p.read_text()
@@ -619,13 +620,29 @@ def patch_s0d(root: Path) -> None:
                        'presence_penalty=float(os.getenv("P2F_PRESENCE_PENALTY", "0"))) if os.getenv("P2F_THINKING") == "1"')
     old = 'extra_body={} if os.getenv("P2F_NO_TEMPLATE_KWARGS") else'
     assert s.count(old) == 1, "update patch_s0d (extra_body)"
-    s = s.replace(old, 'extra_body=({"top_k": int(os.environ["P2F_TOP_K"])} if os.getenv("P2F_TOP_K") else {}) | (  ' + tag + '\n'
+    s = s.replace(old, 'extra_body=({"top_k": int(os.environ["P2F_TOP_K"])} if os.getenv("P2F_TOP_K") and os.getenv("P2F_THINKING") == "1" '
+                       'else {}) | (  ' + tag + '\n'
                        '                {} if os.getenv("P2F_NO_TEMPLATE_KWARGS") else')
     old = '                {"chat_template_kwargs": {"enable_thinking": os.getenv("P2F_THINKING") == "1"}})\n'
     assert s.count(old) == 1, "update patch_s0d (close)"
     s = s.replace(old, '                {"chat_template_kwargs": {"enable_thinking": os.getenv("P2F_THINKING") == "1"}}))\n')
     p.write_text(s)
     print("patched", p)
+
+
+def patch_s0e(root: Path) -> None:
+    """Review 03: an oracle failure (missing true graph) must fail the episode, not be swallowed by the summary hooks'
+    'objects error' handlers (which fall back to an empty object list)."""
+    tag = f"{MARK}: s0e"
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if tag in s:
+        return
+    s, n = re.subn(r"(\n( +)except Exception as (_?e):[^\n]*\n)(\2    print\(f\"\[p2f\] (?:full objects error|map at message time))",
+                  lambda m: f"{m[1]}{m[2]}    if _os.getenv('P2F_ORACLE'):  {tag}\n{m[2]}        raise\n{m[4]}", s)
+    assert n == 3, f"update patch_s0e: {n} handlers"
+    p.write_text(s)
+    print("patched", p, n)
 
 
 if __name__ == "__main__":
@@ -635,6 +652,7 @@ if __name__ == "__main__":
         patch_s0b(Path(sys.argv[2]))
         patch_s0c(Path(sys.argv[2]))
         patch_s0d(Path(sys.argv[2]))
+        patch_s0e(Path(sys.argv[2]))
         sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)
