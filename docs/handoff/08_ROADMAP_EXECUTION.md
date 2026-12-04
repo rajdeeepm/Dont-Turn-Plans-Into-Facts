@@ -37,6 +37,11 @@ read-only); its reviews are saved in `docs/roadmap/reviews/`.
   running checks are untouched. Final smoke test (7 conditions incl. the oracle ones, strict delivery check) running on
   dl23 GPUs 6-7; thinking-format check (older s0 code) on dl23 GPUs 4-5; s0 smoke on dl21 (must end before noon).
 
+- Dec 4, 11:30: smoke on the pilot copy `repo_s2` found a stale-speech re-delivery bug (simulator side, every
+  condition), Gemma/Qwen thinking text leaking into actions and messages, and an oracle-arm design problem (names of
+  objects the robot has not found). Fixes in `patch_s0f`; new copy `repo_s3`/`LLawCo_s3`; both checks re-running.
+  Details: `docs/roadmap/stage0_audit.md`. Pilots still on hold.
+
 ## Stage 0: trustworthy infrastructure (in progress)
 Every fix applies to **every condition**, including plain history, so earlier numbers are not comparable to new ones.
 1. Message delivery: read the queue once per step and give the same events to the action prompt, the talk prompt and the

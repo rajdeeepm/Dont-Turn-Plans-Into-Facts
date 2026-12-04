@@ -1,0 +1,70 @@
+qwen35_9b advice_t: n=2 success=1.000 (crashed episodes count as failures; 0 crashed) progress=1.000 (completed episodes)
+qwen35_9b evu_t: n=2 success=0.500 (crashed episodes count as failures; 0 crashed) progress=0.500 (completed episodes)
+qwen35_9b full: n=2 success=1.000 (crashed episodes count as failures; 0 crashed) progress=1.000 (completed episodes)
+qwen35_9b full_t: n=2 success=0.500 (crashed episodes count as failures; 0 crashed) progress=0.666 (completed episodes)
+qwen35_9b full_t_o: n=2 success=0.500 (crashed episodes count as failures; 0 crashed) progress=0.834 (completed episodes)
+qwen35_9b raw: n=2 success=1.000 (crashed episodes count as failures; 0 crashed) progress=1.000 (completed episodes)
+qwen35_9b state_o: n=2 success=1.000 (crashed episodes count as failures; 0 crashed) progress=1.000 (completed episodes)
+episode errors by condition: {'advice_t': 0, 'evu_t': 0, 'full': 0, 'full_t': 0, 'full_t_o': 0, 'raw': 0, 'state_o': 0}
+episodes finished under every condition: 2
+== raw: belief code not loaded
+  ep 369 0->1: 3 messages checked
+  ep 369 1->0: 3 messages checked
+  counters {"episode": 369, "sim_step_count": 5556.0, "replanning_count_0": 19.0, "replanning_count_1": 18.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": true, "cap": false}}, "longest_repeat": 1, "loop10": false, "delivered_lines": 18, "talk_blocks": 0, "action_blocks": 0, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+  ep 370 0->1: 3 messages checked
+  ep 370 1->0: 3 messages checked
+  counters {"episode": 370, "sim_step_count": 5379.0, "replanning_count_0": 11.0, "replanning_count_1": 51.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": false, "cap": true}}, "longest_repeat": 11, "loop10": true, "delivered_lines": 18, "talk_blocks": 0, "action_blocks": 0, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+== full: belief code [('full-7', '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s3/src/p2f/partnr/full_belief.py')]
+  ep 369 0->1: 3 messages checked
+  ep 369 1->0: 3 messages checked
+  counters {"episode": 369, "sim_step_count": 3212.0, "replanning_count_0": 22.0, "replanning_count_1": 14.0, "end": "success", "stops": {"1": {"done": true, "cap": false}, "0": {"done": true, "cap": false}}, "longest_repeat": 3, "loop10": false, "delivered_lines": 17, "talk_blocks": 0, "action_blocks": 24, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 1}
+  ep 370 0->1: 3 messages checked
+  ep 370 1->0: 3 messages checked
+  counters {"episode": 370, "sim_step_count": 3831.0, "replanning_count_0": 8.0, "replanning_count_1": 26.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": true, "cap": false}}, "longest_repeat": 1, "loop10": false, "delivered_lines": 18, "talk_blocks": 0, "action_blocks": 22, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+== full_t: belief code [('full-7', '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s3/src/p2f/partnr/full_belief.py')]
+  ep 369 0->1: 3 messages checked
+  ep 369 1->0: 3 messages checked
+  counters {"episode": 369, "sim_step_count": 7273.0, "replanning_count_0": 13.0, "replanning_count_1": 51.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": false, "cap": true}}, "longest_repeat": 30, "loop10": true, "delivered_lines": 18, "talk_blocks": 5, "action_blocks": 52, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 2}
+  ep 370 0->1: 3 messages checked
+  ep 370 1->0: 3 messages checked
+  counters {"episode": 370, "sim_step_count": 2407.0, "replanning_count_0": 51.0, "replanning_count_1": 8.0, "end": "replanning cap", "stops": {"0": {"done": false, "cap": true}, "1": {"done": true, "cap": false}}, "longest_repeat": 38, "loop10": true, "delivered_lines": 18, "talk_blocks": 5, "action_blocks": 47, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 1}
+== advice_t: belief code [('full-7', '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s3/src/p2f/partnr/full_belief.py')]
+  ep 369 0->1: 3 messages checked
+  ep 369 1->0: 3 messages checked
+  counters {"episode": 369, "sim_step_count": 7866.0, "replanning_count_0": 31.0, "replanning_count_1": 51.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": false, "cap": true}}, "longest_repeat": 33, "loop10": true, "delivered_lines": 18, "talk_blocks": 5, "action_blocks": 70, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 1}
+  ep 370 0->1: 4 messages checked
+  ep 370 1->0: 3 messages checked
+  counters {"episode": 370, "sim_step_count": 3035.0, "replanning_count_0": 21.0, "replanning_count_1": 22.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": true, "cap": false}}, "longest_repeat": 3, "loop10": false, "delivered_lines": 19, "talk_blocks": 5, "action_blocks": 31, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+== evu_t: belief code [('full-7', '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s3/src/p2f/partnr/full_belief.py')]
+  ep 369 0->1: 3 messages checked
+  ep 369 1->0: 5 messages checked
+  counters {"episode": 369, "sim_step_count": 9080.0, "replanning_count_0": 32.0, "replanning_count_1": 51.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": false, "cap": true}}, "longest_repeat": 38, "loop10": true, "delivered_lines": 20, "talk_blocks": 6, "action_blocks": 71, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+  ep 370 0->1: 3 messages checked
+  ep 370 1->0: 3 messages checked
+  counters {"episode": 370, "sim_step_count": 8793.0, "replanning_count_0": 51.0, "replanning_count_1": 51.0, "end": "replanning cap", "stops": {"0": {"done": false, "cap": true}, "1": {"done": false, "cap": true}}, "longest_repeat": 18, "loop10": true, "delivered_lines": 18, "talk_blocks": 6, "action_blocks": 90, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+== full_t_o: belief code [('full-7', '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s3/src/p2f/partnr/full_belief.py')]
+  ep 369 0->1: 3 messages checked
+  ep 369 1->0: 3 messages checked
+  counters {"episode": 369, "sim_step_count": 3373.0, "replanning_count_0": 23.0, "replanning_count_1": 14.0, "end": "success", "stops": {"1": {"done": true, "cap": false}, "0": {"done": true, "cap": false}}, "longest_repeat": 5, "loop10": false, "delivered_lines": 17, "talk_blocks": 5, "action_blocks": 25, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 1}
+  ep 370 0->1: 3 messages checked
+  ep 370 1->0: 3 messages checked
+  counters {"episode": 370, "sim_step_count": 3504.0, "replanning_count_0": 51.0, "replanning_count_1": 51.0, "end": "replanning cap", "stops": {"0": {"done": false, "cap": true}, "1": {"done": false, "cap": true}}, "longest_repeat": 44, "loop10": true, "delivered_lines": 16, "talk_blocks": 5, "action_blocks": 90, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+== state_o: belief code [('full-7', '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s3/src/p2f/partnr/full_belief.py')]
+  ep 369 0->1: 3 messages checked
+  ep 369 1->0: 3 messages checked
+  counters {"episode": 369, "sim_step_count": 1721.0, "replanning_count_0": 19.0, "replanning_count_1": 18.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": true, "cap": false}}, "longest_repeat": 1, "loop10": false, "delivered_lines": 17, "talk_blocks": 0, "action_blocks": 25, "llm_cut_off": 1, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+  ep 370 0->1: 3 messages checked
+  ep 370 1->0: 3 messages checked
+  counters {"episode": 370, "sim_step_count": 1132.0, "replanning_count_0": 33.0, "replanning_count_1": 34.0, "end": "success", "stops": {"1": {"done": true, "cap": false}, "0": {"done": true, "cap": false}}, "longest_repeat": 14, "loop10": true, "delivered_lines": 18, "talk_blocks": 0, "action_blocks": 55, "llm_cut_off": 0, "no_action": 1, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+
+DELIVERY OK
+
+## oracle check (final checker, commit after e38bdd4)
+advice_t: ordinary arm, blocks with true-state text: 0
+evu_t: ordinary arm, blocks with true-state text: 0
+full: ordinary arm, blocks with true-state text: 0
+full_t: ordinary arm, blocks with true-state text: 0
+full_t_o: oracle arm, simulator moves checked against the next block: 2, mismatches 0
+raw: ordinary arm, blocks with true-state text: 0
+state_o: oracle arm, simulator moves checked against the next block: 18, mismatches 0
+ORACLE OK

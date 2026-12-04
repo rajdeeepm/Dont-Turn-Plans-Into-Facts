@@ -38,11 +38,13 @@ def main() -> None:
                     if m[2] == "Place" and len(args) >= 3:
                         # where the simulator says the object ended up (a placed object can fall, e.g. to the floor);
                         # the block may show either the Place target or that observed location (the next observation line can be
-                        # another robot's view, so both are accepted; a stale or missing oracle still fails)
+                        # another robot's view, so both are accepted), or a floor (a released object can fall off; the true graph then
+                        # keeps it on the floor while the robot's own map says the target). A block still showing
+                        # the object held, or at its old place, fails
                         hit = next((l for l in lines[i + 1:i + 30]
                                     if l.startswith(f"{args[0]}:") or l.startswith("[p2f] BLOCK BEGIN")), "")
                         obs = hit.split(":", 1)[1].strip().split(" in ")[0] if hit.startswith(f"{args[0]}:") else ""
-                        pending.append((args[0], (args[2], obs) if obs else (args[2],), m[1]))
+                        pending.append((args[0], (args[2], "floor_") + ((obs,) if obs and not obs.startswith("held by") else ()), m[1]))
                     elif m[2] == "Pick":
                         pending.append((args[0], ("held by",), m[1]))
             if lines[i].startswith("[p2f] BLOCK BEGIN") and pending:
