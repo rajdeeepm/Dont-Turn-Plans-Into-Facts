@@ -576,7 +576,7 @@ def patch_s0b(root: Path) -> None:
         print("patched", p)
     p = root / "habitat_llm/llm/openai_chat.py"
     s = p.read_text()
-    if tag not in s:
+    if tag not in s and f"{MARK}: s0f" not in s:  # s0f/s0g rewrite this line (and drop its marker): already covered
         old = "            if '</think>' in text_response:  # template opened <think> in the prompt\n"
         assert s.count(old) == 1, "update patch_s0b (openai_chat)"
         s = s.replace(old, f"            if '<think>' in text_response:  {tag} unclosed reasoning: no answer\n"
@@ -755,10 +755,10 @@ def patch_s0g(root: Path) -> None:
     if tag not in s:
         edits = [
             ("        _ser = getattr(self.env_interface, \"_p2f_ev_serial\", None)  # >>> p2f patch: s0f each batch is read once\n",
-             f"        _ser = observations.get(\"events_serial\", None) if hasattr(observations, \"get\") else None  {tag}\n"
+             f"        _ser = observations.get(\"events_serial\", None) if hasattr(observations, \"get\") else None  {tag} (was {MARK}: s0f)\n"
              "        _ser = int(_ser.reshape(-1)[0]) if _ser is not None else getattr(self.env_interface, \"_p2f_ev_serial\", None)\n"),
             ("            if sep_token not in decoded or len(decoded.split(sep_token)) != 2:  # >>> p2f patch: s0 skip, do not drop the rest\n",
-             f"            if sep_token not in decoded:  {tag} split once\n"),
+             f"            if sep_token not in decoded:  {tag} split once (was {MARK}: s0 skip, do not drop the rest)\n"),
             ("            agent_name, content = decoded.split(sep_token)\n",
              "            agent_name, content = decoded.split(sep_token, 1)\n"),
             ("            if str(agent_uid) == str(self.agents[0].uid):\n                continue\n",
@@ -799,7 +799,7 @@ def patch_s0g(root: Path) -> None:
             ("            if '<think>' in text_response or '<|channel>' in text_response or _qwen_open:  # >>> p2f patch: s0f unclosed: no answer\n"
              "                print(f\"[p2f] thinking unclosed, answer dropped ({len(_raw)} chars)\")\n",
              "            _gemma_bare = 'gemma' in os.getenv('P2F_MODEL', '').lower() and text_response.lstrip().startswith('thought\\n')\n"
-             f"            if '<think>' in text_response or '<|channel>' in text_response or _qwen_open or _gemma_bare or _p2f_fr == 'length':  {tag}\n"
+             f"            if '<think>' in text_response or '<|channel>' in text_response or _qwen_open or _gemma_bare or _p2f_fr == 'length':  {tag} (was {MARK}: s0f)\n"
              "                print(f\"[p2f] thinking unclosed, answer dropped ({len(_raw)} chars) reason=\"\n"
              "                      f\"{'cut off' if _p2f_fr == 'length' else 'bare thought label' if _gemma_bare else 'unclosed'}\")\n"),
         ]
