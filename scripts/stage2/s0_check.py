@@ -14,6 +14,7 @@ Fails unless, for every condition and every expected episode:
 Prints the Stage 0 counters per episode (episode_log.py).
 """
 import ast
+import collections
 import json
 import re
 import sys
@@ -100,6 +101,13 @@ def main() -> None:
                             fails.append(f"{cond} ep {ep} {sender}->{recv} step {s}: tracker ingested it x{k}: {t[:60]}")
                     if a != 1 or b != 1:
                         fails.append(f"{cond} ep {ep} {sender}->{recv} step {s}: action prompt x{a}, talk prompt x{b}: {t[:60]}")
+                # no re-delivery at ANY later step (a stale observation re-sent old speech, smoke s2): every copy of a
+                # sender's text in the receiver's trace must match one sent message
+                got = collections.Counter(b for _, r, b in ents_a if r == ROLE[sender] and b.strip(" .") not in FILLER)
+                want_n = collections.Counter(norm(t) for _, t in sent)
+                for body in got:
+                    if got[body] != want_n.get(body, 0):
+                        fails.append(f"{cond} ep {ep} {sender}->{recv}: text received x{got[body]}, sent x{want_n.get(body, 0)}: {body[:60]}")
                 print(f"  ep {ep} {sender}->{recv}: {len(sent)} messages checked")
             ing = len(re.findall(r"\[p2f\] ingest step=", "\n".join(eps[ep]["lines"])))
             exp = n_msgs if base in ("full", "advice") else 0

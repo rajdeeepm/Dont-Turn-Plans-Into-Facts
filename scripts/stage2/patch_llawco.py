@@ -417,7 +417,7 @@ def patch_s0(root: Path, p2f_src: str) -> None:
     tag = f"{MARK}: s0"
     p = root / "habitat_llm/planner/roco_planner_comm.py"
     s = p.read_text()
-    s2 = re.sub(r"'(/[^']*/cse595_project/repo(?:_s0)?/src)'", repr(p2f_src), s)
+    s2 = re.sub(r"'(/[^']*/cse595_project/repo(?:_s[0-9]+)?/src)'", repr(p2f_src), s)
     if s2 != s:
         p.write_text(s2)
         print("p2f src ->", p2f_src)
@@ -645,6 +645,61 @@ def patch_s0e(root: Path) -> None:
     print("patched", p, n)
 
 
+def patch_s0f(root: Path) -> None:
+    """Smoke on the pilot copy (Dec 4), two bugs:
+    1. Stale speech re-delivered. When no robot produces a motion (e.g. both Pick[...] fail at once), the runner does
+       not step the simulator and hands the planners the SAME observation again, with its speech events; the partner then
+       read one message 4 times (Qwen full_t_o, episode 370). Each batch of events now gets a serial number when it is
+       attached; a planner skips a batch it has already read (logged '[p2f] stale speech events skipped').
+    2. Thinking text leaked into actions/messages. Gemma 4 marks reasoning with <|channel>thought ... <channel|>, which
+       the server deletes (skip_special_tokens), so the whole reasoning was taken as the answer. Qwen's template opens
+       <think> in the prompt, so a Qwen answer with no '</think>' is unclosed reasoning. Thinking mode now keeps special
+       tokens, removes the Gemma channel, and treats an unclosed channel or (Qwen) a missing '</think>' as unclosed
+       reasoning: empty answer, logged. Thinking off is unchanged."""
+    tag = f"{MARK}: s0f"
+    p = root / "habitat_llm/agent/env/environment_interface.py"
+    s = p.read_text()
+    if tag not in s:
+        old = "            batch[\"events\"] = _ev\n            self._p2f_events = []\n"
+        assert s.count(old) == 1, "update patch_s0f (env)"
+        s = s.replace(old, old + f"            self._p2f_ev_serial = getattr(self, \"_p2f_ev_serial\", 0) + 1  {tag}\n")
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if tag not in s:
+        old = "        if \"events\" not in observations:\n            return speech_events\n"
+        assert s.count(old) == 1, "update patch_s0f (planner)"
+        s = s.replace(old, old +
+                      f"        _ser = getattr(self.env_interface, \"_p2f_ev_serial\", None)  {tag} each batch is read once\n"
+                      "        if _ser is not None and _ser == getattr(self, \"_p2f_ev_seen\", None):\n"
+                      "            print(f\"[p2f] stale speech events skipped step={observations['step']} uid={self.agents[0].uid}\")\n"
+                      "            return speech_events\n"
+                      "        self._p2f_ev_seen = _ser\n")
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/llm/openai_chat.py"
+    s = p.read_text()
+    if tag not in s:
+        edits = [
+            ('                {"chat_template_kwargs": {"enable_thinking": os.getenv("P2F_THINKING") == "1"}}))\n',
+             '                {"chat_template_kwargs": {"enable_thinking": os.getenv("P2F_THINKING") == "1"}}) | (\n'
+             f'                {{"skip_special_tokens": False}} if os.getenv("P2F_THINKING") == "1" else {{}}))  {tag}\n'),
+            ("            text_response = _re.sub(r'<think>.*?</think>', '', _raw, flags=_re.S)\n",
+             "            text_response = _re.sub(r'<think>.*?</think>', '', _raw, flags=_re.S)\n"
+             f"            text_response = _re.sub(r'<\\|channel>.*?<channel\\|>', '', text_response, flags=_re.S)  {tag} Gemma 4\n"
+             "            text_response = _re.sub(r'(<\\|im_end\\|>|<\\|endoftext\\|>|<turn\\|>|<eos>|<end_of_turn>)\\s*$', '', text_response)\n"
+             "            _qwen_open = 'qwen' in os.getenv('P2F_MODEL', '').lower() and '</think>' not in _raw\n"),
+            ("            if '<think>' in text_response:  # >>> p2f patch: s0b unclosed reasoning: no answer\n",
+             f"            if '<think>' in text_response or '<|channel>' in text_response or _qwen_open:  {tag} unclosed: no answer\n"),
+        ]
+        for old, new in edits:
+            assert s.count(old) == 1, f"update patch_s0f (openai_chat): {old[:60]!r} x{s.count(old)}"
+            s = s.replace(old, new)
+        p.write_text(s)
+        print("patched", p)
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--s0":  # Stage 0 extras on an already patched SEPARATE checkout
         patch_s0(Path(sys.argv[2]), sys.argv[3])
@@ -653,6 +708,7 @@ if __name__ == "__main__":
         patch_s0c(Path(sys.argv[2]))
         patch_s0d(Path(sys.argv[2]))
         patch_s0e(Path(sys.argv[2]))
+        patch_s0f(Path(sys.argv[2]))
         sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)

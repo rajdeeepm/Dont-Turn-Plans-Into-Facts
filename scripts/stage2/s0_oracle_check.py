@@ -36,9 +36,15 @@ def main() -> None:
                     args = [a.strip() for a in m[3].split(",")]
                     pending = [p for p in pending if p[0] != args[0]]  # a newer move of the same object replaces the old one
                     if m[2] == "Place" and len(args) >= 3:
-                        pending.append((args[0], args[2], m[1]))
+                        # where the simulator says the object ended up (a placed object can fall, e.g. to the floor);
+                        # the block may show either the Place target or that observed location (the next observation line can be
+                        # another robot's view, so both are accepted; a stale or missing oracle still fails)
+                        hit = next((l for l in lines[i + 1:i + 30]
+                                    if l.startswith(f"{args[0]}:") or l.startswith("[p2f] BLOCK BEGIN")), "")
+                        obs = hit.split(":", 1)[1].strip().split(" in ")[0] if hit.startswith(f"{args[0]}:") else ""
+                        pending.append((args[0], (args[2], obs) if obs else (args[2],), m[1]))
                     elif m[2] == "Pick":
-                        pending.append((args[0], "held by", m[1]))
+                        pending.append((args[0], ("held by",), m[1]))
             if lines[i].startswith("[p2f] BLOCK BEGIN") and pending:
                 j = lines.index("[p2f] BLOCK END", i) if "[p2f] BLOCK END" in lines[i:] else i
                 block = "\n".join(lines[i:j])
@@ -47,9 +53,9 @@ def main() -> None:
                     if row is None:
                         continue  # the block lists only objects it shows; not every block names every object
                     checked += 1
-                    if where not in row:
+                    if not any(w in row for w in where):
                         mism += 1
-                        print(f"  MISMATCH {cond_dir.name}: after agent {uid} {'Place' if where != 'held by' else 'Pick'} "
+                        print(f"  MISMATCH {cond_dir.name}: after agent {uid} {'Pick' if where == ('held by',) else 'Place'} "
                               f"{obj} -> {where}: block says {row}")
                 pending = [p for p in pending if not any(l.startswith(f"- {p[0]}:") for l in block.splitlines())]
             i += 1
