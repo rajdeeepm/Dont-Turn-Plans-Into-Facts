@@ -15,6 +15,7 @@ curl -s "127.0.0.1:$PORT/v1/models" | grep -q '"id"' || { echo "server failed"; 
 echo "[$(date)] START s0 smoke $M"
 python3 repo_s0/scripts/stage2/run_partnr_dialog.py --model "$HF" --short "$M" --port "$PORT" --gpus "$GPU" --workers 8 \
   --split p2f_dev --n "$N" --chunk "$N" --conditions "${CONDS:-raw,full,full_t,advice_t,evu_t}" --out "$P/stage2/$OUT"
-python3 repo_s0/scripts/stage2/s0_check.py "$P/stage2/$OUT/$M"
+IDS=$(python3 -c "import json;print(\",\".join(e[1] for e in json.load(open('repo_s0/data/partnr_splits.json'))[\"splits\"][\"p2f_dev\"][\"episodes\"][:$N]))")
+python3 repo_s0/scripts/stage2/s0_check.py "$P/stage2/$OUT/$M" "${CONDS:-raw,full,full_t,advice_t,evu_t}" "$IDS"
 SRV=$(ss -ltnp 2>/dev/null | grep ":$PORT " | grep -oE "pid=[0-9]+" | head -1 | cut -d= -f2); [ -n "$SRV" ] && kill -- -"$(ps -o pgid= -p "$SRV" | tr -d " ")"
 echo "[$(date)] END s0 smoke $M"

@@ -188,6 +188,8 @@ class CommitmentTracker:
             if getattr(r.choices[0], "finish_reason", None) == "length":
                 print(f"[p2f] parse cut off: {text[:80]!r}", flush=True)
             acts = json.loads(r.choices[0].message.content)["acts"]
+            if not isinstance(acts, list):
+                raise ValueError(f"acts is {type(acts).__name__}")
         except Exception as e:  # never break the episode because of the annotator: keep the message, untyped
             print(f"[p2f] parse error {type(e).__name__}: {str(e)[:120]!r} for {text[:80]!r}", flush=True)
             acts = []

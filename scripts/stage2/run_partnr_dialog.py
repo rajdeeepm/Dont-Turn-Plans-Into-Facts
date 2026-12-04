@@ -113,6 +113,10 @@ def manifest(args) -> dict:
             "p2f_files_sha256": {f"{d}/{f}": sha(Path(d) / "p2f/partnr" / f) for d in baked
                                  for f in ("full_belief.py", "commitments.py", "adapter.py")},
             "model_revision": hf.read_text().strip() if hf.exists() else None,
+            "served_model_root": [m.get("root") for m in models.get("data", [])] if "data" in models else None,
+            "packages_sha256": hashlib.sha256(subprocess.run([str(MM), "run", "-r", str(ROOT / "stage2/mamba"), "-n", "habitat-llm",
+                                                             "pip", "freeze"], capture_output=True, text=True).stdout.encode()
+                                              ).hexdigest() if MM.exists() else None,
             "repo_commit": next((Path(d).parent.joinpath("COMMIT_BASE").read_text().strip() for d in baked
                                  if Path(d).parent.joinpath("COMMIT_BASE").exists()), git("rev-parse", "HEAD")),
             "model": args.model, "served_models": [m.get("id") for m in models.get("data", [])] if "data" in models else models,
@@ -122,7 +126,18 @@ def manifest(args) -> dict:
 
 
 PINNED = ("llawco", "llawco_patched_sha256", "dataset", "dataset_sha256", "p2f_imported_from", "p2f_files_sha256", "model",
-          "model_revision", "vllm_version", "decoding", "only_agent")
+          "model_revision", "served_model_root", "vllm_version", "packages_sha256", "decoding", "only_agent")
+
+
+def check_ids(text: str, want: set) -> dict:
+    """Exactly the expected episodes, each once, each with a metrics block (or an explicit crash)."""
+    eps = re.findall(r"Metrics For Run 0 Episode (\d+):", re.sub(r"\x1b\[[0-9;]*m", "", text))
+    parsed = parse_log(text)
+    empty = sorted(i for i, m in parsed.items() if not m.get("crashed") and "task_state_success" not in m)
+    got = set(map(str, parsed))
+    dup = sorted({e for e in eps if eps.count(e) > 1})
+    return {"ids_ok": got == want and not dup and not empty, "missing": sorted(want - got), "extra": sorted(got - want),
+            "duplicate": dup, "no_metrics": empty}
 
 
 def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
@@ -130,11 +145,10 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
     log = out / "run.log"
     want = set(episode_ids(args.split)[sid:eid])
     if log.exists() and "Metrics Across All Runs" in log.read_text(errors="replace"):
-        got = set(map(str, parse_log(log.read_text(errors="replace"))))
-        if got != want:  # a cached log for other episodes (other split or file): never reuse it
-            print(f"ERROR cached {cond} {sid}-{eid}: has {sorted(got)}, expected {sorted(want)}", flush=True)
-            return {"cond": cond, "chunk": (sid, eid), "cached": True, "ids_ok": False}
-        return {"cond": cond, "chunk": (sid, eid), "cached": True, "ids_ok": True}
+        chk = check_ids(log.read_text(errors="replace"), want)
+        if not chk["ids_ok"]:  # a cached log for other episodes (other split or file): never reuse it
+            print(f"ERROR cached {cond} {sid}-{eid}: {chk}", flush=True)
+        return {"cond": cond, "chunk": (sid, eid), "cached": True, **chk}
     if args.skip_started and log.exists():  # another driver (second server replica) owns this chunk
         return {"cond": cond, "chunk": (sid, eid), "skipped": "started elsewhere"}
     out.mkdir(parents=True, exist_ok=True)
@@ -178,11 +192,17 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
             os.killpg(p.pid, signal.SIGKILL)
             p.wait()
             rc = "timeout"
-    got = set(map(str, parse_log(log.read_text(errors="replace"))))
-    if got != want:  # wrong split, iterator drift, or episodes never finished (timeout / killed): all are reported
-        print(f"ERROR {cond} {sid}-{eid}: extra {sorted(got - want)}, missing {sorted(want - got)} (rc={rc})", flush=True)
-    return {"cond": cond, "chunk": (sid, eid), "rc": rc, "episodes": len(got), "ids_ok": got == want,
-            "missing": sorted(want - got)}
+    chk = check_ids(log.read_text(errors="replace"), want)
+    if not chk["ids_ok"]:  # wrong split, iterator drift, or episodes never finished (timeout / killed): all reported
+        print(f"ERROR {cond} {sid}-{eid} (rc={rc}): {chk}", flush=True)
+    res = {"cond": cond, "chunk": (sid, eid), "rc": rc, **chk,
+           "unfinished_cause": ("timeout" if rc == "timeout" else f"exit {rc}" if rc else "") if chk["missing"] else ""}
+    cfg = out / ".hydra/config.yaml"
+    if cfg.exists():  # the effective Habitat/LLawCo config of this chunk
+        import hashlib
+        res["config_sha256"] = hashlib.sha256(cfg.read_bytes()).hexdigest()
+    (out / "chunk_result.json").write_text(json.dumps(res))
+    return res
 
 
 def summarize(args) -> None:
@@ -266,9 +286,15 @@ def main() -> None:
           f"GPUs {gpus}, {args.workers} workers", flush=True)
     with ThreadPoolExecutor(args.workers) as ex:
         futs = [ex.submit(run_chunk, args, c, s, e, gpus[i % len(gpus)]) for i, (c, s, e) in enumerate(jobs)]
+        bad = 0
         for i, fut in enumerate(as_completed(futs), 1):
-            print(f"[{i}/{len(jobs)}] {fut.result()}", flush=True)
+            r = fut.result()
+            bad += r.get("ids_ok") is False
+            print(f"[{i}/{len(jobs)}] {r}", flush=True)
     summarize(args)
+    if bad:
+        print(f"ERROR: {bad} chunks failed the episode check; do not analyze this directory as is", flush=True)
+        sys.exit(2)
 
 
 if __name__ == "__main__":

@@ -215,3 +215,38 @@ def test_state_oracle_mode_shows_true_locations_only():
     assert out == 'Step 2, task giver:""I\'ll move the cup.""' and not t.ledger
     s = t.summary("cup_1: table_5 in dining_room_1\nbox_2: shelf_1 in kitchen_1", step=3)
     assert "true state" in s and "cup_1: table_5 in dining_room_1" in s and "plan" not in s.lower()
+
+
+# ------------------------------------------------------------ review 02 cases, full-6
+def test_unknown_in_unknown_room_is_not_observed():
+    t = tracker([a("request", "cup", "none", "search")])
+    s = t.summary("cup_1: unknown in an unknown room")
+    assert "OBSERVED" not in s and "look for cup" not in done_line(s)
+
+
+def test_unchanged_row_keeps_its_first_time():
+    t = tracker([a("intention", "cup", "table")])
+    t.summary("cup_1: counter_2 in kitchen_1", step=100)
+    t.summary("cup_1: counter_2 in kitchen_1", step=200)
+    assert "(seen at step 100)" in t.summary("cup_1: counter_2 in kitchen_1", step=300)
+
+
+def test_row_read_at_message_time_blocks_stale_completion():
+    t = FullBelief(mode="full")
+    t.observe_descr("cup_1: table_5 in dining_room_1", 1)  # the map already had it there when the plan was said
+    t.parse = lambda s, x: [a("intention", "cup", "table")]
+    t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the cup to the table."}])
+    s = t.summary("cup_1: table_5 in dining_room_1", step=50)
+    assert "cup" not in done_line(s) and "Already true when it was said" in s
+
+
+def test_late_older_act_is_retracted_on_arrival():
+    t = tracker([a("request", "cup", "table")], "Could you move the cup?", step=6)
+    say(t, [a("intention", "cup", "table")], "I'll move the cup.", 4)
+    assert [(c.act, c.status) for c in t.ledger] == [("request", "active"), ("intention", "retracted")]
+
+
+def test_oracle_label():
+    t = tracker([a("intention", "cup", "table")])
+    t.oracle = True
+    assert "TRUE location (oracle)" in t.summary("cup_1: counter_2 in kitchen_1") and "OBSERVED" not in t.summary("cup_1: counter_2 in kitchen_1")

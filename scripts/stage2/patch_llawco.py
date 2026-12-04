@@ -533,10 +533,64 @@ def patch_oracle_s0(root: Path) -> None:
     print("patched", p)
 
 
+def patch_s0b(root: Path) -> None:
+    """Stage 0 follow-up (review 02), after patch_s0 and patch_oracle_s0:
+    the robot's map is read at message time (so a commitment knows what already held); oracle runs mark the tracker as
+    oracle and FAIL if the true graph is missing (no silent fallback); a stop is 'done' only if Done[] was accepted (not
+    vetoed by a gate); a speech event from an unparseable sender is skipped, not fatal; an unclosed <think> in thinking
+    mode yields an empty answer (logged), never reasoning text parsed as an action."""
+    tag = f"{MARK}: s0b"
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if tag not in s:
+        edits = [
+            ("            return self._p2f_full_state(_mode).ingest(events)\n",
+             f"            try:  {tag} read the map at message time\n"
+             "                _u = self._agents[0].uid\n"
+             "                self._p2f_full_state(_mode).observe_descr(self._p2f_descr(self.env_interface.world_graph, _u), self.step_id)\n"
+             "            except Exception as _e:  # noqa: BLE001\n"
+             "                print(f\"[p2f] map at message time unavailable: {_e!r}\")\n"
+             "            return self._p2f_full_state(_mode).ingest(events)\n", 1),
+            ("            self._p2f_full = FullBelief.from_env(mode)\n",
+             "            self._p2f_full = FullBelief.from_env(mode)\n"
+             f"            self._p2f_full.oracle = _os.getenv(\"P2F_ORACLE\") == \"state\"  {tag}\n", 1),
+            ("            g = full if full is not None else g\n",
+             "            if full is None:  " + tag + " no silent fallback to the private map\n"
+             "                raise RuntimeError(\"P2F_ORACLE=state but env_interface.full_world_graph is missing\")\n"
+             "            g = full\n", 1),
+            ("done={self.check_if_agent_done(llm_response)} cap=",
+             "done={self.check_if_agent_done(llm_response) and not locals().get('_p2f_fb')} cap=", 1),
+            ("            agent_uid = int(agent_name.split(\"_\")[-1])\n",
+             f"            try:  {tag}\n                agent_uid = int(agent_name.split(\"_\")[-1])\n"
+             "            except ValueError:\n                print(f\"[p2f] speech event with bad sender skipped: {agent_name[:40]!r}\")\n"
+             "                continue\n", 1),
+        ]
+        for old, new, n in edits:
+            assert s.count(old) == n, f"update patch_s0b: {old[:60]!r} x{s.count(old)}"
+            s = s.replace(old, new)
+        if "import os as _os" not in s.split("def _p2f_full_state")[1].split("def ")[0]:
+            s = s.replace("        if not hasattr(self, \"_p2f_full\"):\n            self._p2f_full = FullBelief.from_env(mode)\n",
+                          "        import os as _os\n        if not hasattr(self, \"_p2f_full\"):\n"
+                          "            self._p2f_full = FullBelief.from_env(mode)\n", 1)
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/llm/openai_chat.py"
+    s = p.read_text()
+    if tag not in s:
+        old = "            if '</think>' in text_response:  # template opened <think> in the prompt\n"
+        assert s.count(old) == 1, "update patch_s0b (openai_chat)"
+        s = s.replace(old, f"            if '<think>' in text_response:  {tag} unclosed reasoning: no answer\n"
+                           "                print(f\"[p2f] thinking unclosed, answer dropped ({len(_raw)} chars)\")\n"
+                           "                text_response = ''\n" + old)
+        p.write_text(s)
+        print("patched", p)
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--s0":  # Stage 0 extras on an already patched SEPARATE checkout
         patch_s0(Path(sys.argv[2]), sys.argv[3])
         patch_oracle_s0(Path(sys.argv[2]))
+        patch_s0b(Path(sys.argv[2]))
         sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)

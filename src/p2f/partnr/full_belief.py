@@ -24,7 +24,7 @@ except ImportError:  # pragma: no cover
     from commitments import (Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects,  # type: ignore
                              phrase_words, place_matches, refers_to, split_objects)
 
-VERSION = "full-5"  # full-2: acts that name no specific object are not listed (they can never be seen done)
+VERSION = "full-6"  # full-2: acts that name no specific object are not listed (they can never be seen done)
 # full-3 (roadmap Dec 3, section 2.1): instance ids kept; quantities; a search with a place needs the object there;
 #   "unknown" is not labelled observed; only a correction or a newer plan/request replaces a plan (a guess does not);
 #   a commitment once seen done stays done, and where the object is now is shown separately.
@@ -37,6 +37,10 @@ VERSION = "full-5"  # full-2: acts that name no specific object are not listed (
 #   are the same object for replacement; completion needs a sighting that changed after the statement (a target that
 #   already held is shown as such); remembered objects stay listed when the map drops them; "searched, not found" only
 #   for the same room id and only if no match was seen there.
+# full-6 (review 02): 'unknown in an unknown room' is unknown; a sighting's time is when its row last CHANGED; the map is
+#   read at every message (observe_descr) so a row that existed before a plan cannot complete it; an older act arriving
+#   after a newer one is retracted at once; oracle runs say "TRUE location (oracle)", not "OBSERVED by you"; each
+#   ingested message is logged once ([p2f] ingest).
 SYN = {"phone": {"cellphone", "smartphone"}, "cellphone": {"phone"}, "mug": {"cup"}, "cup": {"mug"}, "couch": {"sofa"},
        "sofa": {"couch"}, "tv": {"television"}, "television": {"tv"}, "car": {"vehicle"}, "vehicle": {"car"},
        "teddy": {"stuffed"}, "plush": {"stuffed"}, "laptop": {"computer"}, "computer": {"laptop"}}
@@ -102,7 +106,8 @@ def wanted(phrase: str):
 
 
 def known(where: str) -> bool:
-    return str(where).strip().lower() not in ("", "unknown", "none")
+    w = str(where).strip().lower()
+    return bool(w) and w.split()[0] not in ("unknown", "none")
 
 
 def place_ok(where: str, location: str) -> bool:
@@ -131,6 +136,7 @@ class FullBelief(CommitmentTracker):
     memory: dict = field(default_factory=dict)  # object -> {"where", "first", "last"}: the robot's own sightings
     explored: dict = field(default_factory=dict)  # room -> last step the robot explored it (own successful Explore)
     step: int = 0
+    oracle: bool = False  # Stage 2: the object list given to summary() is the TRUE world graph (diagnostic only)
 
     def note_explored(self, room: str, step: int) -> None:
         """Negative evidence: the robot explored this room at this step (whatever it did not see there is not there,
@@ -148,10 +154,12 @@ class FullBelief(CommitmentTracker):
         """Keep a timestamped memory of the robot's own sightings; a later 'unknown' does not erase the last one."""
         for n, w in objs.items():
             m = self.memory.setdefault(n, {"where": "", "first": None, "last": None})
-            if known(w):
-                if w != m["where"]:
-                    m["first"] = step
-                m["where"], m["last"] = w, step
+            if known(w) and w != m["where"]:  # a sighting is dated by when its map row last CHANGED
+                m["where"], m["first"], m["last"] = w, step, step
+
+    def observe_descr(self, objects_descr: str, step: int) -> None:
+        """Read the robot's map at message time, so commitments know what was already true when they were made."""
+        self.observe(parse_objects(objects_descr), int(step))
 
     def add(self, step, source, text, acts):
         """A newer statement by the same speaker about the same object replaces an older one only if it is a
@@ -172,6 +180,10 @@ class FullBelief(CommitmentTracker):
                 c = Commitment(step, source, text, a["act_type"], obj, str(a.get("location", "none")),
                                kind=kind if kind in ("move", "search", "other") else "other",
                                before={n: m["where"] for n, m in self.memory.items() if m["where"] and matches(n, obj)})
+                if any(e.source == source and e.status == "active" and e.step > step and same_object(e.object, obj) and
+                       (e.act == "correction" or (act in REPLACES.get(e.act, ()) and
+                                                  (e.act not in SAME_KIND or e.kind == c.kind))) for e in self.ledger):
+                    c.status = "retracted"  # an older act that arrived late: the newer one already replaced it
                 if not any((o.act, o.kind, set(phrase_words(o.object)), o.location) ==
                            (c.act, c.kind, key, c.location) for o in new):
                     self.ledger.append(c)
@@ -186,6 +198,7 @@ class FullBelief(CommitmentTracker):
             lines.append(f"Step {ev['step']}, {src}:\"\"{text}\"\"")
             if self.mode in ("evu", "state") or text.strip().strip('"').lower().rstrip(".") in PROTOCOL_FILLERS:
                 continue
+            print(f"[p2f] ingest step={step} src={src} text={text[:60]!r}", flush=True)
             new = self.add(step, src, text, self.parse(src, text))
             self.messages.append((step, src, text, [c.object for c in new]))
         return "\n".join(lines) if lines else "Empty."
@@ -248,9 +261,11 @@ class FullBelief(CommitmentTracker):
         def mem(n, w):
             m = self.memory.get(n, {})
             if known(w):
-                return f"- {n}: {w}, OBSERVED by you" + (f" (seen at step {m['last']})" if m.get("last") is not None else "")
+                if self.oracle:
+                    return f"- {n}: {w}, TRUE location (oracle)"
+                return f"- {n}: {w}, OBSERVED by you" + (f" (seen at step {m['first']})" if m.get("first") is not None else "")
             if m.get("where"):
-                return f"- {n}: last seen by you at {m['where']} (step {m['last']}); where it is now is unknown"
+                return f"- {n}: last seen by you at {m['where']} (step {m['first']}); where it is now is unknown"
             return f"- {n}: location unknown (not observed)"
         lines += [mem(n, w) for n, w in sorted(shown.items())] or ["- none of the objects in the messages"]
         if self.mode == "advice":
