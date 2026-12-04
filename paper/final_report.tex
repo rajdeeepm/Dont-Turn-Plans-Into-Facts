@@ -337,6 +337,7 @@ rules are broad, so treat this as a rough estimate (Table~\ref{tab:tax}).
 
 \begin{table}[t]
 \centering\small
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lrrr}
 \toprule
 Failure mode (8 planners, 150 ep.\ each) & Raw & Prompt & Ours \\
@@ -349,7 +350,7 @@ Repeated failing action & \TaxRawFailLoop & \TaxPromptFailLoop & \TaxOursFailLoo
 \midrule
 All failures & \TaxRawFailures & \TaxPromptFailures & \TaxOursFailures \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Keyword-based failure groups on PARTNR-Dialog; not yet validated by hand.}
 \label{tab:tax}
 \end{table}
