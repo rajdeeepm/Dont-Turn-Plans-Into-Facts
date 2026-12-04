@@ -181,7 +181,7 @@ class CommitmentTracker:
             {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}
         try:
             r = self._llm().chat.completions.create(
-                model=self.model, temperature=0, max_tokens=200, seed=0,
+                model=self.model, temperature=0, max_tokens=int(os.getenv("P2F_PARSE_MAX_TOKENS", "512")), seed=0,
                 messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
                 response_format={"type": "json_schema", "json_schema": {"name": "acts", "schema": SCHEMA,
                                                                         "strict": True}}, **kw)

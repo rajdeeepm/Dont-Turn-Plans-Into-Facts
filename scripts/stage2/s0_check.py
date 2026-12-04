@@ -6,8 +6,9 @@ Fails unless, for every condition and every expected episode:
   * the run log and both agents' traces exist, the episode has a metrics block, and the planner imported p2f code from
     repo_s0 (method conditions);
   * every message an agent sent (its Talk[...] at step s, minus "I am listening.") appears EXACTLY ONCE as
-    'Step s, <sender role>:' in the receiver's action trace, and exactly once in the receiver's saved talk prompt if it
-    was sent before the receiver's last talk turn;
+    'Step s+1, <sender role>:' (the receiver reads it on its next step) in the receiver's action trace, and exactly once
+    in the receiver's last saved talk prompt (prompts/<uid>/episode_<ep>_0/<step>-prompts_message-<uid>.txt) if it arrived
+    by the receiver's last talk turn (later messages cannot be in any talk prompt); unparsed Talk actions are not messages;
   * method conditions with a tracker (full, advice): the number of '[p2f] ingest' lines equals the number of such
     messages (each message reaches the tracker once); evu/state/raw: zero.
 Prints the Stage 0 counters per episode (episode_log.py).
@@ -27,7 +28,8 @@ ROLE = {"0": "task receiver", "1": "task giver"}
 def talks(trace: str) -> list:
     """(step, text) of this agent's own non-filler Talk[...] actions."""
     out = []
-    for m in re.finditer(r"Talk\[(.*?)\]\s*\nAssigned!.*?\n(?:.*\n)*?Current step is (\d+)", trace):
+    for m in re.finditer(r"Talk\[(.*?)\]\s*\nAssigned!Result: Success, your message has been delivered!.*?Current step is (\d+)",
+                         trace, re.S):  # only messages the simulator confirms as sent (not an unparsed Talk)
         txt = " ".join(m[1].strip().strip('"').split())
         if txt and txt.lower().rstrip(".") not in FILLER:
             out.append((int(m[2]), txt))
@@ -63,16 +65,20 @@ def main() -> None:
                 fails.append(f"{cond} ep {ep}: traces missing")
                 continue
             tr = {u: (res / "traces" / u / f"trace-episode_{ep}_0-{u}.txt").read_text(errors="replace") for u in "01"}
-            tp = {u: next((res / "prompts" / u).glob(f"prompts_message-episode_{ep}_0-{u}.txt"), None) for u in "01"}
+            tp = {u: max((res / "prompts" / u / f"episode_{ep}_0").glob(f"*-prompts_message-{u}.txt"),
+                         key=lambda f: int(f.name.split("-")[0]), default=None) for u in "01"}
             n_msgs = 0
             for sender, recv in (("0", "1"), ("1", "0")):
                 sent = talks(tr[sender])
                 n_msgs += len(sent)
-                last = max([s for s, _ in talks(tr[recv])] or [0])
+                last = {"0": 6, "1": 5}[recv]  # last scheduled talk turn (LLawCo: agent 0 at 2/4/6, agent 1 at 1/3/5);
+                # a Talk the planner chooses later is sent as an action and never builds a talk prompt
                 talk_text = tp[recv].read_text(errors="replace") if tp[recv] else ""
+                if not talk_text:
+                    fails.append(f"{cond} ep {ep}: no saved talk prompt for agent {recv}")
                 for s, t in sent:
-                    a = count_msg(tr[recv], s, ROLE[sender])
-                    b = count_msg(talk_text, s, ROLE[sender]) if s < last else 1
+                    a = count_msg(tr[recv], s + 1, ROLE[sender])
+                    b = count_msg(talk_text, s + 1, ROLE[sender]) if s + 1 <= last else 1  # read before its last talk turn
                     if a != 1 or b != 1:
                         fails.append(f"{cond} ep {ep} {sender}->{recv} step {s}: action prompt x{a}, talk prompt x{b}: {t[:60]}")
                 print(f"  ep {ep} {sender}->{recv}: {len(sent)} messages checked")

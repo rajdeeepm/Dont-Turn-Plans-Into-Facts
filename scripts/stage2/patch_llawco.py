@@ -586,11 +586,30 @@ def patch_s0b(root: Path) -> None:
         print("patched", p)
 
 
+def patch_s0c(root: Path) -> None:
+    """Stage 0 follow-up (smoke test, Dec 4): LLawCo caps every planner answer at 250 tokens. Conditions that add text
+    to the prompt (advice, EVU, true-state) made Qwen write longer thoughts, so 38-47 answers per 2 episodes were cut off
+    before the action: a truncation artifact, not a method effect. P2F_MAX_TOKENS (same for every condition) sets the cap;
+    the pilots use 1024. Thinking mode keeps its own +6000."""
+    tag = f"{MARK}: s0c"
+    p = root / "habitat_llm/llm/openai_chat.py"
+    s = p.read_text()
+    if tag in s:
+        return
+    old = 'else dict(temperature=0, max_tokens=params.get("max_tokens", 250), stop=[stop] if stop else None)),'
+    assert s.count(old) == 1, "update patch_s0c"
+    s = s.replace(old, 'else dict(temperature=0, max_tokens=int(os.getenv("P2F_MAX_TOKENS", params.get("max_tokens", 250))), '
+                       'stop=[stop] if stop else None)),  ' + tag)
+    p.write_text(s)
+    print("patched", p)
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--s0":  # Stage 0 extras on an already patched SEPARATE checkout
         patch_s0(Path(sys.argv[2]), sys.argv[3])
         patch_oracle_s0(Path(sys.argv[2]))
         patch_s0b(Path(sys.argv[2]))
+        patch_s0c(Path(sys.argv[2]))
         sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)

@@ -6,7 +6,7 @@ set -uo pipefail
 GPU=$1; PORT=$2; M=$3; HF=$4; XV=$5; OUT=$6; CONDS=$7; THINK=${8:-0}
 P=/mnt/brain5/scratch/$USER/cse595_project
 cd $P
-export OMP_NUM_THREADS=6 MKL_NUM_THREADS=6 PYTHONPATH=$P/${P2F_REPO:-repo_s0}/src P2F_LLAWCO=$P/stage2/llawco/${P2F_CHECKOUT:-LLawCo_s0} P2F_LOG_BLOCKS=1 HF_HOME=$P/hf
+export OMP_NUM_THREADS=6 MKL_NUM_THREADS=6 PYTHONPATH=$P/${P2F_REPO:-repo_s0}/src P2F_LLAWCO=$P/stage2/llawco/${P2F_CHECKOUT:-LLawCo_s0} P2F_LOG_BLOCKS=1 HF_HOME=$P/hf P2F_MAX_TOKENS=${P2F_MAX_TOKENS:-1024}
 [ "$THINK" = 1 ] && export P2F_THINKING=1
 [ "$(hostname)" = deeplearn21 ] && { echo "dl21 is not used for pilots (maintenance)"; exit 1; }
 OWN=0
