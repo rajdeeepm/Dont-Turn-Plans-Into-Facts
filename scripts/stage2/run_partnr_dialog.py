@@ -104,7 +104,8 @@ def manifest(args) -> dict:
     planner = (LLAWCO / "habitat_llm/planner/roco_planner_comm.py").read_text(errors="replace")
     baked = sorted(set(re.findall(r"_sys.path.insert\(0, '([^']+)'\)", planner)))  # the p2f code the planner imports
     patched = ["habitat_llm/planner/roco_planner_comm.py", "habitat_llm/llm/openai_chat.py",
-               "habitat_llm/world_model/dynamic_world_graph.py", "habitat_llm/world_model/world_graph.py"]
+               "habitat_llm/world_model/dynamic_world_graph.py", "habitat_llm/world_model/world_graph.py",
+               "habitat_llm/agent/env/environment_interface.py"]  # speech queue + stale-event serial (patch_s0f)
     p2f_src = os.environ.get("PYTHONPATH", "")
     return {"llawco": str(LLAWCO), "llawco_commit": git("rev-parse", "HEAD", cwd=LLAWCO),
             "llawco_patched_sha256": {f: sha(LLAWCO / f) for f in patched},
