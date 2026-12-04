@@ -53,3 +53,18 @@ Read the blocks of every full / full_t / full_t_o episode of the smoke test:
     unclosed channel or a Qwen answer without `</think>` as unclosed reasoning (empty answer, logged). Probed live on
     both servers before the fix (`skip_special_tokens` false keeps `<|channel>...<channel|>`; no trailing tokens).
 - Re-run of both checks on the new copy `repo_s3`/`LLawCo_s3` (commit e38bdd4): `results_s3_smoke`, `results_s3_think`.
+
+## Pilot-code re-run on `repo_s3`/`LLawCo_s3` (commit e38bdd4 + final checkers; Dec 4, 11:35-18:07)
+- **Thinking off** (`results_s3_smoke`, 7 conditions x 2 models x 2 episodes): delivery OK and oracle OK on both models
+  (`docs/roadmap/smoke/s3_smoke_*.txt`). Cut-offs: 1 in ~1,500 planner steps (Qwen `state_o`); no unparsed answers
+  (`s3_format_off.txt`). The stale-speech fix fired 62 times in Qwen `full_t_o` (both robots stuck on Pick of objects
+  they had not found: the open oracle-arm problem), and 0 times elsewhere.
+- **Thinking on** (`results_s3_think`, raw/full_t/advice_t/evu_t; Qwen top_k 20 + presence 1.5): **no reasoning text in
+  any action or message**; cut-off rate per model/arm 0-4.2% of thinking calls (worst Gemma `full_t` 3/71), all under 5%;
+  each cut-off is an unclosed reasoning, answer dropped (`s3_format_on.txt`). Delivery OK on both models with the final
+  checker (`s3_think_*.txt`).
+  - Checker changes found by this run: a dropped answer becomes an EMPTY message, which is delivered once and ingested
+    once; the checker ignored empty sends (now counted). Qwen `evu_t` sent its ESTIMATE/VERIFY/UPDATE notes as a message
+    (model behaviour under thinking, not leaked reasoning); it contains a blank line, and dialogue lines split at blank
+    lines, so it is matched by prefix. Tests added (95 pass). The final checker still fails the s2 runs for the s2 bugs.
+- Known for the pilots: empty messages after a dropped answer, and EVU notes sent as messages, are counted per arm.

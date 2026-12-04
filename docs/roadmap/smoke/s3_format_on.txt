@@ -1,0 +1,8 @@
+qwen35_9b advice_t: planner_steps=166 thinking_calls=79 cutoffs=2 unclosed=2 leaked=0 unparsed=0 stale_skips=0
+qwen35_9b evu_t: planner_steps=142 thinking_calls=67 cutoffs=2 unclosed=1 leaked=0 unparsed=2 stale_skips=0
+qwen35_9b full_t: planner_steps=178 thinking_calls=85 cutoffs=1 unclosed=1 leaked=0 unparsed=2 stale_skips=0
+qwen35_9b raw: planner_steps=124 thinking_calls=58 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0
+gemma4_12b advice_t: planner_steps=134 thinking_calls=63 cutoffs=1 unclosed=1 leaked=0 unparsed=2 stale_skips=0
+gemma4_12b evu_t: planner_steps=130 thinking_calls=61 cutoffs=1 unclosed=1 leaked=0 unparsed=2 stale_skips=0
+gemma4_12b full_t: planner_steps=150 thinking_calls=71 cutoffs=3 unclosed=3 leaked=0 unparsed=6 stale_skips=0
+gemma4_12b raw: planner_steps=232 thinking_calls=112 cutoffs=1 unclosed=1 leaked=0 unparsed=0 stale_skips=0

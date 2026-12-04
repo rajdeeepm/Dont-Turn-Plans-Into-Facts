@@ -32,9 +32,9 @@ def talks(trace: str) -> list:
     out = []
     for m in re.finditer(r"Talk\[(.*?)\]\s*\nAssigned!Result: Success, your message has been delivered!.*?Current step is (\d+)",
                          trace, re.S):  # only messages the simulator confirms as sent (not an unparsed Talk)
-        txt = " ".join(m[1].strip().strip('"').split())
-        if txt and txt.lower().rstrip(".") not in FILLER:
-            out.append((int(m[2]), txt))
+        raw = m[1].strip().strip('"')  # raw text: blank lines inside a message matter for same()
+        if " ".join(raw.split()).lower().rstrip(".") not in FILLER:  # an EMPTY message (answer dropped) is still sent
+            out.append((int(m[2]), raw))
     return out
 
 
@@ -50,7 +50,14 @@ def entries(text: str) -> list:
 
 def count_msg(ents: list, step: int, role: str, body: str) -> int:
     """How many dialogue lines carry THIS message: same step, same sender role, same text."""
-    return sum(1 for s, r, b in ents if s == step and r == role and b == norm(body))
+    return sum(1 for s, r, b in ents if s == step and r == role and same(b, body))
+
+
+def same(received: str, sent: str) -> bool:
+    """The received dialogue line carries this sent text. Dialogue lines are split at blank lines, so a message that
+    itself contains a blank line is read up to it: then the received text must be a prefix (40+ chars) of the sent one."""
+    t = norm(sent)
+    return received == t or ("\n\n" in sent and len(received) >= 40 and t.startswith(received))
 
 
 def main() -> None:
@@ -104,10 +111,10 @@ def main() -> None:
                 # no re-delivery at ANY later step (a stale observation re-sent old speech, smoke s2): every copy of a
                 # sender's text in the receiver's trace must match one sent message
                 got = collections.Counter(b for _, r, b in ents_a if r == ROLE[sender] and b.strip(" .") not in FILLER)
-                want_n = collections.Counter(norm(t) for _, t in sent)
                 for body in got:
-                    if got[body] != want_n.get(body, 0):
-                        fails.append(f"{cond} ep {ep} {sender}->{recv}: text received x{got[body]}, sent x{want_n.get(body, 0)}: {body[:60]}")
+                    n_sent = sum(1 for _, t in sent if same(body, t))
+                    if got[body] != n_sent:
+                        fails.append(f"{cond} ep {ep} {sender}->{recv}: text received x{got[body]}, sent x{n_sent}: {body[:60]}")
                 print(f"  ep {ep} {sender}->{recv}: {len(sent)} messages checked")
             ing = len(re.findall(r"\[p2f\] ingest step=", "\n".join(eps[ep]["lines"])))
             exp = n_msgs if base in ("full", "advice") else 0

@@ -1,0 +1,31 @@
+## delivery check (final checker: empty messages counted, blank-line messages matched by prefix)
+== raw: belief code not loaded
+  ep 369 0->1: 3 messages checked
+  ep 369 1->0: 3 messages checked
+  counters {"episode": 369, "sim_step_count": 8842.0, "replanning_count_0": 27.0, "replanning_count_1": 13.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": true, "cap": false}}, "longest_repeat": 2, "loop10": false, "delivered_lines": 18, "talk_blocks": 0, "action_blocks": 0, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+  ep 370 0->1: 3 messages checked
+  ep 370 1->0: 3 messages checked
+  counters {"episode": 370, "sim_step_count": 5250.0, "replanning_count_0": 11.0, "replanning_count_1": 19.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": true, "cap": false}}, "longest_repeat": 1, "loop10": false, "delivered_lines": 18, "talk_blocks": 0, "action_blocks": 0, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+== full_t: belief code [('full-7', '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s3/src/p2f/partnr/full_belief.py')]
+  ep 369 0->1: 3 messages checked
+  ep 369 1->0: 3 messages checked
+  counters {"episode": 369, "sim_step_count": 7830.0, "replanning_count_0": 34.0, "replanning_count_1": 28.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": true, "cap": false}}, "longest_repeat": 3, "loop10": false, "delivered_lines": 18, "talk_blocks": 5, "action_blocks": 50, "llm_cut_off": 1, "no_action": 2, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 4}
+  ep 370 0->1: 3 messages checked
+  ep 370 1->0: 3 messages checked
+  counters {"episode": 370, "sim_step_count": 3581.0, "replanning_count_0": 12.0, "replanning_count_1": 23.0, "end": "both Done", "stops": {"0": {"done": true, "cap": false}, "1": {"done": true, "cap": false}}, "longest_repeat": 1, "loop10": false, "delivered_lines": 18, "talk_blocks": 5, "action_blocks": 23, "llm_cut_off": 0, "no_action": 0, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 1}
+== advice_t: belief code [('full-7', '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s3/src/p2f/partnr/full_belief.py')]
+  ep 369 0->1: 3 messages checked
+  ep 369 1->0: 4 messages checked
+  counters {"episode": 369, "sim_step_count": 3937.0, "replanning_count_0": 28.0, "replanning_count_1": 15.0, "end": "success", "stops": {"1": {"done": true, "cap": false}, "0": {"done": true, "cap": false}}, "longest_repeat": 2, "loop10": false, "delivered_lines": 18, "talk_blocks": 5, "action_blocks": 31, "llm_cut_off": 1, "no_action": 0, "parse_error": 0, "parse_empty": 1, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 2}
+  ep 370 0->1: 3 messages checked
+  ep 370 1->0: 3 messages checked
+  counters {"episode": 370, "sim_step_count": 3282.0, "replanning_count_0": 24.0, "replanning_count_1": 24.0, "end": "both Done", "stops": {"0": {"done": true, "cap": false}, "1": {"done": true, "cap": false}}, "longest_repeat": 1, "loop10": false, "delivered_lines": 17, "talk_blocks": 5, "action_blocks": 36, "llm_cut_off": 1, "no_action": 0, "parse_error": 0, "parse_empty": 1, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 1}
+== evu_t: belief code [('full-7', '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s3/src/p2f/partnr/full_belief.py')]
+  ep 369 0->1: 3 messages checked
+  ep 369 1->0: 3 messages checked
+  counters {"episode": 369, "sim_step_count": 4231.0, "replanning_count_0": 22.0, "replanning_count_1": 28.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": true, "cap": false}}, "longest_repeat": 1, "loop10": false, "delivered_lines": 22, "talk_blocks": 6, "action_blocks": 38, "llm_cut_off": 1, "no_action": 2, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+  ep 370 0->1: 3 messages checked
+  ep 370 1->0: 3 messages checked
+  counters {"episode": 370, "sim_step_count": 3223.0, "replanning_count_0": 12.0, "replanning_count_1": 17.0, "end": "success", "stops": {"0": {"done": true, "cap": false}, "1": {"done": true, "cap": false}}, "longest_repeat": 1, "loop10": false, "delivered_lines": 17, "talk_blocks": 6, "action_blocks": 17, "llm_cut_off": 1, "no_action": 1, "parse_error": 0, "parse_empty": 0, "parse_cut_off": 0, "graph_skipped": 0, "malformed_event": 0, "no_parent": 0, "explored": 0}
+
+DELIVERY OK
