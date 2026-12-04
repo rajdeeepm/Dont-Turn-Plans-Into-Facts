@@ -18,6 +18,16 @@ read-only); its reviews are saved in `docs/roadmap/reviews/`.
 - **Development:** `val` episodes in `val_mini` scenes but not in `val_mini` (328), plus `val_mini` 150-249 and 350-368.
 - **Archived, never tuned on:** `val_mini` 0-149 (old test) and 250-349 (Dec 3 negative result).
 
+## Progress log
+- **Dec 4, 00:00-00:40.** Claims checked (table above). Belief tracker full-2 -> full-5: the six bugs plus 12 more cases
+  found by the reviewer, each a test (`tests/test_roadmap_bugs.py`, 81 tests pass). Separate checkout `LLawCo_s0` patched
+  by `patch_llawco.py --s0` (queue read once, talk hook, negative evidence, logs); the running Dec 3 jobs are untouched.
+  Splits built (`data/partnr_splits.json`). Reviews: `docs/roadmap/reviews/review_00.md` (plan), `review_01.md` (code).
+  Review 01 found the checkout was still importing the OLD p2f code: fixed (the planner now imports `repo_s0/src`, and each
+  run logs the file it imported). First smoke test discarded for that reason; second smoke test running on dl21.
+- **Stage 1 started early** (it only reads Dec 3 logs): `docs/roadmap/stage1_forensics.md`. Main finding so far: on Qwen the
+  advice ("go and check, or do it yourself") produces navigation loops; labels reduce them; plain history rarely has them.
+
 ## Stage 0: trustworthy infrastructure (in progress)
 Every fix applies to **every condition**, including plain history, so earlier numbers are not comparable to new ones.
 1. Message delivery: read the queue once per step and give the same events to the action prompt, the talk prompt and the
