@@ -121,7 +121,8 @@ def manifest(args) -> dict:
                                  if Path(d).parent.joinpath("COMMIT_BASE").exists()), git("rev-parse", "HEAD")),
             "model": args.model, "served_models": [m.get("id") for m in models.get("data", [])] if "data" in models else models,
             "vllm_version": version, "decoding": {"thinking": os.environ.get("P2F_THINKING", "0"), "max_tokens": os.environ.get("P2F_MAX_TOKENS", "250"),
-                                                  "parse_max_tokens": os.environ.get("P2F_PARSE_MAX_TOKENS", "512"),
+                                                  "parse_max_tokens": os.environ.get("P2F_PARSE_MAX_TOKENS", "512"), "top_k": os.environ.get("P2F_TOP_K", ""),
+                                                  "presence_penalty": os.environ.get("P2F_PRESENCE_PENALTY", ""),
                                                   "seed": os.environ.get("P2F_SEED", "0"), "chat_template_kwargs": not args.no_template_kwargs},
             "only_agent": os.environ.get("P2F_ONLY_AGENT", "")}
 

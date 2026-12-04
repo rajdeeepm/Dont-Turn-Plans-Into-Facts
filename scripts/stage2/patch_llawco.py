@@ -604,12 +604,37 @@ def patch_s0c(root: Path) -> None:
     print("patched", p)
 
 
+def patch_s0d(root: Path) -> None:
+    """Thinking-mode check (Dec 4): Qwen3.5-9B with thinking hit the token cap in ~30% of calls with repetition loops
+    ("Wait, I need to check ... Okay."). P2F_TOP_K and P2F_PRESENCE_PENALTY add the vendor's recommended thinking
+    sampling (Qwen: top_k 20, presence_penalty up to 2 against endless repetition). Unset = unchanged."""
+    tag = f"{MARK}: s0d"
+    p = root / "habitat_llm/llm/openai_chat.py"
+    s = p.read_text()
+    if tag in s:
+        return
+    old = '**(dict(temperature=0.6, top_p=0.95, max_tokens=params.get("max_tokens", 250) + 6000) if os.getenv("P2F_THINKING") == "1"'
+    assert s.count(old) == 1, "update patch_s0d"
+    s = s.replace(old, '**(dict(temperature=0.6, top_p=0.95, max_tokens=params.get("max_tokens", 250) + 6000, '
+                       'presence_penalty=float(os.getenv("P2F_PRESENCE_PENALTY", "0"))) if os.getenv("P2F_THINKING") == "1"')
+    old = 'extra_body={} if os.getenv("P2F_NO_TEMPLATE_KWARGS") else'
+    assert s.count(old) == 1, "update patch_s0d (extra_body)"
+    s = s.replace(old, 'extra_body=({"top_k": int(os.environ["P2F_TOP_K"])} if os.getenv("P2F_TOP_K") else {}) | (  ' + tag + '\n'
+                       '                {} if os.getenv("P2F_NO_TEMPLATE_KWARGS") else')
+    old = '                {"chat_template_kwargs": {"enable_thinking": os.getenv("P2F_THINKING") == "1"}})\n'
+    assert s.count(old) == 1, "update patch_s0d (close)"
+    s = s.replace(old, '                {"chat_template_kwargs": {"enable_thinking": os.getenv("P2F_THINKING") == "1"}}))\n')
+    p.write_text(s)
+    print("patched", p)
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--s0":  # Stage 0 extras on an already patched SEPARATE checkout
         patch_s0(Path(sys.argv[2]), sys.argv[3])
         patch_oracle_s0(Path(sys.argv[2]))
         patch_s0b(Path(sys.argv[2]))
         patch_s0c(Path(sys.argv[2]))
+        patch_s0d(Path(sys.argv[2]))
         sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)
