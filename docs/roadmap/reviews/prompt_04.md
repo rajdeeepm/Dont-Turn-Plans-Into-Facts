@@ -9,7 +9,10 @@ Independent read-only review #4. Context: `docs/roadmap/roadmap.txt`, `docs/hand
 - Code: `scripts/stage2/patch_llawco.py` (`patch_s0f`), `scripts/stage2/s0_check.py`, `scripts/stage2/s0_oracle_check.py`,
   `scripts/stage2/run_partnr_dialog.py` (manifest pins `environment_interface.py`). Resulting LLawCo files of the new pilot
   copy `LLawCo_s3`: `docs/roadmap/llawco_s0/` (roco_planner_comm.py, openai_chat.py, environment_interface.py).
-- Re-run on `repo_s3`/`LLawCo_s3` (commit e38bdd4): `docs/roadmap/smoke/s3_*.txt` (delivery, oracle, format numbers).
+- Re-run on `repo_s3`/`LLawCo_s3` (commit e38bdd4): `docs/roadmap/smoke/s3_*.txt` (delivery, oracle, format numbers);
+  summary in `docs/roadmap/stage0_audit.md`, section "Pilot-code re-run". The thinking run led to two more checker
+  changes (empty messages counted; blank-line messages matched by prefix; `tests/test_s0_check.py`). Is that sound, or
+  does it hide a real delivery fault? Should empty messages after a dropped answer be sent at all?
 - Open design problem (audit, "Oracle-arm design problem"): the true-state block names objects the robot has not found,
   and Qwen robots then call Pick[obj] on an object missing from their own map, again and again. Options:
   A. keep as is and report it; B. add one line to every oracle block ("an object you have not found yet must be reached
