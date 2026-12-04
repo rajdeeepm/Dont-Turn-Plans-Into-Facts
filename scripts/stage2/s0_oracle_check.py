@@ -15,6 +15,33 @@ ACT = re.compile(r"Now Executing: \{(\d+): \('(Place|Pick)', '([^']*)'")
 BLOCK = re.compile(r"\[p2f\] BLOCK BEGIN\n(.*?)\n\[p2f\] BLOCK END", re.S)
 
 
+def _rows(chunk: str) -> dict:
+    """object -> normalized location from lines 'obj: loc' or '- obj: loc' (object rows only)."""
+    out = {}
+    for l in chunk.splitlines():
+        m = re.match(r"^(?:- )?([A-Za-z][\w]*_\d+):\s+(.*\S)\s*$", l)
+        if m:
+            out[m[1]] = " ".join(m[2].split())
+    return out
+
+
+def exact_truth(text: str, all_rows: bool):
+    """Each '[p2f] TRUTH' list (the true graph's rows for that robot, logged right before its block) against the block:
+    every object row in the block must equal its true row exactly; in state_o every true object must be in the block."""
+    n, bad = 0, []
+    for m in re.finditer(r"\[p2f\] TRUTH BEGIN\n(.*?)\n\[p2f\] TRUTH END\n\[p2f\] BLOCK BEGIN\n(.*?)\n\[p2f\] BLOCK END", text, re.S):
+        truth, block = _rows(m[1]), _rows(m[2])
+        for obj, loc in block.items():
+            n += 1
+            if obj not in truth:
+                bad.append(f"{obj}: in block ({loc}) but not in the true graph")
+            elif not (loc == truth[obj] or loc.startswith(truth[obj] + " ")):  # the block may add a label after it
+                bad.append(f"{obj}: block says {loc!r}, true graph says {truth[obj]!r}")
+        if all_rows:
+            bad += [f"{obj}: in the true graph ({loc}) but missing from the block" for obj, loc in truth.items() if obj not in block]
+    return n, bad
+
+
 def main() -> None:
     root, bad = Path(sys.argv[1]), 0
     for cond_dir in sorted(p for p in root.iterdir() if p.is_dir()):
@@ -24,6 +51,12 @@ def main() -> None:
             bad += leak
             print(f"{cond_dir.name}: ordinary arm, blocks with true-state text: {leak}")
             continue
+        if "[p2f] TRUTH BEGIN" in text:  # patch_s0g runs: every block row against the true rows logged with it
+            n, bad_rows = exact_truth(text, all_rows=cond_dir.name.startswith("state"))
+            for b_ in bad_rows:
+                print("  TRUTH MISMATCH", cond_dir.name, b_)
+            bad += len(bad_rows)
+            print(f"{cond_dir.name}: oracle arm, block rows checked against the true graph: {n}, mismatches {len(bad_rows)}")
         checked = mism = 0
         pending = []  # (obj, expected substring) waiting for the next block
         lines = text.split("\n")

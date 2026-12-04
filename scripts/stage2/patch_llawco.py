@@ -700,6 +700,116 @@ def patch_s0f(root: Path) -> None:
         print("patched", p)
 
 
+ORACLE_HINT = ("Note (true-state information): an object you have not found yet is not in your own map, and Pick fails "
+               "on it. First Navigate to (or Explore) the furniture or room where it is, then Pick it.")
+
+
+def patch_s0g(root: Path) -> None:
+    """Review 04:
+    1. speech: the batch serial travels WITH the batch (observations['events_serial']); pending speech is cleared on
+       reset; '<|SEP|>' splits once (a body containing it is no longer dropped, in the talk skill and the reader); every
+       event is logged when the simulator emits it ('[p2f] speech sent ... sha= text=') and when a planner reads it
+       ('[p2f] speech read uid= ... sha= step='), so the checker compares exact payloads, not trace text;
+    2. a talk turn whose answer was dropped (empty) emits NO speech: logged '[p2f] talk turn skipped', the robot Waits;
+    3. thinking: an answer cut off by the token limit (even after the reasoning closed) and a Gemma answer that starts
+       with the bare 'thought' label are dropped like unclosed reasoning (logged with the reason);
+    4. oracle runs (P2F_ORACLE=state): the true rows used for the block are logged right before it ('[p2f] TRUTH BEGIN')
+       for the oracle check, and the action-time block ends with ORACLE_HINT (review 04 option B: reach an object
+       before Pick)."""
+    tag = f"{MARK}: s0g"
+    p = root / "habitat_llm/agent/env/environment_interface.py"
+    s = p.read_text()
+    if tag not in s:
+        edits = [
+            ("                _speech.append(f\"{_a['source']}<|SEP|>{_a['content']}\")\n",
+             "                _speech.append(f\"{_a['source']}<|SEP|>{_a['content']}\")\n"
+             f"                import hashlib as _hl  {tag} exact payload log\n"
+             "                print(f\"[p2f] speech sent from={_a['source']} sha={_hl.sha1(str(_a['content']).encode()).hexdigest()[:12]} \"\n"
+             "                      f\"text={str(_a['content'])!r}\")\n"),
+            ("            self._p2f_ev_serial = getattr(self, \"_p2f_ev_serial\", 0) + 1  # >>> p2f patch: s0f\n",
+             "            self._p2f_ev_serial = getattr(self, \"_p2f_ev_serial\", 0) + 1  # >>> p2f patch: s0f\n"
+             f"            batch[\"events_serial\"] = torch.tensor([self._p2f_ev_serial], dtype=torch.int64)  {tag}\n"),
+            ("        if not move_to_next_episode:\n            # We set this variable to reset the environment but stay in the same episode\n",
+             f"        self._p2f_events = []  {tag} no speech crosses an episode boundary\n"
+             "        if not move_to_next_episode:\n            # We set this variable to reset the environment but stay in the same episode\n"),
+        ]
+        for old, new in edits:
+            assert s.count(old) == 1, f"update patch_s0g (env): {old[:60]!r} x{s.count(old)}"
+            s = s.replace(old, new)
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/tools/general/talk_skill.py"
+    s = p.read_text()
+    if tag not in s:
+        old = ("        if TALK_SEP_TOKEN not in input_query or len(input_query.split(TALK_SEP_TOKEN)) != 2:\n"
+               "            return None, f\"SEP token {TALK_SEP_TOKEN} is required in query!\"\n"
+               "        source, content = input_query.split(TALK_SEP_TOKEN)\n")
+        assert s.count(old) == 1, "update patch_s0g (talk skill)"
+        s = s.replace(old, f"        if TALK_SEP_TOKEN not in input_query:  {tag} split once: the body may contain the token\n"
+                           "            return None, f\"SEP token {TALK_SEP_TOKEN} is required in query!\"\n"
+                           "        source, content = input_query.split(TALK_SEP_TOKEN, 1)\n")
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if tag not in s:
+        edits = [
+            ("        _ser = getattr(self.env_interface, \"_p2f_ev_serial\", None)  # >>> p2f patch: s0f each batch is read once\n",
+             f"        _ser = observations.get(\"events_serial\", None) if hasattr(observations, \"get\") else None  {tag}\n"
+             "        _ser = int(_ser.reshape(-1)[0]) if _ser is not None else getattr(self.env_interface, \"_p2f_ev_serial\", None)\n"),
+            ("            if sep_token not in decoded or len(decoded.split(sep_token)) != 2:  # >>> p2f patch: s0 skip, do not drop the rest\n",
+             f"            if sep_token not in decoded:  {tag} split once\n"),
+            ("            agent_name, content = decoded.split(sep_token)\n",
+             "            agent_name, content = decoded.split(sep_token, 1)\n"),
+            ("            if str(agent_uid) == str(self.agents[0].uid):\n                continue\n",
+             "            if str(agent_uid) == str(self.agents[0].uid):\n                continue\n"
+             f"            import hashlib as _hl  {tag} exact payload log\n"
+             "            print(f\"[p2f] speech read uid={self.agents[0].uid} from={agent_name} \"\n"
+             "                  f\"sha={_hl.sha1(content.encode()).hexdigest()[:12]} step={observations['step']}\")\n"),
+            ("            self.message_content = self.get_talk_input(message_prompt)[\"llm_response\"]\n"
+             "            planner_prompt = self.curr_prompt.replace(self.message_placeholder, self.message_content)\n"
+             "            return {\"llm_response\": f\"Thought: I need to talk.\\nTalk[]\"}\n",
+             "            self.message_content = self.get_talk_input(message_prompt)[\"llm_response\"]\n"
+             "            planner_prompt = self.curr_prompt.replace(self.message_placeholder, self.message_content)\n"
+             f"            if not str(self.message_content).strip():  {tag} dropped answer: no speech\n"
+             "                print(f\"[p2f] talk turn skipped (empty answer) step={self.step_id} uid={self._agents[0].uid}\")\n"
+             "                return {\"llm_response\": \"Thought: I have no message to send.\\nWait[]\"}\n"
+             "            return {\"llm_response\": f\"Thought: I need to talk.\\nTalk[]\"}\n"),
+            ("        if _os.getenv('P2F_LOG_BLOCKS') == '1':  # >>> p2f patch: s0 audit: the whole block\n"
+             "            print('[p2f] BLOCK BEGIN\\n' + block + '\\n[p2f] BLOCK END')\n",
+             f"        if _os.getenv('P2F_ORACLE') == 'state':  {tag} option B + truth log for the oracle check\n"
+             f"            block = block + '\\n' + {ORACLE_HINT!r}\n"
+             "            if _os.getenv('P2F_LOG_BLOCKS') == '1':\n"
+             "                print('[p2f] TRUTH BEGIN\\n' + descr + '\\n[p2f] TRUTH END')\n"
+             "        if _os.getenv('P2F_LOG_BLOCKS') == '1':  # >>> p2f patch: s0 audit: the whole block\n"
+             "            print('[p2f] BLOCK BEGIN\\n' + block + '\\n[p2f] BLOCK END')\n"),
+        ]
+        for old, new in edits:
+            assert s.count(old) == 1, f"update patch_s0g (planner): {old[:60]!r} x{s.count(old)}"
+            s = s.replace(old, new)
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/llm/openai_chat.py"
+    s = p.read_text()
+    if tag not in s:
+        edits = [
+            ("        if getattr(text_response.choices[0], 'finish_reason', None) == 'length':  # >>> p2f patch: s0 cut-off log\n",
+             f"        _p2f_fr = getattr(text_response.choices[0], 'finish_reason', None)  {tag}\n"
+             "        if getattr(text_response.choices[0], 'finish_reason', None) == 'length':  # >>> p2f patch: s0 cut-off log\n"),
+            ("            if '<think>' in text_response or '<|channel>' in text_response or _qwen_open:  # >>> p2f patch: s0f unclosed: no answer\n"
+             "                print(f\"[p2f] thinking unclosed, answer dropped ({len(_raw)} chars)\")\n",
+             "            _gemma_bare = 'gemma' in os.getenv('P2F_MODEL', '').lower() and text_response.lstrip().startswith('thought\\n')\n"
+             f"            if '<think>' in text_response or '<|channel>' in text_response or _qwen_open or _gemma_bare or _p2f_fr == 'length':  {tag}\n"
+             "                print(f\"[p2f] thinking unclosed, answer dropped ({len(_raw)} chars) reason=\"\n"
+             "                      f\"{'cut off' if _p2f_fr == 'length' else 'bare thought label' if _gemma_bare else 'unclosed'}\")\n"),
+        ]
+        for old, new in edits:
+            assert s.count(old) == 1, f"update patch_s0g (openai_chat): {old[:60]!r} x{s.count(old)}"
+            s = s.replace(old, new)
+        p.write_text(s)
+        print("patched", p)
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--s0":  # Stage 0 extras on an already patched SEPARATE checkout
         patch_s0(Path(sys.argv[2]), sys.argv[3])
@@ -709,6 +819,7 @@ if __name__ == "__main__":
         patch_s0d(Path(sys.argv[2]))
         patch_s0e(Path(sys.argv[2]))
         patch_s0f(Path(sys.argv[2]))
+        patch_s0g(Path(sys.argv[2]))
         sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)

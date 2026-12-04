@@ -41,3 +41,41 @@ def test_message_with_blank_line_matches_its_prefix():
     assert len(recv) == 1 and same(recv[0][2], sent)
     assert not same(norm("ESTIMATE: short"), sent)  # too short to accept as a prefix
     assert not same(norm("UPDATE: start in bedroom 1 and keep searching every room"), sent)
+
+
+def _exact_case(extra_read=False, trace_text=None, ingest=True):
+    from s0_check import exact
+    msg = '"I will check the bedroom.\n\nThen the kitchen."'
+    lines = [f"[p2f] speech sent from=agent_1 sha=abc123 text={msg!r}",
+             "[p2f] speech read uid=0 from=task giver sha=abc123 step=2",
+             "[p2f] delivered step=2 uid=0 lines=1"]
+    if ingest:
+        lines.append(f"[p2f] ingest step=2 src=task giver text={msg[:60]!r}")
+    if extra_read:  # the same batch read again later (the s2 stale-speech bug)
+        lines += ["[p2f] speech read uid=0 from=task giver sha=abc123 step=3", "[p2f] delivered step=3 uid=0 lines=1"]
+    line = f'Step 2, task giver:""{msg}""'
+    tr = {"0": trace_text if trace_text is not None else "New dialogue\n" + line + "\n", "1": ""}
+
+    class P:  # a saved talk prompt
+        def read_text(self, errors=None):
+            return tr["0"]
+    return exact(lines, tr, {"0": P(), "1": None}, "full", "t")
+
+
+def test_exact_ok_and_failures():
+    assert _exact_case() == []
+    assert any("no matching send" in f for f in _exact_case(extra_read=True))
+    altered = 'New dialogue\nStep 2, task giver:""' + '"I will check the bedroom.\n\nThen the garage."' + '""\n'
+    assert any("action trace x0" in f for f in _exact_case(trace_text=altered))
+    assert any("tracker ingested" in f for f in _exact_case(ingest=False))
+
+
+def test_oracle_exact_truth():
+    from s0_oracle_check import exact_truth
+    t = ("[p2f] TRUTH BEGIN\nvase_0:  floor_living_room_1 in living_room_1\ncup_1: table_3 in kitchen_1\n[p2f] TRUTH END\n"
+         "[p2f] BLOCK BEGIN\nWhere\n- vase_0: floor_living_room_1 in living_room_1\n- cup_1: table_3 in kitchen_1\n[p2f] BLOCK END")
+    assert exact_truth(t, True) == (2, [])
+    assert exact_truth(t.replace("- cup_1: table_3", "- cup_1: table_39"), True)[1]   # wrong place (prefix trap)
+    assert exact_truth(t.replace("- vase_0: floor", "- vase_0: held by you floor"), True)[1]  # wrong holder
+    assert exact_truth(t.replace("- cup_1: table_3 in kitchen_1\n", ""), True)[1]     # missing row in state_o
+    assert exact_truth(t.replace("- cup_1: table_3 in kitchen_1\n", ""), False)[1] == []  # full_t_o lists only some

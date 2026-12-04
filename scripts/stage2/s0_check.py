@@ -30,7 +30,8 @@ ROLE = {"0": "task receiver", "1": "task giver"}
 def talks(trace: str) -> list:
     """(step, text) of this agent's own non-filler Talk[...] actions."""
     out = []
-    for m in re.finditer(r"Talk\[(.*?)\]\s*\nAssigned!Result: Success, your message has been delivered!.*?Current step is (\d+)",
+    for m in re.finditer(r"Talk\[((?:(?!Assigned!|\nTalk\[).)*?)\]\s*\nAssigned!Result: Success, your message has been delivered!"
+                         r"(?:(?!Talk\[).)*?Current step is (\d+)",  # one Talk, its own result (review 04)
                          trace, re.S):  # only messages the simulator confirms as sent (not an unparsed Talk)
         raw = m[1].strip().strip('"')  # raw text: blank lines inside a message matter for same()
         if " ".join(raw.split()).lower().rstrip(".") not in FILLER:  # an EMPTY message (answer dropped) is still sent
@@ -60,6 +61,54 @@ def same(received: str, sent: str) -> bool:
     return received == t or ("\n\n" in sent and len(received) >= 40 and t.startswith(received))
 
 
+def exact(lines: list, tr: dict, tp: dict, base: str, tag: str) -> list:
+    """Exact payload check (patch_s0g logs). Every speech event the simulator emitted ('[p2f] speech sent') is read
+    once by the OTHER robot ('[p2f] speech read', same sha), unless that robot never planned again after it; each read
+    shows up exactly once, character for character ('Step s, <role>:""<text>""'), in the receiver's action trace and,
+    if s <= the receiver's last scheduled talk turn, in its last talk prompt; tracker arms (full, advice) ingest each
+    non-filler read once, at that step, from that sender; a read with no matching send fails."""
+    fails, sent, reads, plans = [], [], [], {"0": [], "1": []}
+    for i, l in enumerate(lines):
+        if m := re.match(r"\[p2f\] speech sent from=agent_(\d+) sha=(\w+) text=(.*)$", l):
+            sent.append((i, m[1], m[2], ast.literal_eval(m[3])))
+        elif m := re.match(r"\[p2f\] speech read uid=(\d+) from=(.+?) sha=(\w+) step=(\d+)", l):
+            reads.append((i, m[1], m[2], m[3], int(m[4])))
+        elif m := re.match(r"\[p2f\] delivered step=\d+ uid=(\d+)", l):
+            plans[m[1]].append(i)
+    text_of = {sha: t for _, _, sha, t in sent}
+    used = set()
+    for i, frm, sha, t in sent:
+        to = "1" if frm == "0" else "0"
+        hit = [r for r in reads if r[1] == to and r[2] == ROLE[frm] and r[3] == sha and r[0] > i and r[0] not in used]
+        if hit:
+            used.add(hit[0][0])
+        elif any(j > i for j in plans[to]):
+            fails.append(f"{tag} {frm}->{to}: sent but never read: {t[:60]!r}")
+    for i, uid, role, sha, step in reads:
+        if i not in used:
+            fails.append(f"{tag} uid {uid} step {step}: read with no matching send (duplicate or stale): sha {sha}")
+            continue
+        t = text_of[sha]
+        line = f'Step {step}, {role}:""{t}""'
+        a = tr[uid].count(line)
+        last = {"0": 6, "1": 5}[uid]
+        b = (tp[uid].read_text(errors="replace").count(line) if tp[uid] else 0) if step <= last else 1
+        if a != 1 or b != 1:
+            fails.append(f"{tag} uid {uid} step {step}: exact text in action trace x{a}, talk prompt x{b}: {t[:60]!r}")
+        if base in ("full", "advice") and t.strip().strip('"').lower().rstrip(".") not in FILLER:
+            k = sum(1 for l in lines if l.startswith(f"[p2f] ingest step={step} src={role} text=")
+                    and ast.literal_eval(l.split(" text=", 1)[1]) == t[:60])
+            if k != 1:
+                fails.append(f"{tag} uid {uid} step {step}: tracker ingested it x{k}: {t[:60]!r}")
+    n_ing = sum(1 for l in lines if l.startswith("[p2f] ingest step="))
+    exp = sum(1 for i, uid, role, sha, step in reads if i in used and text_of[sha].strip().strip('"').lower().rstrip(".")
+              not in FILLER) if base in ("full", "advice") else 0
+    if n_ing != exp:
+        fails.append(f"{tag}: tracker ingested {n_ing} messages in total, expected {exp}")
+    print(f"  {tag}: exact check, {len(sent)} events sent, {len(reads)} read")
+    return fails
+
+
 def main() -> None:
     root, conds, want = Path(sys.argv[1]), sys.argv[2].split(","), sys.argv[3].split(",")
     fails = []
@@ -87,6 +136,11 @@ def main() -> None:
             tr = {u: (res / "traces" / u / f"trace-episode_{ep}_0-{u}.txt").read_text(errors="replace") for u in "01"}
             tp = {u: max((res / "prompts" / u / f"episode_{ep}_0").glob(f"*-prompts_message-{u}.txt"),
                          key=lambda f: int(f.name.split("-")[0]), default=None) for u in "01"}
+            if any(l.startswith("[p2f] speech sent") for l in eps[ep]["lines"]):  # patch_s0g runs: exact payloads
+                fails += exact(eps[ep]["lines"], tr, tp, base, f"{cond} ep {ep}")
+                fx = facts(eps[ep])
+                print("  counters", json.dumps({k: fx[k] for k in fx if k not in ("task_state_success", "task_percent_complete", "lines")}))
+                continue
             n_msgs = 0
             for sender, recv in (("0", "1"), ("1", "0")):
                 sent = talks(tr[sender])

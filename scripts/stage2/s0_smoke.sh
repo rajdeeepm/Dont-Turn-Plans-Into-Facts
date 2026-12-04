@@ -6,6 +6,7 @@ GPU=$1; PORT=$2; M=$3; HF=$4; XV=$5; OUT=${6:-results_s0_smoke2}; N=${7:-2}
 P=/mnt/brain5/scratch/$USER/cse595_project
 cd $P
 export OMP_NUM_THREADS=6 MKL_NUM_THREADS=6 PYTHONPATH=$P/${P2F_REPO:-repo_s0}/src P2F_LLAWCO=$P/stage2/llawco/${P2F_CHECKOUT:-LLawCo_s0} P2F_LOG_BLOCKS=1 HF_HOME=$P/hf P2F_MAX_TOKENS=${P2F_MAX_TOKENS:-1024}
+export P2F_THINKING=${P2F_THINKING:-0}  # explicit in the manifest
 [ "$(hostname)" = deeplearn21 ] && export P2F_SYS_GL=$P/stage2/gl_dl21/lib
 OWN=0
 if ! curl -s "127.0.0.1:$PORT/v1/models" | grep -q '"id"'; then  # reuse a running server, else start one
