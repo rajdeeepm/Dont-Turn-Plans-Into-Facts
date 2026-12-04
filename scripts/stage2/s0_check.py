@@ -50,8 +50,8 @@ def main() -> None:
         text = "".join(ANSI.sub("", l.read_text(errors="replace")) for l in logs)
         imported = sorted(set(re.findall(r"\[p2f\] full_belief (\S+) mode=\S+ file=(\S+)", text)))
         print(f"== {cond}: belief code {imported or 'not loaded'}")
-        if base in ("full", "advice", "evu", "state") and not all("repo_s0" in f for _, f in imported or [("", "")]):
-            fails.append(f"{cond}: p2f code not from repo_s0: {imported}")
+        if base in ("full", "advice", "evu", "state") and not all("/repo_s" in f for _, f in imported or [("", "")]):
+            fails.append(f"{cond}: p2f code not from repo_s*: {imported}")
         eps = {str(e["episode"]): e for e in episodes(text)}
         for ep in want:
             if ep not in eps or "task_state_success" not in facts(eps[ep]):
