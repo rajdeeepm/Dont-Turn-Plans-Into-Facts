@@ -28,6 +28,10 @@ read-only); its reviews are saved in `docs/roadmap/reviews/`.
 - **Stage 1 started early** (it only reads Dec 3 logs): `docs/roadmap/stage1_forensics.md`. Main finding so far: on Qwen the
   advice ("go and check, or do it yourself") produces navigation loops; labels reduce them; plain history rarely has them.
 
+- **Dec 4, ~00:45.** Stopped the Dec 3 robot runs on val_mini 0-149 (dl23 GPUs 4-7): they used the old setup with the
+  message bug, so they cannot answer any roadmap question. Partial outputs in `stage2/results_full_first150` are not
+  analyzed or reported. dl23 GPUs 4-7 are free for roadmap work.
+
 ## Stage 0: trustworthy infrastructure (in progress)
 Every fix applies to **every condition**, including plain history, so earlier numbers are not comparable to new ones.
 1. Message delivery: read the queue once per step and give the same events to the action prompt, the talk prompt and the
