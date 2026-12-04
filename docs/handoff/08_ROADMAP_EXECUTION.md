@@ -1,0 +1,47 @@
+# Executing the research roadmap (started Dec 4, 2026)
+
+Source: `docs/roadmap/P2F_Research_Deep_Dive_and_Roadmap.pdf` (Rajdeep, Dec 3). The course project is finished; this is
+the work for the paper. Each step is checked by an independent reviewer (GPT 6.2 Sol, high effort, through the Codex CLI,
+read-only); its reviews are saved in `docs/roadmap/reviews/`.
+
+## Claims in the roadmap, checked Dec 4
+| Claim | Checked how | Result |
+|---|---|---|
+| LLawCo reads its message queue twice; the talk prompt gets "Empty." | upstream `roco_planner_comm.py` lines 491-508 | **True.** Known since Dec 2, documented, not fixed |
+| Our summary never reaches talk/listen turns | upstream `replan()` returns at lines 453/457 before the prompt hook | **True** |
+| Six FullBelief bugs (quantity, instance id, search place, unknown "OBSERVED", guess retracts plan, completion not kept) | `tests/test_roadmap_bugs.py` against the Dec 3 code | **All six reproduce.** Bug 3 was intended behaviour (an old test asserts it); we agree it is wrong |
+| 20,000-step episodes counted as "stopped early" | `max_episode_steps: 20000`; 17 Dec 3 episodes end at 20k steps | **True** |
+
+## Episode splits from now on (PARTNR `val`, 1,000 episodes in 12 scenes)
+- **Final test, untouched:** the 303 `val` episodes in the 6 scenes that are not in `val_mini`. Nobody looks at them until
+  the method and plan are frozen (roadmap P4).
+- **Development:** `val` episodes in `val_mini` scenes but not in `val_mini` (328), plus `val_mini` 150-249 and 350-368.
+- **Archived, never tuned on:** `val_mini` 0-149 (old test) and 250-349 (Dec 3 negative result).
+
+## Stage 0: trustworthy infrastructure (in progress)
+Every fix applies to **every condition**, including plain history, so earlier numbers are not comparable to new ones.
+1. Message delivery: read the queue once per step and give the same events to the action prompt, the talk prompt and the
+   belief tracker. Controlled test: a message sent at step k appears in both prompts of the receiver.
+2. Belief information during negotiation: the same block (or advice / EVU text) is added to the talk prompt for the
+   method conditions, so the method can shape who does what.
+3. Fix the six bugs, each with a regression test (`tests/test_roadmap_bugs.py`):
+   instance ids kept; quantities ("both", "all", numbers) need that many matching objects at the target; a search with a
+   place is done only when the object is seen in that place; "unknown" is never labelled observed; only a correction or a
+   newer act of the same kind replaces an act (a guess does not cancel a plan); completion is stored once seen and kept
+   separate from where the object is now.
+4. Logging: parser exceptions, empty parses, LLM answers cut off by the token limit (`finish_reason == "length"`), answers
+   with no usable action, world-graph exceptions swallowed by `patch_bookkeeping`. All counted per episode.
+5. Pinning: each run writes a manifest (LLawCo commit + diff hash, our git commit, vLLM version, model revision, config,
+   episode ids and scene ids, seeds).
+6. Termination reasons: success / both agents Done / replanning cap / 20,000-step cap / crash / timeout, read from the
+   episode, not guessed from counters.
+Exit: tests pass; a controlled 2-episode run shows every message delivered to both prompts; logs show the new counters.
+
+## Stage 1: forensics (next)
+Copy full traces of the 17 model-episode pairs (8 + 2 where plain won twice and ours lost twice, 7 the other way) and a
+random sample of others; build a per-decision trace table (roadmap schema); find the first decision where the paired runs
+differ; label failure causes. Human validation of the labels is a team task.
+
+## Stage 2: oracle ladder, Stage 3: thinking-on pilot, Stages 4-5
+As in the roadmap. Stage 3 starts with a format check of thinking-mode answers, and separates thinking from the sampling
+and token-limit changes where the server allows it. Pilot: 30 development episodes x 2 models x 4 conditions x 2 runs.

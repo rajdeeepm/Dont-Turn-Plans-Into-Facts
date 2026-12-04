@@ -1,0 +1,1427 @@
+C S E 5 9 5 · R E S E A R C H R E V I E W & E X E C U T I O N R OA D M A P
+
+
+
+Don’t Turn Plans Into Facts
+Speech-Act-Aware, Evidence-Grounded Collaborative Planning
+Deep dive into symbolic-to-embodied transfer
+December 3, 2026 repository snapshot · Full response
+
+
+
+
+1. What actually went wrong?
+I went back through the December 3 repository, including the symbolic belief-update engine, the embodied
+adapter, the LLawCo integration patches, the experimental plans and the recorded results.
+
+My main finding is that we fixed several integration problems, but we still have not implemented a functionally
+equivalent belief-update mechanism in the embodied environment.
+
+There is also a separate problem: our method changes how agents act on uncertainty, and that change may be
+actively hurting cooperation.
+
+We need to investigate both. Simply running more models with the current implementation is unlikely to resolve
+either.
+
+1.1 The experimental history
+
+    Original symbolic experiments
+    Qwen: 73.4% → 82.5%
+    Gemma: 88.4% → 93.2%
+    Explicit belief store, deterministic update rules and behavioral guidance.
+
+    Original embodied implementation (v4)
+    −2.9 percentage points
+    Simplified message annotations. No proper observation-driven reconciliation of commitments.
+
+    Embodied v5.0, v5.1 and v5.2
+    Decision-time commitment checks, improved grounding, and intervention before premature termination or
+    repeated waiting.
+    None consistently outperformed raw history on development episodes.
+
+    Full symbolic experiments — thinking enabled
+    99.5–99.8% task success
+    Better than every evaluated baseline, including the guidance-matched control.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                  1 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                                   CSE 595
+
+
+
+    Full embodied implementation — December 3
+    −7.0 percentage points
+    Multi-act parsing and refreshed belief summaries. Still thinking disabled.
+
+
+The latest embodied evaluation establishes a real deterioration under the tested configuration. But it does not
+establish that a faithful implementation of our symbolic mechanism, combined with an appropriate decision
+policy, cannot improve embodied collaboration.
+
+That distinction is the starting point for everything we should do next.
+
+
+
+2. The most important discovery: the full embodied
+implementation is still not equivalent
+The December 3 experimental plan calls the new method the fuller robot counterpart of the symbolic method.
+That description is understandable, but after comparing the actual source files, I would qualify it.
+
+ Capability                                     Symbolic implementation          Latest embodied implementation
+
+ Explicit physical-world belief store           Yes                              Uses LLawCo’s existing world graph
+
+ Distinct partner commitment store              Yes                              Yes
+
+ Timestamped evidence                           Yes                              Message timestamps, but limited
+                                                                                 observation timestamps in the new
+                                                                                 layer
+
+ Persistent belief revision                     Yes                              Mostly recomputed when generating
+                                                                                 the summary
+
+ Observation contradicts a report               Explicitly recorded              Not explicitly maintained by our layer
+
+ Negative observations                          Explicitly represented           Limited
+
+ Reports update beliefs with provenance         Yes                              Primarily presented as unverified
+                                                                                 claims
+
+ Predictions distinguished from                 Yes internally                   Grouped together in the planner
+ commitments                                                                     summary
+
+ Entity grounding                               Canonical object identities      Heuristic name matching
+
+ Uncertainty-aware decision policy              Basic guidance                   Basic guidance
+
+ Downstream action enforcement                  No                               No, in the latest full method
+
+
+The relevant files are:
+
+   • Symbolic: src/p2f/belief/store.py, update.py, summarize.py, and agents/agent.py.
+   • Embodied: src/p2f/partnr/full_belief.py, commitments.py, and scripts/stage2/patch_llawco.py.
+
+The symbolic implementation maintains a stateful epistemic model, whereas the embodied implementation still
+largely constructs a textual interpretation of an existing world graph and dialogue ledger.
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                             2 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                                CSE 595
+
+
+
+
+  What we have versus what we need
+
+                Current embodied architecture                              Proposed architecture
+
+                     Dialogue + world graph                                Dialogue + world graph
+
+                                     ↓                                               ↓
+                        Speech-act ledger                                  Typed, grounded events
+
+                                     ↓                                               ↓
+                         Textual summary                                Persistent epistemic state
+                    Recomputed at decision time               Evidence, commitments, provenance and uncertainty
+
+                                     ↓                                               ↓
+                            LLM planner                             Belief-conditioned decision policy
+
+
+
+We should reuse a common belief-update engine across both environments, with environment-specific
+observation and action adapters, rather than maintaining two fundamentally different implementations.
+
+2.1 I reproduced actual semantic bugs
+I executed small, controlled examples directly against the December 3 FullBelief class. These are not merely
+theoretical concerns.
+
+  Bug 1 — Quantifier loss
+  Message: “I’ll move both cushions to the bedroom.”
+  World graph: One cushion in the bedroom, the other in the living room.
+  Actual output: Already done (you saw it): both cushions → bedroom.
+  The system incorrectly marks a multi-object commitment as satisfied when any matching object reaches the
+  destination.
+
+
+  Bug 2 — Object instance loss
+  Commitment: Move cushion_2 to the cabinet.
+  World graph: cushion_1 is in the cabinet, but cushion_2 is on a chair.
+  Actual output: Already done (you saw it): cushion_2 → cabinet.
+  The normalization logic strips instance identifiers.
+
+
+  Bug 3 — Search semantics
+  Request: Look for bees in the kitchen.
+  World graph: A toy bee is known to be in the living room.
+  Actual output: Already done (you saw it): look for bees in kitchen.
+  Finding an object anywhere is treated as satisfying a location-specific search.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                          3 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                                CSE 595
+
+
+
+  Bug 4 — Unknown is labeled observed
+  World graph: cup_1: unknown.
+  Actual output: cup_1: unknown, OBSERVED by you.
+  The rendering indiscriminately labels matching world-graph entries as observed.
+
+
+  Bug 5 — A guess cancels a commitment
+  First message: “I’ll move the cup to the table.”
+  Later message: “I might have seen the cup on the counter.”
+  Actual output: The original commitment becomes retracted.
+  The newer statement replaces the old record merely because the speaker and normalized object match. A
+  guess is not a cancellation of an intention.
+
+
+  Bug 6 — Completion is not persistently tracked
+  At the first decision, the cup is observed on the target table. At a later decision, its location is unknown.
+  Actual output: The completed commitment becomes pending again.
+  The ledger entry remained active throughout. Completion was computed temporarily while generating the
+  summary.
+
+These six behaviors were reproduced locally against the actual implementation without requiring GPU inference.
+
+The sixth requires a particularly careful fix: an action that was completed in the past is not necessarily a physical
+condition that still holds now. We must represent those as separate variables.
+
+I cannot yet quantify how many real PARTNR episodes were affected by these bugs. Nevertheless, they establish
+that the latest embodied implementation is not semantically reliable enough to rule out implementation-related
+failure.
+
+
+
+3. The LLawCo integration has a deeper problem
+I also examined the original public LLawCo source code, not just our patches. This revealed two issues that I think
+are particularly consequential for our research.
+
+3.1 The agents are negotiating without correctly receiving each other’s messages
+In LLawCo’s roco_planner_comm.py, the new_dialogue property consumes messages by removing them from
+the speech-event queue.
+
+However, _add_dialogue_history_to_prompt() accesses this property twice:
+
+  1. It reads the messages to construct the physical-action planner’s prompt.
+  2. It reads the same property again to construct the communication planner’s prompt.
+
+By the second access, the queue is empty. This behavior is directly visible in the upstream implementation. [1]
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                          4 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                              CSE 595
+
+
+
+
+  Existing message-delivery bug
+
+                                                     Agent A sends a message
+                                              I’ll move the cushion. You handle the toys.
+
+                                                                  ↓
+                                                     Incoming message queue
+
+                                                  ↙ First read        Second read ↘
+
+                          Action planner                                              Communication planner
+                          Receives message                                                  Receives “Empty.”
+
+
+
+Your repository already documents that, in 153 of 1,199 raw-history episodes, both agents generated word-for-
+word identical first messages.
+
+This does not prove that the message-delivery bug caused every identical message. But it provides a very good
+reason to investigate the quality of the negotiation.
+
+We are trying to improve the interpretation of cooperative dialogue in an environment where the dialogue itself
+is partially broken.
+
+We need to fix this across every experimental condition, including the raw-history baseline. Consume each
+message once and deliver the same immutable event to the relevant planners and belief tracker.
+
+3.2 Our method does not participate in the negotiation phase
+This is another limitation I identified by examining patch_full() alongside the upstream replan() method.
+
+The full belief summary is injected immediately before physical-action generation. However, during talking and
+listening turns, LLawCo returns from the function before reaching that injection point. [1]
+
+Consequently, our method cannot influence the phase where the agents establish who is responsible for what.
+
+That means:
+
+   • Agents initially negotiate using the stock communication policy.
+   • Our method later interprets those potentially incorrect or conflicting commitments.
+   • It then attempts to improve execution using commitments it could not help establish.
+   • Communication ends, so agents cannot easily resolve misunderstandings or exchange completion reports.
+
+This is a major limitation because our method benefits from receiving corrections, reports and updates. The
+current embodied configuration provides only a short opening negotiation followed by predominantly physical
+execution.
+
+Our symbolic agent, by contrast, can ask the scripted partner a question and receive a reply during execution.
+
+We are therefore not just testing a different physical environment. We are testing a fundamentally different
+communication protocol.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                        5 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                            CSE 595
+
+
+
+
+4. I performed additional quantitative analysis of the completed
+runs
+Rather than only looking at success percentages, I extracted replanning counts, simulation steps and paired
+episode outcomes from the December 3 logs.
+
+4.1 Qwen and Gemma fail differently
+
+  Average replanning calls per episode
+  Qwen3.5-9B
+  Raw history                                                                                                 74.8
+  Full method                                                                                                 76.3
+  Advice only                                                                                                 81.0
+
+  Gemma-4-12B
+  Raw history                                                                                                 69.7
+  Full method                                                                                                 61.5
+  Advice only                                                                                                 59.5
+
+  Combined across both collaborating agents
+
+
+
+
+  Average physical simulation steps
+  Qwen3.5-9B
+  Raw history                                                                                             4,072
+  Full method                                                                                             4,539
+  Advice only                                                                                             4,446
+
+  Gemma-4-12B
+  Raw history                                                                                             4,470
+  Full method                                                                                             3,908
+  Advice only                                                                                             3,932
+
+
+
+ Change with full method                                               Qwen                              Gemma
+
+ Task success                                                       −13.0 pp                             −1.0 pp
+
+ Average replanning calls                                             +2.0%                              −11.8%
+
+ Average simulation steps                                            +11.5%                              −12.6%
+
+ Budget-exhaustion failures                                         +11.0 pp                             −8.5 pp
+
+ Unsuccessful early endings                                          +2.0 pp                             +9.5 pp
+
+
+The results suggest different failure mechanisms.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                      6 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                             CSE 595
+
+
+
+Qwen: The agent spends more time executing physical actions, exhausts its budget more often and accomplishes
+less of the task.
+
+Gemma: The agent uses fewer replanning calls and simulation steps but terminates unsuccessfully more often.
+
+Therefore, I would not implement a universal intervention such as forcing every agent to verify before
+termination. That might help one model and harm another.
+
+These are aggregate behavioral clues, not proven causal explanations.
+
+4.2 We can identify exactly which episodes to investigate
+I compared the success rates of each episode across both repetitions.
+
+
+  Episode-level changes: full method vs. raw history
+  Qwen3.5-9B
+
+                        36                                               49                               15
+  Worse                                                      Unchanged                                         Better
+
+  Gemma-4-12B
+
+            18                                                    68                                      14
+  Worse                                                      Unchanged                                         Better
+
+  100 distinct episodes per model
+
+
+There are eight Qwen episodes where raw history succeeded in both repetitions and our method failed in both.
+There are two such episodes for Gemma.
+
+Conversely, there are seven episodes across the two models where our method succeeded twice and raw history
+failed twice.
+
+These 17 model–episode pairs are excellent candidates for forensic investigation. The repeated outcomes make
+them particularly useful diagnostic cases, although the underlying simulations remain stochastic.
+
+I would extract their complete trajectories from the lab storage and find the first consequential decision where
+the two methods diverge.
+
+Unfortunately, the latest ZIP contains 320 compact metric logs for the new embodied evaluation, rather than the
+complete action-by-action traces. I can identify outcome patterns from them, but cannot independently
+determine whether a particular failure was caused by redundant navigation, incorrect parsing or premature task
+reassignment.
+
+Retrieving those detailed traces is one of the immediate priorities.
+
+
+
+5. There is also a problem with how we designed the symbolic
+benchmark
+Our original simulator is an excellent controlled environment for studying linguistic belief-update errors. But it
+does not adequately represent the decision-making challenges of full collaboration.
+
+I examined src/p2f/sim/world.py and src/p2f/eval/episode.py.
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                        7 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                                          CSE 595
+
+
+
+ Property                                       Symbolic environment                   Embodied environment
+
+ Navigation                                     One action between rooms               Many physical simulation steps
+
+ Partner                                        Scripted                               Autonomous LLM
+
+ Communication                                  Questions and replies during           Restricted opening negotiation
+                                                execution
+
+ Object identity                                Canonical                              Potentially ambiguous
+
+ Perception                                     Deterministic                          Partial, evolving world graphs
+
+ Task structure                                 Two primary goal objects               Potentially many interacting
+                                                                                       objectives
+
+ Verification                                   Relatively inexpensive                 Can require extensive navigation
+
+ Coordination                                   One evaluated decision-maker           Two mutually influencing agents
+
+
+Our symbolic method can work extremely well because identifying an unfulfilled partner commitment and
+checking it is usually a reasonable decision.
+
+In the embodied environment, the same behavior can result in duplicated work, expensive exploration or
+interference with a partner who is already handling that responsibility.
+
+The relevant distinction is:
+
+“I do not know whether my partner has completed this task” does not imply “I should go and complete this task
+myself.”
+
+Our current approach sometimes conflates the two.
+
+This is not something we can fix solely by improving speech-act classification.
+
+
+
+6. What does existing research tell us about this problem?
+I looked at several particularly relevant lines of work. They reinforce the idea that we need to connect epistemic
+reasoning with cooperative decision-making.
+
+ Research                                       Relevant finding                       Implication for our project
+
+ PARTNR — ICLR 2025 [2]                         Long-horizon embodied collaboration    Correct beliefs alone are insufficient.
+                                                creates substantial planning and
+                                                coordination challenges.
+
+ CoELA — ICLR 2024 [3]                          Communication is treated as a          Verification and communication
+                                                decision with associated costs,        should be selected deliberately.
+                                                integrated with memory, planning and
+                                                execution.
+
+ LLawCo — ICML 2026 [4]                         Cooperative behavioral laws are        The planner’s behavioral policy
+                                                incorporated through planner fine-     matters, not just its information.
+                                                tuning. The authors report average
+                                                improvements of 4.5% on PARTNR-
+                                                Dialog.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                                    8 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                                           CSE 595
+
+
+
+ Research                                       Relevant finding                            Implication for our project
+
+ EnactToM — 2026 [5]                            Evaluates functional theory of mind         Knowing and acting correctly must be
+                                                through embodied actions rather than        evaluated separately.
+                                                only direct belief questions.
+
+ Estimate-Verify-Update — ACL                   Explicit verification and belief revision   An important baseline, but verification
+ Findings 2026 [6]                              can mitigate belief inertia.                must be adapted to collaboration.
+
+ Embodied Multi-Agent Coordination              Communication reduces conflicting           Our negative results are consistent
+ by Aligning World Models Through               actions but can substantially reduce        with a broader research problem.
+ Dialogue — SIGDIAL 2026 [7]                    overall task success.
+
+
+That last paper is particularly relevant.
+
+Its authors report that dialogue reduced action conflicts by 40–83 percentage points across their evaluated
+models while decreasing task success by 5–37 percentage points. They identify deficiencies in grounded
+information exchange and world-model alignment. [7]
+
+This is remarkably close to the broader phenomenon that we are investigating.
+
+However, it also means that simply demonstrating that better communication or belief modeling does not
+improve collaboration is not sufficient novelty by itself.
+
+Our contribution should be more specific:
+
+Using the epistemic consequences of speech acts to determine when collaborative agents should rely on
+commitments, request evidence, verify physical state or take over another agent’s responsibility.
+
+This direction also connects to classical work on joint intentions, persistent commitments and the decision-
+theoretic value of information. Those concepts are established; our potential novelty would lie in their integration
+with language-model-based embodied agents and the experimental evidence we produce. [8]
+
+
+
+
+7. The approach I would build next
+I would retain our existing speech-act-aware belief system, but extend it into what I would tentatively call:
+
+P2F: Speech-Act-Aware, Evidence-Grounded Collaborative Planning
+The revised architecture would have five components.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                                        9 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                                              CSE 595
+
+
+
+
+  Proposed architecture
+
+                                                                  Inputs
+                                     Dialogue · Private observations · Action outcomes · Task objectives
+
+                                                                     ↓
+                                          1. Speech-act interpretation — Existing, improve
+                                Act type, actor, object, target, quantity, time, certainty and references
+
+                                                                     ↓
+                                             2. Entity and evidence grounding — Rebuild
+                             Resolve references against canonical entities and private observation events
+
+                                                                     ↓
+                     3A. Physical belief state                                            3B. Social belief state
+                          Object location                                                  Partner commitments
+                          Evidence source                                                   Task responsibility
+                       Observation timestamp                                                Estimated progress
+                            Uncertainty                                                     Expected reliability
+
+                                                                     ↓
+                                     4. Commitment-aware decision policy — New component
+                            Estimate information value, remaining work, coordination risk and action cost
+
+                                       Continue · Trust · Verify · Communicate · Take over · Terminate
+
+                                                                     ↓
+                                                5. LLM planner and physical execution
+                                                     Existing embodied action interface
+
+                                              ↻ Execution outcomes feed back into beliefs
+
+The important addition is component 4. We do not just tell an LLM that a belief is uncertain. We explicitly
+determine whether resolving that uncertainty is worth acting on.
+
+7.1 Maintain three separate concepts
+Currently, we often reason as if a commitment has only two states: pending or completed.
+
+I would instead maintain the following:
+
+ State variable                                                          Question
+
+ Physical state                                                          Where is the cushion currently believed to be?
+
+ Commitment state                                                        Did the partner accept responsibility, complete the action,
+                                                                         cancel or fail?
+
+ Task responsibility                                                     Which agent should currently handle the objective?
+
+
+For example, consider a partner saying, “I’ll move the cushion to the cabinet.”
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                                       10 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                              CSE 595
+
+
+
+The correct representation immediately afterward would be:
+
+  {
+      "physical_belief": {
+         "object": "cushion_2",
+         "last_observed_location": "chair_1",
+         "current_location": "uncertain"
+      },
+      "commitment": {
+         "owner": "agent_1",
+         "target": "cabinet_3",
+         "status": "accepted",
+         "completion_evidence": null
+      },
+      "responsibility": {
+         "primary_agent": "agent_1",
+         "takeover_required": false
+      }
+  }
+
+
+
+The crucial distinction is that Agent 1’s responsibility is established without claiming that the physical objective
+has been completed.
+
+A later observation might update physical belief without cancelling the commitment. A completion report might
+update the commitment without turning the physical location into an independently observed fact.
+
+This allows us to model trust without introducing false certainty.
+
+7.2 Introduce commitment lifecycle management
+
+  Commitment lifecycle
+
+                                                                Proposed
+
+                                                                    ↓
+                                                             Acknowledgment
+
+                                                                Accepted
+
+                                                                    ↓
+                                                             Progress evidence
+
+                                                               In progress
+
+                                            ↙ Failure evidence       Completion evidence ↘
+
+                         Failed / cancelled                                                     Completed
+
+  Unknown status remains possible throughout
+
+  Lifecycle transitions require appropriate evidence. Missing evidence alone does not establish failure.
+
+
+Predictions should not create obligations. Requests should not automatically create accepted commitments.
+Corrections should modify the proposition they actually concern.
+
+This gives our existing speech-act taxonomy a much more consequential role than merely labeling text.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                       11 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                                                   CSE 595
+
+
+
+7.3 Add a cost-aware decision mechanism
+Suppose an agent must decide whether to trust a partner’s commitment or travel across the house to verify it.
+
+Let:
+
+   • p be the estimated probability that the partner completes the objective within the relevant horizon.
+   • L be the expected loss if the objective remains incomplete.
+   • Cv be the cost of verification, including navigation and planning.
+   • Cr be the cost of repairing the task if verification reveals failure.
+
+Under a simplified perfect-verification assumption:
+
+                                                      Jtrust = (1 − p)L
+
+                                               Jverify = Cv + (1 − p)Cr
+Verification is worthwhile when:
+
+                                                  (1 − p)(L − Cr) > Cv
+This is only a starting model. The final system must also consider imperfect observations, deadlines, ongoing
+partner actions and alternative information-gathering actions.
+
+
+  Interactive collaborative decision model — static PDF example
+  Illustrative proposed mechanism — not experimental measurements
+
+       Partner completion probability                                                                                            80%
+
+       Verification cost                                                                                                             2.0
+
+       Loss if task remains incomplete                                                                                               15
+
+       Repair cost                                                                                                                    4
+
+  Trust partner                                                                                                                      3.00
+  Verify and repair if necessary                                                                                                     2.80
+  Preferred action: Verify and repair if necessary
+  Lower expected cost is better. Assumes the partner completion probability is available and verification resolves the uncertainty
+  before the deadline.
+
+
+The key is that we no longer require verification merely because something is uncertain.
+
+We select it when its expected benefit exceeds its cost.
+
+7.4 Do not start by training another neural network
+We should initially implement the decision mechanism using interpretable rules and observable features:
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                                            12 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                          CSE 595
+
+
+
+ Feature                                                     Potential source
+
+ Partner commitment reliability                              Previous observable commitment outcomes
+
+ Commitment age                                              Time since acceptance
+
+ Contradictory evidence                                      Private observation history
+
+ Partner progress                                            Permitted observations or communication
+
+ Verification cost                                           Approximate navigation distance
+
+ Task criticality                                            Agent’s available task instruction
+
+ Remaining budget                                            Planner and simulator counters
+
+ Duplicate-work risk                                         Known responsibility assignments
+
+
+The exact probabilities and costs should be calibrated using development data, not invented and then presented
+as scientifically established.
+
+Once we show that this mechanism improves decisions, we can investigate learning the policy or training a small
+action-selection model.
+
+That should be a later step, not our immediate response to the negative results.
+
+
+
+
+8. The experiments we need to run — in exact order
+I would organize the remaining research into six stages. Each has a specific question and a criterion for
+proceeding.
+
+Stage 0 — Make the experimental infrastructure trustworthy
+Objective: Eliminate implementation and evaluation confounds.
+
+ Task                                                        Files or components
+
+ Fix dialogue queue double consumption                       patch_llawco.py
+
+ Verify message delivery to both planners                    LLawCo communication integration
+
+ Make belief information available during negotiation        Communication planner hook
+
+ Preserve canonical object identifiers                       commitments.py
+
+ Implement quantity-aware grounding                          commitments.py
+
+ Distinguish search, move and completion semantics           full_belief.py
+
+ Maintain persistent timestamped beliefs                     Shared belief/ engine
+
+ Record explicit negative evidence                           Observation adapter
+
+ Log all parser exceptions and truncations                   CommitmentTracker.parse()
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                   13 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                           CSE 595
+
+
+
+ Task                                                        Files or components
+
+ Audit ignored world-graph exceptions                        patch_bookkeeping()
+
+ Pin upstream code, configurations and model revisions       Setup and run scripts
+
+ Verify episode IDs, scene IDs and random seeds              Experiment runner
+
+ Record actual termination reasons                           Evaluation runner
+
+
+The final task matters because I also found a minor problem in the existing failure classification. The analysis
+script defines budget exhaustion only through replanning counts. Some episodes reach 20,000 physical
+simulation steps without reaching that replanning threshold and are consequently classified as early termination.
+
+This does not change the main success-rate result, but it affects failure interpretation.
+
+Exit criterion: All regression tests pass, every delivered message is accounted for, no unexpected parser failures
+are silently swallowed, and manually inspected trajectories show the intended state transitions.
+
+Stage 1 — Diagnose the existing failures
+Objective: Determine whether our intervention fails because the information is wrong, the planner cannot use it
+or using it changes coordination adversely.
+
+Retrieve the complete traces from lab storage for the 17 model–episode pairs identified earlier, then expand the
+audit to a representative sample of successes and failures.
+
+For each selected episode, record:
+
+Suggested diagnostic trace schema
+
+  {
+        "episode_id": ...,
+        "agent_id": ...,
+        "step": ...,
+        "incoming_messages": ...,
+        "parsed_speech_acts": ...,
+        "resolved_entities": ...,
+        "private_observations": ...,
+        "belief_before": ...,
+        "belief_after": ...,
+        "active_commitments": ...,
+        "planner_context": ...,
+        "proposed_action": ...,
+        "executed_action": ...,
+        "action_result": ...,
+        "remaining_budget": ...,
+        "task_progress": ...
+  }
+
+
+
+We should identify the earliest meaningful divergence between the baseline and treatment, not merely classify
+the final unsuccessful action.
+
+The resulting taxonomy should distinguish language misunderstanding, entity grounding, stale evidence, incorrect
+task allocation, duplicate work, unnecessary verification, premature stopping, action-format failures and physical
+execution failures.
+
+Ground-truth simulator information may be used for offline evaluation, but must not enter the deployable
+planner’s inputs.
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                     14 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                                        CSE 595
+
+
+
+Exit criterion: A human-validated failure taxonomy and enough evidence to identify which bottlenecks are most
+common and potentially recoverable.
+
+Stage 2 — Run an oracle diagnostic ladder
+This is arguably the most important experiment before introducing a new architecture.
+
+We need to know whether fixing the target problem could actually improve performance.
+
+ Condition                                                      Question answered
+
+ Corrected raw history                                          How capable is the underlying planner?
+
+ Current full method                                            How does the existing intervention behave?
+
+ Human-validated speech acts                                    Is parsing the bottleneck?
+
+ Oracle entity grounding                                        Is reference resolution the bottleneck?
+
+ Oracle commitment status                                       Is tracking partner progress the bottleneck?
+
+ Oracle physical-world beliefs                                  Can the planner act effectively with accurate state
+                                                                information?
+
+ Oracle beliefs + commitment-aware decision policy              Is belief-to-action translation the bottleneck?
+
+
+The oracle conditions should be cumulative where useful, with individual ablations to isolate the relevant
+component. They are diagnostic privileged-information experiments, not methods that we would claim can run in
+a real decentralized robot system.
+
+
+  How to interpret the oracle experiments
+
+                                Does accurate belief information improve embodied success?
+
+                                                        ↙ Yes       No ↘
+
+                   Representation bottleneck                                        Policy bottleneck
+           Improve parsing, grounding and belief tracking.          Investigate how accurate beliefs influence actions.
+
+  If even accurate beliefs and a competent decision policy do not improve performance, our targeted linguistic
+  failure mode may simply account for too little of the benchmark’s total failure rate.
+
+
+Your previous oracle gate is insufficient for this purpose. It still relies on parsed commitments and heuristic entity
+matching, and only intervenes at limited decision points.
+
+We need a stronger diagnostic.
+
+Stage 3 — Run the missing reasoning-enabled embodied experiment
+I would reverse the decision in 07_FULL_ROBOT_PLAN.md that makes thinking-enabled evaluation contingent upon
+favorable results with thinking disabled.
+
+We have a compelling scientific reason to run it regardless of the negative non-thinking results.
+
+The missing comparison is:
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                                 15 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                          CSE 595
+
+
+
+
+      Symbolic · Thinking off                                        Symbolic · Thinking on
+
+      +9.1 / +4.9 pp                                                 +6.8 / +8.7 pp
+      Qwen / Gemma                                                   Qwen / Gemma
+
+
+      Embodied · Thinking off                                        Embodied · Thinking on
+
+      −13.0 / −1.0 pp                                                Unknown
+      Qwen / Gemma                                                   Critical missing condition
+
+
+
+These are within-environment improvements against raw history, not directly comparable absolute scores.
+
+We should evaluate the interaction between reasoning configuration, belief representation and environment.
+
+Before launching hundreds of runs, verify that enabling thinking does not break action parsing, introduce
+malformed responses or accidentally remove required stopping behavior.
+
+The current thinking-mode hook changes temperature, sampling, token budget and stopping behavior alongside
+enabling reasoning. Therefore, we should separate these factors where the model and serving stack permit.
+
+I would also enable constrained action generation or another validated structured-action interface across the
+relevant conditions.
+
+Suggested initial experiment: 30 development episodes, two models, four conditions, two repetitions.
+
+That is 480 rollouts. We can increase the sample once the system behaves correctly and the comparison is
+scientifically useful.
+
+Stage 4 — Bridge the symbolic-to-embodied gap
+Instead of jumping directly from our easy symbolic environment to PARTNR, create intermediate environments
+where we introduce individual sources of complexity.
+
+ Level                                          Additional complexity
+
+ L0                                             Existing symbolic benchmark
+
+ L1                                             Variable partner reliability and completion delay
+
+ L2                                             Multiple objects, ambiguous references and quantities
+
+ L3                                             Stale observations and perception errors
+
+ L4                                             Expensive navigation and verification
+
+ L5                                             Restricted communication
+
+ L6                                             Two autonomous LLM agents
+
+ L7                                             Full PARTNR-Dialog
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                   16 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                              CSE 595
+
+
+
+
+  Proposed transfer investigation
+
+
+
+
+   Methodimprovement
+                       0
+
+
+
+
+                           L0   L1    L2       L3        L4         L5    L6   L7
+                                     Increasingenvironmental complexity
+
+  ━ Hypothesized existing-method degradation
+  ━ Desired behavior of revised method
+
+  Conceptual illustration only. Intermediate results have not been measured.
+
+
+This would allow us to identify where our method stops helping.
+
+If the method works through L3 but deteriorates at L4, verification cost is implicated. If it deteriorates at L5,
+communication restrictions are important. If it only deteriorates at L6, reciprocal interaction between
+autonomous agents may be the problem.
+
+Because these factors can interact, follow the initial ladder with targeted factorial experiments rather than
+treating its order as a definitive causal decomposition.
+
+This could become a substantial experimental contribution in its own right.
+
+Stage 5 — Evaluate the proposed commitment-aware policy
+Once we have verified the belief engine and identified the failure mechanisms, implement the new decision
+policy.
+
+The definitive ablation should look like this:
+
+ Method                                                       Typed beliefs         Decision policy
+
+ Raw history                                                  No                    Stock
+
+ Guidance only                                                No                    Stock
+
+ Corrected P2F                                                Yes                   Stock
+
+ Cost-aware untyped                                           No                    Cost-aware
+
+ Proposed method                                              Yes                   Cost-aware
+
+ Oracle upper bound                                           Oracle                Cost-aware
+
+
+The fourth condition is essential.
+
+If the new policy improves performance equally with untyped information, we cannot attribute the improvement
+to our speech-act contribution.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                          17 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                        CSE 595
+
+
+
+We should also evaluate the following configurations:
+
+   • Only Agent 0 uses our method.
+   • Only Agent 1 uses our method.
+   • Both agents use our method.
+   • Our agent interacts with an unseen partner model.
+
+This isolates individual decision improvements from changes in the collective behavior of the two-agent system.
+
+
+
+
+9. Exactly what I would change in the repository
+I would refactor toward a shared architecture rather than continuing to accumulate separate versions of the
+PARTNR adapter.
+
+  src/p2f/
+  ├── belief/
+  │   ├── schema.py
+  │   ├── store.py
+  │   ├── update.py
+  │   ├── evidence.py
+  │   ├── grounding.py
+  │   └── summarize.py
+  │
+  ├── coordination/
+  │   ├── commitments.py
+  │   ├── responsibility.py
+  │   ├── reliability.py
+  │   ├── cost.py
+  │   └── policy.py
+  │
+  ├── adapters/
+  │   ├── symbolic.py
+  │   ├── partnr.py
+  │   └── enacttom.py
+  │
+  ├── diagnostics/
+  │   ├── tracing.py
+  │   ├── oracle.py
+  │   └── counterfactual.py
+  │
+  └── eval/
+      ├── episode.py
+      ├── metrics.py
+      └── statistics.py
+
+
+
+The main design principle should be that the environments provide events through adapters. They should not
+independently implement the meaning of speech acts or evidence.
+
+A common interface might look like this:
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                    18 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                           CSE 595
+
+
+
+  class CollaborativeBeliefAgent:
+
+       def receive_message(self, event):
+           acts = self.parser.parse(event)
+           grounded = self.grounder.resolve(acts)
+           self.beliefs.apply(grounded)
+
+       def receive_observation(self, event):
+           self.beliefs.observe(event)
+
+       def receive_action_result(self, event):
+           self.beliefs.reconcile(event)
+
+       def decide(self, context):
+           options = self.planner.propose_actions(
+               self.beliefs, context
+           )
+
+            return self.coordination_policy.select(
+                options,
+                beliefs=self.beliefs,
+                commitments=self.commitments,
+                remaining_budget=context.remaining_budget
+            )
+
+
+
+The LLM remains responsible for high-level planning and linguistic interpretation. The epistemic state and
+commitment lifecycle are maintained programmatically.
+
+The coordination policy then uses those structured representations to influence which decisions are appropriate.
+
+This is the minimum architectural extension I would implement before considering reinforcement learning,
+additional fine-tuning or a learned partner model.
+
+
+
+10. How we will establish that the new method actually works
+I would not define project success exclusively by whether we achieve a higher PARTNR success rate.
+
+We need evidence at four levels.
+
+    Level 1 — Linguistic correctness
+    Speech-act accuracy, multi-act extraction, entity grounding, quantity resolution and correction handling.
+
+    Level 2 — Epistemic correctness
+    Invalid belief updates, physical-state accuracy, commitment-status accuracy, false completion and
+    uncertainty calibration.
+
+    Level 3 — Decision correctness
+    Unnecessary verification, duplicate actions, inappropriate takeovers, premature termination and redundant
+    communication.
+
+    Level 4 — Overall performance
+    Task success, task completion, simulation steps, planning calls, tokens and inference cost.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                      19 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                                   CSE 595
+
+
+
+A convincing conference paper would establish a chain of evidence:
+
+                                             Better interpretation
+                                                       ↓
+                                             Better epistemic state
+                                                       ↓
+                                          Better cooperative decisions
+                                                       ↓
+                                             Better task outcomes
+Right now, our strongest evidence supports the first two stages in controlled environments. We need
+substantially more evidence for the third stage in embodied settings.
+
+What performance should we target?
+These are proposed research targets, not predictions or acceptance thresholds.
+
+ Metric                                                      Suggested goal
+
+ Deterministic semantic regression tests                     100% pass
+
+ Message delivery integrity                                  100% on controlled tests
+
+ Invalid belief updates                                      Significant reduction over strongest matched baseline
+
+ Commitment-state accuracy                                   Significant improvement
+
+ Unnecessary verification                                    Reduction without increasing false completion
+
+ Duplicate work                                              Significant reduction
+
+ Embodied task success                                       Aim for +5–10 pp over corrected raw history
+
+ Improvement over cost-aware untyped control                 Positive, statistically supported
+
+ Efficiency                                                  Improved or comparable at matched success
+
+ Generalization                                              Positive results on held-out tasks and more than one
+                                                             planner
+
+
+We should calculate the necessary sample size from paired episode variance measured on development episodes.
+
+The final evaluation needs a genuinely untouched test set, preferably including unseen scene or task families. The
+100-episode December 3 evaluation must remain archived as an existing negative result, not become the
+development target that we repeatedly optimize against and later call independent testing.
+
+
+
+11. What if the revised approach still does not work?
+We need to have a research plan that remains scientifically valid even if our preferred hypothesis turns out to be
+wrong.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                            20 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                                   CSE 595
+
+
+
+ Finding                                                     Next direction
+
+ Oracle speech acts improve success                          Improve language parsing
+
+ Oracle grounding improves success                           Develop better entity and evidence resolution
+
+ Oracle beliefs improve success                              Improve the persistent belief engine
+
+ Oracle beliefs fail, but the policy helps                   Focus on belief-conditioned decision-making
+
+ Untyped policy performs equally well                        Reassess the unique contribution of speech-act typing
+
+ Gains only appear when communication is unrestricted        Focus on communication protocols and grounding
+
+ Gains occur only in high-relevance tasks                    Develop selective activation and characterize task
+                                                             dependence
+
+ No meaningful gains even with oracle information            Establish that the targeted failure mode is not a dominant
+                                                             performance bottleneck
+
+
+The selective activation idea is especially promising.
+
+Instead of injecting a large belief summary at every single decision, we could activate the mechanism only when a
+proposed action depends on a partner’s statement, unresolved commitment or disputed physical belief.
+
+That would reduce unnecessary context and planning interference without removing the epistemic safeguards in
+situations where they matter.
+
+I would evaluate selective activation as part of the new policy before moving toward a more expensive learned
+approach.
+
+
+
+
+12. The immediate execution roadmap
+Given that the presentation is scheduled for December 7 and the course report for December 16, according to
+the repository, I would divide the work into two tracks.
+
+Track A — Complete the course project
+Retain the December 3 results, including all negative findings. Do not jeopardize the course submission by
+attempting a complete architectural redesign first.
+
+Track B — Continue the research toward ACL/ICML
+Research completion checklist
+0/25 completed • Printable checklist
+
+ P0 — Evidence and infrastructure
+
+ ☐ Retrieve complete embodied trajectories from lab storage
+ ☐ Fix message delivery to both planners
+ ☐ Instrument parser, observation and action failures
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                            21 / 24
+P 2 F / R E S E A RC H ROA D M A P                                    CSE 595
+
+
+
+ ☐ Add regression tests for all reproduced semantic bugs
+ ☐ Pin environment and model configurations
+
+
+ P1 — Establish the bottleneck
+
+ ☐ Audit paired success-to-failure trajectories
+ ☐ Human-validate the failure taxonomy
+ ☐ Run the oracle diagnostic ladder
+ ☐ Validate thinking-enabled action generation
+ ☐ Run the reasoning-enabled embodied pilot
+
+
+ P2 — Rebuild the mechanism
+
+ ☐ Unify the symbolic and embodied belief engines
+ ☐ Preserve canonical entity identities and quantities
+ ☐ Implement commitment lifecycle and responsibility tracking
+ ☐ Build intermediate symbolic environments
+ ☐ Test varying partner reliability and verification cost
+
+
+ P3 — Extend the method
+
+ ☐ Implement cost-aware decision selection
+ ☐ Implement selective intervention
+ ☐ Test one-agent versus two-agent deployment
+ ☐ Run guidance-matched and policy-matched ablations
+
+
+ P4 — Scientific confirmation
+
+ ☐ Freeze the implementation and experimental plan
+ ☐ Estimate required test-set size
+ ☐ Evaluate untouched scenes and tasks
+ ☐ Evaluate unseen partner models
+ ☐ Compare against strong applicable prior methods
+ ☐ Reproduce all final tables and update the conference paper
+
+
+
+
+13. My final assessment of where the project stands
+I would break the project’s maturity into the following categories.
+
+ Component                                      Current status
+
+ Research problem identification                Strong
+
+ Controlled benchmark                           Strong
+
+ Symbolic belief-update mechanism               Strong
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning             22 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                            CSE 595
+
+
+
+ Component                                      Current status
+
+ Language-model generalization                  Strong
+
+ Reasoning-enabled symbolic evaluation          Strong
+
+ Embodied implementation fidelity               Incomplete
+
+ Embodied failure diagnosis                     Incomplete
+
+ Uncertainty-aware cooperative                  Not implemented
+ planning
+
+ Positive embodied generalization               Not demonstrated
+
+ Course readiness                               Nearly complete
+
+ Conference readiness                           Additional substantial work required
+
+
+I would not abandon the original research idea. The symbolic results provide sufficient evidence that the
+underlying linguistic problem exists and that explicit epistemic representations can help.
+
+But I would also not continue with another sequence of v5.3, v5.4 and v5.5 prompt modifications in the hope
+that one of them eventually improves PARTNR.
+
+We have already spent considerable effort doing that.
+
+Instead, I would extend our central research question from:
+
+      How should an embodied agent update its beliefs in response to different speech acts?
+
+
+to:
+
+      How should an embodied agent translate speech-act-grounded beliefs and uncertain partner commitments
+      into effective cooperative decisions under partial observability and resource constraints?
+
+
+That is a natural extension of everything we have built so far. We retain the datasets, speech-act parser, symbolic
+simulator, belief-update rules, learned tracker, evaluation framework and existing experimental results.
+
+We are adding the missing connection between understanding language, maintaining beliefs and deciding what to
+do.
+
+Scope of this review: I directly inspected the December 3 source code, reproduced six semantic defects locally,
+extracted additional quantitative results from the 320 embodied metric logs, examined the symbolic simulator
+and experimental plans, and checked relevant upstream LLawCo code and research literature. I did not rerun
+Habitat or GPU inference, and the complete latest embodied trajectories were unavailable in the ZIP.
+Consequently, the relative contribution of the identified bugs, excessive verification and other planning failures
+remains experimentally unresolved. The proposed architecture and performance targets are my research
+recommendations, not validated results.
+
+If we can complete the diagnostic work, implement this extension and demonstrate improvements against both
+strong prompting baselines and a cost-aware untyped control, I think we would have a considerably more
+compelling research contribution than our original proposal.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                     23 / 24
+P 2 F / R E S E A RC H ROA D M A P                                                                                       CSE 595
+
+
+
+The immediate priority, however, is fix the infrastructure, establish the oracle upper bounds, and run the missing
+reasoning-enabled embodied experiments before committing to the larger architectural redesign.
+
+
+
+Source reference key
+The original response used clickable chat citations. The numbered references above preserve the cited source descriptions; the
+original citation destinations are not available in this PDF export.
+
+  1. LLawCo upstream source code: roco_planner_comm.py, including new_dialogue,
+     _add_dialogue_history_to_prompt(), and replan().
+  2. PARTNR — ICLR 2025.
+  3. CoELA — ICLR 2024.
+  4. LLawCo — ICML 2026.
+  5. EnactToM — 2026.
+  6. Estimate-Verify-Update — ACL Findings 2026.
+  7. Embodied Multi-Agent Coordination by Aligning World Models Through Dialogue — SIGDIAL 2026.
+  8. Classical work on joint intentions, persistent commitments and decision-theoretic value of information.
+
+
+
+
+Speech-act-aware, evidence-grounded collaborative planning                                                                 24 / 24
+

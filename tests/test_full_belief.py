@@ -25,9 +25,9 @@ def test_mixed_message_keeps_both_acts_and_observation_clears_them():
 
 
 def test_move_without_place_stays_pending_search_clears_when_found():
-    t = make([a("intention", "cushion"), a("intention", "bees", "kitchen", "search")])
-    s = t.summary(OBJ)
-    assert "not facts): cushion" in s and "Already done (you saw it): look for bees in kitchen" in s
+    t = make([a("intention", "cushion"), a("intention", "bees", "kitchen", "search"), a("intention", "phone", "none", "search")])
+    s = t.summary(OBJ)  # full-3: a search with a place needs the object seen there (roadmap bug 3)
+    assert "not facts): cushion; look for bees in kitchen" in s and "Already done (you saw it): look for phone" in s
 
 
 def test_reports_are_claims_until_seen_and_newer_statement_replaces_older():
@@ -35,8 +35,11 @@ def test_reports_are_claims_until_seen_and_newer_statement_replaces_older():
     assert "have not seen yourself" in t.summary(OBJ) and "(report)" in t.summary(OBJ)
     t.parse = lambda s, x: [a("intention", "the cushion", "bed")]
     t.ingest([{"step": 4, "source": "task giver", "content": "I'll put the cushion on the bed."}])
-    s = t.summary(OBJ)
-    assert "cushion -> bed" in s and "living room chair" not in s
+    s = t.summary(OBJ)  # full-3: a new plan does not cancel a report (roadmap bug 5); a correction does
+    assert "cushion -> bed" in s and "cushion -> living room chair (report)" in s
+    t.parse = lambda s, x: [a("correction", "cushion", "bed")]
+    t.ingest([{"step": 6, "source": "task giver", "content": "Sorry, the cushion is still on the chair."}])
+    assert "living room chair" not in t.summary(OBJ)
 
 
 def test_controls_have_no_act_types():

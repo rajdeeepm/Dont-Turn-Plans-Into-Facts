@@ -76,6 +76,7 @@ class Commitment:
     location: str
     status: str = "active"  # active | retracted
     kind: str = "move"
+    seen_done: bool = False  # full-3: the robot once saw it done; kept even if the object later moves or is lost
 
 
 def parse_objects(descr: str) -> dict[str, str]:
