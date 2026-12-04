@@ -27,7 +27,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(os.environ.get("ROOT", f"/mnt/brain5/scratch/{os.environ.get('USER', 'rajdeepm')}/cse595_project"))
-LLAWCO = ROOT / "stage2/llawco/LLawCo_partnr"
+# P2F_LLAWCO selects another checkout (roadmap Stage 0: stage2/llawco/LLawCo_s0, patched with patch_llawco.py --s0)
+LLAWCO = Path(os.environ.get("P2F_LLAWCO", str(ROOT / "stage2/llawco/LLawCo_partnr")))
 MM = ROOT / "stage2/bin/micromamba"
 # system GL libraries preloaded for habitat-sim; P2F_SYS_GL overrides it on hosts missing some of them (dl21 lacks
 # libOpenGL.so.0: stage2/gl_dl21/lib holds Ubuntu's libopengl0 matching its installed libglvnd)
@@ -65,6 +66,50 @@ def parse_log(text: str) -> dict[int, dict]:
     return out
 
 
+def episode_ids(split: str) -> list[str]:
+    """episode_id at each position of the dataset file (start_id/end_id are positions, not ids)."""
+    with gzip.open(LLAWCO / f"data/datasets/partnr_episodes/v0_0/{split}.json.gz", "rt") as f:
+        return [str(e["episode_id"]) for e in json.load(f)["episodes"]]
+
+
+def manifest(args) -> dict:
+    """What this run used (roadmap Stage 0: pinning). Written once per <out>/<short>; a later driver with different
+    pins refuses to add to the same directory, so results from different code or data are never mixed."""
+    import hashlib
+    import urllib.request
+
+    def sha(p):
+        return hashlib.sha256(Path(p).read_bytes()).hexdigest() if Path(p).exists() else None
+
+    def git(*a, cwd=ROOT / "repo"):
+        try:
+            return subprocess.run(["git", *a], cwd=cwd, capture_output=True, text=True, timeout=30).stdout.strip()
+        except Exception:  # noqa: BLE001
+            return None
+    try:
+        models = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{args.port}/v1/models", timeout=30).read())
+        version = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{args.port}/version", timeout=30).read())
+    except Exception as e:  # noqa: BLE001
+        models, version = {"error": repr(e)}, None
+    patched = ["habitat_llm/planner/roco_planner_comm.py", "habitat_llm/llm/openai_chat.py",
+               "habitat_llm/world_model/dynamic_world_graph.py", "habitat_llm/world_model/world_graph.py"]
+    p2f_src = os.environ.get("PYTHONPATH", "")
+    return {"llawco": str(LLAWCO), "llawco_commit": git("rev-parse", "HEAD", cwd=LLAWCO),
+            "llawco_patched_sha256": {f: sha(LLAWCO / f) for f in patched},
+            "dataset": args.split, "dataset_sha256": sha(LLAWCO / f"data/datasets/partnr_episodes/v0_0/{args.split}.json.gz"),
+            "p2f_pythonpath": p2f_src, "p2f_files_sha256": {f: sha(Path(d) / "p2f/partnr" / f) for d in p2f_src.split(":")
+                                                           if d for f in ("full_belief.py", "commitments.py")
+                                                           if (Path(d) / "p2f/partnr" / f).exists()},
+            "repo_commit": git("rev-parse", "HEAD"), "repo_dirty": bool(git("status", "--porcelain")),
+            "model": args.model, "served_models": [m.get("id") for m in models.get("data", [])] if "data" in models else models,
+            "vllm_version": version, "decoding": {"thinking": os.environ.get("P2F_THINKING", "0"),
+                                                  "seed": os.environ.get("P2F_SEED", "0"), "chat_template_kwargs": not args.no_template_kwargs},
+            "only_agent": os.environ.get("P2F_ONLY_AGENT", "")}
+
+
+PINNED = ("llawco", "llawco_patched_sha256", "dataset", "dataset_sha256", "p2f_files_sha256", "model", "decoding", "only_agent")
+
+
 def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
     out = Path(args.out) / args.short / cond / f"{sid:04d}-{eid:04d}"
     log = out / "run.log"
@@ -79,10 +124,11 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
                __EGL_VENDOR_LIBRARY_FILENAMES="/usr/share/glvnd/egl_vendor.d/10_nvidia.json",
                OPENAI_BASE_URL=f"http://127.0.0.1:{args.port}/v1", OPENAI_API_KEY="EMPTY", OPENAI_ENDPOINT="dummy",
                P2F_MODEL=args.model, P2F_BASE_URL=f"http://127.0.0.1:{args.port}/v1",
+               P2F_TALK_HOOK="1" if cond.endswith("_t") else "0",
                P2F_SPEECH_ACTS={"raw": "0", "prompt": "prompt", "ours": "1", "ours2": "v5", "check": "check", "oracle": "oracle", "raw2": "0", "gate": "v5gate",
                                 "ours3": "v5", "gate3": "v5gate", "oracle3": "oracle",
                                 "full": "full", "full2": "full", "advice": "advice", "advice2": "advice",
-                                "evu": "evu", "evu2": "evu"}[cond])
+                                "evu": "evu", "evu2": "evu"}[cond[:-2] if cond.endswith("_t") else cond])
     if SYS_GL != "/lib/x86_64-linux-gnu":
         env["LD_LIBRARY_PATH"] = ":".join(x for x in (SYS_GL, os.environ.get("LD_LIBRARY_PATH", "")) if x)
     if args.no_template_kwargs:  # e.g. Mistral: its chat template rejects chat_template_kwargs
@@ -111,7 +157,11 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
             os.killpg(p.pid, signal.SIGKILL)
             p.wait()
             rc = "timeout"
-    return {"cond": cond, "chunk": (sid, eid), "rc": rc, "episodes": len(parse_log(log.read_text(errors="replace")))}
+    got = set(map(str, parse_log(log.read_text(errors="replace"))))
+    want = set(episode_ids(args.split)[sid:eid])
+    if got - want:  # an episode that is not at these positions of the dataset file: wrong split or iterator drift
+        print(f"ERROR {cond} {sid}-{eid}: episodes {sorted(got - want)} are not at these positions", flush=True)
+    return {"cond": cond, "chunk": (sid, eid), "rc": rc, "episodes": len(got), "ids_ok": not (got - want)}
 
 
 def summarize(args) -> None:
@@ -166,6 +216,18 @@ def main() -> None:
     args = ap.parse_args()
     if args.summary:
         return summarize(args)
+    mf = Path(args.out) / args.short / "manifest.json"
+    cur = manifest(args)
+    if mf.exists():
+        old = json.loads(mf.read_text())
+        diff = [k for k in PINNED if old.get(k) != cur.get(k)]
+        if diff:
+            sys.exit(f"refusing to add to {mf.parent}: pins differ from its manifest: {diff}")
+    else:
+        mf.parent.mkdir(parents=True, exist_ok=True)
+        mf.write_text(json.dumps(cur, indent=1))
+    print("manifest:", json.dumps({k: cur[k] for k in ("llawco", "dataset", "repo_commit", "served_models", "decoding")}),
+          flush=True)
     total = n_episodes(args.split)
     n = min(args.n or total, total)
     chunks = [(s, min(s + args.chunk, n)) for s in range(0, n, args.chunk) if s >= args.from_episode]

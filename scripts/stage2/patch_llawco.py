@@ -371,7 +371,109 @@ def patch_full(root: Path, p2f_src: str) -> None:
         print("patched", p)
 
 
+S0_TALK = '''    def _p2f_talk_block(self, world_graph):  MARK: s0 talk hook
+        import os as _os
+        mode = _os.getenv("P2F_SPEECH_ACTS", "0")
+        uid = self._agents[0].uid
+        only = _os.getenv("P2F_ONLY_AGENT", "")
+        if _os.getenv("P2F_TALK_HOOK") != "1" or mode not in ("full", "advice", "evu") or (only != "" and str(uid) != only):
+            return ""
+        try:
+            descr = get_objects_descr(world_graph[uid], uid, include_room_name=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"[p2f] full objects error: {e!r}")
+            descr = ""
+        block = self._p2f_full_state(mode).summary(descr, self.step_id)
+        if not block:
+            return ""
+        print(f"[p2f] talk block step={self.step_id} uid={uid} chars={len(block)}")
+        return "\\n" + block + "\\n"
+
+    def _p2f_note_results(self, responses):  MARK: s0 negative evidence
+        import os as _os
+        if _os.getenv("P2F_SPEECH_ACTS", "0") not in ("full", "advice") or not hasattr(self, "_p2f_full"):
+            return
+        for uid, resp in (responses or {}).items():
+            act = (getattr(self, "last_high_level_actions", None) or {}).get(uid)
+            if act and act[0] == "Explore" and resp and "Successful" in str(resp):
+                self._p2f_full.note_explored(str(act[1]), self.step_id)
+                print(f"[p2f] explored uid={uid} step={self.step_id} room={act[1]}")
+
+'''
+
+
+def patch_s0(root: Path) -> None:
+    """Roadmap Stage 0 (Dec 4), on top of the earlier patches, in a SEPARATE checkout (LLawCo_s0); every condition:
+    1. message delivery: LLawCo read its queue twice per step (`new_dialogue` pops the events), so the talk prompt got
+       "Empty."; now the queue is read once and the same text goes to the action prompt and the talk prompt;
+    2. P2F_TALK_HOOK=1: the method's block (full / advice / evu) is also shown in the talk prompt, so the method can shape
+       the negotiation (off by default: it is its own comparison);
+    3. negative evidence: the robot's own successful Explore[room] is passed to the belief tracker;
+    4. logs: why each agent stopped ([p2f] stop), answers cut off by the token limit ([p2f] llm cut off), dialogue
+       delivered ([p2f] delivered), world-graph updates skipped and objects without a parent (printed)."""
+    tag = f"{MARK}: s0"
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if tag not in s:
+        edits = [
+            ("    def _add_dialogue_history_to_prompt(self):\n",
+             f"    def _add_dialogue_history_to_prompt(self):\n        _p2f_d = self.new_dialogue  {tag} read the queue once\n"
+             "        print(f\"[p2f] delivered step={self.step_id} uid={self._agents[0].uid} "
+             "lines={0 if _p2f_d == 'Empty.' else len(_p2f_d.splitlines())}\")\n", 1),
+            ("            dialogue=self.new_dialogue,\n", "            dialogue=_p2f_d,\n", 2),
+            ("            message_prompt = self.curr_message_prompt + self.message_prompt_post\n",
+             "            message_prompt = self.curr_message_prompt + self._p2f_talk_block(world_graph) + "
+             f"self.message_prompt_post  {tag} talk hook\n", 1),
+            ("        print_str += self._add_responses_to_prompt(responses)\n",
+             f"        self._p2f_note_results(responses)  {tag} negative evidence\n"
+             "        print_str += self._add_responses_to_prompt(responses)\n", 1),
+            ("            self.replanning_count += 1\n",
+             f"            self.replanning_count += 1\n            if self.is_done:  {tag} stop reason\n"
+             "                print(f\"[p2f] stop uid={self._agents[0].uid} step={self.step_id} "
+             "reason={'Done' if self.check_if_agent_done(llm_response) else 'replanning cap'}\")\n", 1),
+            ("    def get_talk_input(self, prompt):\n", S0_TALK.replace("MARK:", f"{MARK}:") +
+             "    def get_talk_input(self, prompt):\n", 1),
+            ("        block = self._p2f_full_state(mode).summary(descr)\n",
+             "        block = self._p2f_full_state(mode).summary(descr, self.step_id)\n", 1),
+        ]
+        for old, new, n in edits:
+            assert s.count(old) == n, f"update patch_s0: {old[:60]!r} x{s.count(old)}"
+            s = s.replace(old, new)
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/llm/openai_chat.py"
+    s = p.read_text()
+    if tag not in s:
+        old = "        text_response = text_response.choices[0].message.content\n"
+        assert s.count(old) == 1, "openai_chat changed; update patch_s0"
+        s = s.replace(old, f"        if getattr(text_response.choices[0], 'finish_reason', None) == 'length':  {tag} cut-off log\n"
+                           "            print(f\"[p2f] llm cut off at max_tokens: "
+                           "{str(text_response.choices[0].message.content)[-120:]!r}\")\n" + old)
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/world_model/dynamic_world_graph.py"
+    s = p.read_text()
+    old = '            self._logger.warning(f"[p2f] skipped world-graph update {fn.__name__}{a[:2]}: {e!r}")\n'
+    if tag not in s:
+        assert s.count(old) == 1, "patch_bookkeeping output changed; update patch_s0"
+        s = s.replace(old, old + f'            print(f"[p2f] skipped world-graph update {{fn.__name__}}: {{e!r}}")  {tag}\n')
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/world_model/world_graph.py"
+    s = p.read_text()
+    old = (f'                else:  {MARK}: no parent -> "unknown" (was: ValueError, episode aborted)\n'
+           '                    objs_info += obj.name + ": " + "unknown" + "\\n"\n')
+    if tag not in s:
+        assert s.count(old) == 1, "patch_bookkeeping output changed; update patch_s0"
+        s = s.replace(old, old + f'                    print(f"[p2f] no parent for {{obj.name}}")  {tag}\n')
+        p.write_text(s)
+        print("patched", p)
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--s0":  # Stage 0 extras on an already patched SEPARATE checkout
+        patch_s0(Path(sys.argv[2]))
+        sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)
     patch_openai_chat(root)

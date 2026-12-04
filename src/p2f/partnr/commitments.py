@@ -183,10 +183,16 @@ class CommitmentTracker:
                 messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
                 response_format={"type": "json_schema", "json_schema": {"name": "acts", "schema": SCHEMA,
                                                                         "strict": True}}, **kw)
+            if getattr(r.choices[0], "finish_reason", None) == "length":
+                print(f"[p2f] parse cut off: {text[:80]!r}", flush=True)
             acts = json.loads(r.choices[0].message.content)["acts"]
-        except Exception:  # never break the episode because of the annotator: keep the message, untyped
+        except Exception as e:  # never break the episode because of the annotator: keep the message, untyped
+            print(f"[p2f] parse error {type(e).__name__}: {str(e)[:120]!r} for {text[:80]!r}", flush=True)
             acts = []
-        return [a for a in acts if a.get("act_type") in ACTS][:6]
+        kept = [a for a in acts if a.get("act_type") in ACTS][:6]
+        if not kept:
+            print(f"[p2f] parse empty for {text[:80]!r}", flush=True)
+        return kept
 
     def add(self, step: int, source: str, text: str, acts: list[dict]) -> list[Commitment]:
         new = []
