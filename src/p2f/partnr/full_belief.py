@@ -12,19 +12,20 @@ Python 3.9; only needs `openai` (through commitments.CommitmentTracker.parse).
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 
 try:
     from .adapter import PROTOCOL_FILLERS
-    from .commitments import (Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects, phrase_words,
+    from .commitments import (PLACES, Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects, phrase_words,
                               place_matches, refers_to, split_objects)
 except ImportError:  # pragma: no cover
     from adapter import PROTOCOL_FILLERS  # type: ignore
-    from commitments import (Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects,  # type: ignore
+    from commitments import (PLACES, Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects,  # type: ignore
                              phrase_words, place_matches, refers_to, split_objects)
 
-VERSION = "full-6"  # full-2: acts that name no specific object are not listed (they can never be seen done)
+VERSION = "full-7"  # full-2: acts that name no specific object are not listed (they can never be seen done)
 # full-3 (roadmap Dec 3, section 2.1): instance ids kept; quantities; a search with a place needs the object there;
 #   "unknown" is not labelled observed; only a correction or a newer plan/request replaces a plan (a guess does not);
 #   a commitment once seen done stays done, and where the object is now is shown separately.
@@ -41,6 +42,10 @@ VERSION = "full-6"  # full-2: acts that name no specific object are not listed (
 #   read at every message (observe_descr) so a row that existed before a plan cannot complete it; an older act arriving
 #   after a newer one is retracted at once; oracle runs say "TRUE location (oracle)", not "OBSERVED by you"; each
 #   ingested message is logged once ([p2f] ingest).
+# full-7 (manual audit of the smoke test): a target is matched on its PLACE words only ("a different table in the living
+#   room" -> table, living room); "different/another/new/other" targets need a matching place other than the one seen
+#   when it was said; a target with no place words ("the rooms") counts as no stated place.
+RELATIVE = {"different", "another", "other", "new", "else"}
 SYN = {"phone": {"cellphone", "smartphone"}, "cellphone": {"phone"}, "mug": {"cup"}, "cup": {"mug"}, "couch": {"sofa"},
        "sofa": {"couch"}, "tv": {"television"}, "television": {"tv"}, "car": {"vehicle"}, "vehicle": {"car"},
        "teddy": {"stuffed"}, "plush": {"stuffed"}, "laptop": {"computer"}, "computer": {"laptop"}}
@@ -110,8 +115,25 @@ def known(where: str) -> bool:
     return bool(w) and w.split()[0] not in ("unknown", "none")
 
 
+def place_words(location: str) -> str:
+    """Keep only words that can name a place: furniture/room vocabulary, ids, and words of the observed place itself."""
+    _P = PLACES
+    keep = [w for w in str(location).lower().replace(",", " ").split()
+            if _ID.fullmatch(w) or w.rstrip("s") in _P or w in _P or w.rstrip("s") in ("room", "area")]
+    return " ".join(keep)
+
+
+def has_place(location: str) -> bool:
+    """A real place: an id, or a place word other than bare 'room(s)' / 'area(s)' ('the rooms' is no place)."""
+    words = [w for w in phrase_words(_ID.sub(" ", place_words(location))) if w not in ("room", "area")]
+    return bool(words) or bool(ids(location))
+
+
 def place_ok(where: str, location: str) -> bool:
-    """Like place_matches, but a target that names an instance id ('cabinet_2') needs that exact id."""
+    """Like place_matches on the place words of the target; a target that names an id ('cabinet_2') needs that id."""
+    location = place_words(location)
+    if not has_place(location):
+        return False
     named = ids(location)
     if not named:
         return place_matches(where, location)
@@ -200,6 +222,7 @@ class FullBelief(CommitmentTracker):
                 continue
             print(f"[p2f] ingest step={step} src={src} text={text[:60]!r}", flush=True)
             new = self.add(step, src, text, self.parse(src, text))
+            print("[p2f] acts " + json.dumps([[c.act, c.kind, c.object, c.location, c.status] for c in new]), flush=True)
             self.messages.append((step, src, text, [c.object for c in new]))
         return "\n".join(lines) if lines else "Empty."
 
@@ -211,19 +234,24 @@ class FullBelief(CommitmentTracker):
         many matches seen (in the stated place, if any). Without a stated place a move cannot be confirmed."""
         match = [w for n, w in objs.items() if matches(n, c.object)]
         seen = [w for w in match if known(w)]
-        has_place = str(c.location).strip().lower() not in ("", "none")
+        placed = has_place(c.location)
         n = wanted(c.object)
+        rel = bool(RELATIVE & set(str(c.location).lower().split()))
+        if rel:  # "a different table": a matching place other than where it was when said
+            seen_now = {nm: w for nm, w in objs.items() if matches(nm, c.object) and known(w)}
+            ok = [nm for nm, w in seen_now.items() if place_ok(w, c.location) and c.before.get(nm) not in (None, w)]
+            return (len(ok) == len(seen_now) and len(ok) >= 1) if n == "all" else len(ok) >= (1 if n == "all" else n)
         if c.kind == "search":
-            found = [w for w in seen if place_ok(w, c.location)] if has_place else seen
+            found = [w for w in seen if place_ok(w, c.location)] if placed else seen
             return (len(found) == len(match) and len(found) >= 1) if n == "all" else len(found) >= n
-        if not has_place:
+        if not placed:
             return False
         at = [w for w in seen if place_ok(w, c.location)]
         return (len(at) == len(match) and len(at) >= 1) if n == "all" else len(at) >= n
 
     def searched_not_found(self, c: Commitment) -> int | None:
         """Step at which the robot explored the searched room after the request without finding the object."""
-        if c.kind != "search" or str(c.location).strip().lower() in ("", "none"):
+        if c.kind != "search" or not has_place(c.location):
             return None
         if any(m["where"] and place_ok(m["where"], c.location) for n, m in self.memory.items() if matches(n, c.object)):
             return None  # something matching was seen there: not a negative result

@@ -250,3 +250,23 @@ def test_oracle_label():
     t = tracker([a("intention", "cup", "table")])
     t.oracle = True
     assert "TRUE location (oracle)" in t.summary("cup_1: counter_2 in kitchen_1") and "OBSERVED" not in t.summary("cup_1: counter_2 in kitchen_1")
+
+
+# ------------------------------------------------------------ manual audit of the smoke test, full-7
+def test_target_matched_on_place_words_only():
+    t = tracker([a("intention", "the vase", "the table in the bedroom please")])
+    assert "vase" in done_line(t.summary("vase_0: table_54 in bedroom_1"))
+
+
+def test_different_table_needs_a_new_place():
+    t = FullBelief(mode="full")
+    t.observe_descr("vase_0: table_38 in living_room_1", 1)
+    t.parse = lambda s, x: [a("intention", "the vase", "a different table in the living room")]
+    t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the vase to a different table."}])
+    assert "vase" not in done_line(t.summary("vase_0: table_38 in living_room_1", step=10))
+    assert "vase" in done_line(t.summary("vase_0: table_39 in living_room_1", step=20))
+
+
+def test_target_without_place_words_is_no_place():
+    t = tracker([a("intention", "the vase", "the rooms", "search")])
+    assert "look for the vase" in done_line(t.summary("vase_0: table_54 in bedroom_1"))
