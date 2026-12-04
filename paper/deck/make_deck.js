@@ -315,32 +315,36 @@ async function icon(Comp, color, size = 256) {
   s.addNotes("The public release was missing its message channel, so we rebuilt it. A keyword sort of failures suggests " +
     "partner-plan problems are common, but no person has checked it yet, so we do not show numbers.");
 
-  // ================================================================ 11. decision-time checks
-  s = content("Checking again at decision time did not help either", "Embodied");
-  s.addChart(pres.ChartType.bar, [{ name: "Change in success (points)",
-    labels: ["Check with true object positions (test, 4 models)", "Just run it again (test, 4 models)",
-      "Labels + check (dev, 3 models)", "Check only (dev, 3 models)"], values: [-0.7, -0.5, -2.0, -3.7] }],
-    axis({ x: 0.6, y: 1.4, w: 7.8, h: 5.2, barDir: "bar", chartColors: [H.accent3], showValue: true,
-      dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: -6, valAxisMaxVal: 2, catAxisLabelPos: "low",
-      showLegend: false, catAxisOrientation: "maxMin", catAxisLabelFontSize: 12, showTitle: true,
-      title: "Change in task success vs plain history (points)" }));                    // confirm_macros
+  // ================================================================ 11. fuller method (results/robot_full.md)
+  s = content("The fuller method lowered success too", "Embodied");
+  s.addChart(pres.ChartType.bar, [
+    { name: "Qwen3.5-9B", labels: ["Plain history", "Fuller layer", "Advice, no labels", "EVU prompt*"], values: [49.5, 36.5, 40.0, 22.5] },
+    { name: "Gemma-4-12B", labels: ["Plain history", "Fuller layer", "Advice, no labels", "EVU prompt*"], values: [63.0, 62.0, 59.0, 67.0] },
+  ], axis({ x: 0.6, y: 1.4, w: 7.8, h: 5.2, barDir: "bar", barGrouping: "clustered", chartColors: [H.dk2, H.accent2],
+    showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", valAxisMinVal: 0, valAxisMaxVal: 80,
+    showLegend: true, legendPos: "b", legendFontFace: "+mn-lt", legendFontSize: 12, legendColor: H.dk1,
+    catAxisOrientation: "maxMin", showTitle: true, title: "Task success (%), 100 new episodes, two runs each" }));
   txt(s, [
-    { text: "All four ranges include zero.", options: { bold: true, breakLine: true, color: C.text2 } },
+    { text: "7.0 points below plain history (95% range −12.5 to −1.5).", options: { bold: true, breakLine: true, color: C.text2 } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "The true-position check is not a perfect-knowledge test: it still reads messages with a model, matches names, " +
-      "and only warns.", options: { breakLine: true } },
+    { text: "The drop is on Qwen (−13.0). Gemma shows no clear change (−1.0).", options: { breakLine: true } },
     { text: " ", options: { breakLine: true, fontSize: 6 } },
-    { text: "Running the same test twice can move one model by 8 points, so one run is not enough.", options: {} },
-  ], { x: 8.8, y: 1.6, w: 3.9, h: 4.6, fontSize: 16 });
-  s.addNotes("95% ranges: true-position check -4.3 to +3.0; rerun -4.0 to +2.8; labels + check -8.3 to +4.3; check only -10.0 " +
-    "to +2.7. Three of the four test models were also development models, chosen partly because the first version hurt them.");
+    { text: "Advice alone does about the same (−6.8), so we see no sign the labels caused it.", options: { breakLine: true } },
+    { text: " ", options: { breakLine: true, fontSize: 6 } },
+    { text: "Thinking was off.", options: { breakLine: true } },
+    { text: " ", options: { breakLine: true, fontSize: 6 } },
+    { text: "*On Qwen, many EVU answers had no usable action, so that bar is not a fair test.", options: { fontSize: 13, color: C.accent6 } },
+  ], { x: 8.8, y: 1.6, w: 3.9, h: 4.9, fontSize: 16 });
+  s.addNotes("We wrote the plan and the scoring script before seeing results. 95% ranges for the layer minus plain: Qwen -21.5 to -4.5, " +
+    "Gemma -8.0 to +6.0. Layer minus advice: -0.3 (-5.5 to +4.8). Unusable answers per episode on Qwen: plain 5.3, layer 3.5, " +
+    "advice 6.2, EVU 17.7. Earlier we also tried checks at decision time: all four ranges included zero.");
 
   // ================================================================ 12. what we learned
   pres.addSection({ title: "Conclusion" });
   s = content("What we learned", "Conclusion");
   [["Recognizing helps, but is not enough", "Some models recognize every plan and still treat plans as done up to 11.8% of the time.", ic.talk, H.accent2],
    ["Labels give more accurate beliefs than advice alone", "With thinking on, our layer beat all seven other methods, and labels beat advice by a little. With thinking off, EVU won on Qwen.", ic.flask, H.dk2],
-   ["Test the same method you built", "A simplified version lowered robot success by 2.9 points. The full method is not tested there yet.", ic.redo, H.accent1],
+   ["A simulator win may not carry over", "Robots are different: a simplified version lost 2.9 points and a fuller one lost 7.0.", ic.redo, H.accent1],
   ].forEach(([t, d, img, col], i) => {
     const y = 1.6 + i * 1.55;
     iconDot(s, 0.6, y + 0.1, img, col, "learned " + i);

@@ -9,8 +9,8 @@ check, corrected report and slides.
 
 ## Next, in order
 1. **Thinking-on test:** DONE (Dec 3). All seven comparisons, both models.
-2. **Full method on the robots** (`07_FULL_ROBOT_PLAN.md`): scored runs started Dec 3, 9:07 AM on dl23 GPUs 5 and 7; second
-   workers on GPUs 4 and 6 since 2:05 PM (`robot_full_rep.py`).
+2. **Fuller method on the robots:** main test DONE (Dec 3), a LOSS (`02_RESULTS.md`). The original 150 episodes are still
+   running. The plan says thinking on only if it helps, so it has not started.
 3. **Label 296 real messages** (two people, ids `m001`-`m296`). Rajdeep shares the page.
 4. **Check 100 failure labels** by hand (blind). Rajdeep shares the page. Scoring script not written yet.
 5. **Team writes Division of Work** and checks the AI-use statement (red text in the report).

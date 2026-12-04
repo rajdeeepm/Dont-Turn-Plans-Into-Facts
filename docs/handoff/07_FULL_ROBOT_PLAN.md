@@ -34,3 +34,8 @@ reader sometimes turns "I'll find the kettle; you check the kitchen" into "kettl
 ## Running note, Dec 3, 2:05 PM (scored success not looked at)
 To finish sooner, a second worker per model runs the same code, model and settings on free GPUs 4 and 6, taking chunks from
 the end (`robot_full_rep.py`). If both workers ran a chunk, the first worker's copy counts. Nothing about the method changed.
+
+## Result, Dec 3, 10:30 PM (`results/robot_full.md`)
+LOSS against plain: -7.0 [-12.5, -1.5]. Full tables in that file. 1 of 1,600 episodes did not finish (Qwen advice, one
+process hit the 4-hour limit); it counts as a failure, as planned. Checked after scoring: many Qwen EVU answers had no
+usable action. Nothing was changed or rerun.

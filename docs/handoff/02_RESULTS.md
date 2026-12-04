@@ -16,7 +16,11 @@ Full tables, wins and losses: `results/verified_numbers.md` (made by `scripts/ch
 
 ## Losses and limits
 - **PARTNR-Dialog:** a **simplified version** of our layer (see 03_HISTORY, bug 9) lowers success by 2.9 points over 8 models
-  [-5.4, -0.5]. Later versions did not help. The full method has not been tested there yet.
+  [-5.4, -0.5]. Later versions did not help.
+- **PARTNR-Dialog, fuller version** (`results/robot_full.md`; plan and scoring script written first; 100 episodes, two runs,
+  thinking off): **LOSS, -7.0 [-12.5, -1.5]** against plain. Qwen -13.0 [-21.5, -4.5], Gemma -1.0 [-8.0, +6.0]. Advice alone
+  -6.8 [-12.0, -1.5]; ours minus advice -0.3 [-5.5, +4.8]. Our +14.0 over EVU on Qwen is **not a fair win**: EVU gave 17.7
+  answers with no usable action per episode (plain 5.3, ours 3.5, advice 6.2), likely from the 250-token limit.
 - **EnactToM:** no effect (Gemma +0.7, Qwen 0.0; both ranges include zero).
 - **Original scoring:** our layer has lower error than plain history in only 13 of 29 model setups. On the second scoring
   it is best in 28 of 29. The second scoring says "unknown" is right for an unverified report, which fits our design.

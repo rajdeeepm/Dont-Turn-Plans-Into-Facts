@@ -7,4 +7,5 @@ for a in results/raw_results.tar.xz results/extra_results.tar.xz results/thinkin
 for a in results/raw_results.tar.xz results/extra_results.tar.xz results/thinking_full.tar.xz; do
   tar -tJf "$a" | grep -v '/$' | while read -r f; do [ -e "$f" ] || { echo "MISSING $f"; exit 1; }; done
 done
+mkdir -p outputs/robot_full && tar -xJkf results/robot_full.tar.xz -C outputs/robot_full 2>/dev/null || true
 echo "done: outputs/, data/natural/ and data/tracker/"

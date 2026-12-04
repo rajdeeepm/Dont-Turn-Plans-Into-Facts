@@ -55,8 +55,8 @@ and beats plain history, an EVU prompt, a speech-act prompt, and the same advice
 Act labels also make beliefs more accurate than the same planning advice without labels ($+3.9$ to
 $+10.5$ points). With reasoning off, however, that advice alone ties the layer on task success, and an EVU prompt does
 better on Qwen (\RSuccessEvuQwen\%). On the embodied PARTNR-Dialog benchmark a simplified version of the layer lowers success by 2.9 points
-pooled over eight planners (\PdLadderPooled{}), and checking partner commitments at decision time does not
-help. We report which parts of the idea survive these controls and which do not.
+pooled over eight planners (\PdLadderPooled{}), a fuller version lowers it by 7.0 points on two planners, and checking partner
+commitments at decision time does not help. We report which parts of the idea survive these controls and which do not.
 \end{abstract}
 
 \section{Introduction}
@@ -379,11 +379,37 @@ it only gives warnings. Three of the four planners were development planners, ch
 version hurt them most. Re-running raw history moved single planners by up to 8 points on test, so single-run,
 per-planner differences are not reliable.
 
+\paragraph{The fuller version lowers success too.} We then built a version closer to the simulator method: several acts
+per message, updates from what each robot sees, and a fresh belief summary at every decision. We wrote the plan first,
+compared it with advice without labels and EVU, and ran every method twice on 100 episodes not used to tune any version
+(Table~\ref{tab:full}). It lowers success by 7.0 points against raw history (95\% range $-12.5$ to $-1.5$): $-13.0$
+[$-21.5$, $-4.5$] on Qwen and $-1.0$ [$-8.0$, $+6.0$] on Gemma. Advice without labels does about the same ($-6.8$
+[$-12.0$, $-1.5$] against raw; the layer minus advice is $-0.3$ [$-5.5$, $+4.8$]), so we see no sign that the labels are the
+cause. Some answers contained no usable action (Qwen, per episode: raw 5.3, layer 3.5, advice 6.2, EVU 17.7). The layer had fewer of
+these than raw history, so they do not explain its loss. They likely hurt EVU on Qwen, because its long reasoning meets a
+250-token limit, so the layer's $+14.0$ over EVU on Qwen is not a fair win. Reasoning was off. Both robots used the method.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrr}
+\toprule
+Method & Qwen3.5-9B & Gemma-4-12B \\
+\midrule
+Raw history & 49.5 & 63.0 \\
+Fuller layer & 36.5 & 62.0 \\
+Advice, no labels & 40.0 & 59.0 \\
+EVU prompt & 22.5 & 67.0 \\
+\bottomrule
+\end{tabular}
+\caption{Fuller method on PARTNR-Dialog: task success (\%), 100 episodes, two runs each.}
+\label{tab:full}
+\end{table}
+
 \section{Discussion}
 \paragraph{What we learned.} First, a model can name a plan correctly and still treat it as done, though recognizing
 it does help. Second, strong baselines and controls changed our conclusions: against raw history the layer looks
 clearly useful, but advice without act types nearly matches it, and the EVU prompt beats it on Qwen. Third, gains in
-a small scripted simulator did not carry over to PARTNR-Dialog, where we ran a simplified method. In the simulator a
+a small scripted simulator did not carry over to PARTNR-Dialog, with a simplified method or a fuller one. In the simulator a
 partner's plan was never already done when beliefs were checked, so distrust was always right; real partners may be more
 reliable. Fourth, language-model runs vary: repeating the same
 PARTNR-Dialog condition can move one planner by 8 points, so repeated runs are needed before trusting small gains.
@@ -400,7 +426,7 @@ are open-weight. The embodied failure taxonomy is keyword-based and unvalidated.
 \section{Conclusion}
 A speech-act-aware belief layer raises task success over raw history in a controlled simulator and nearly removes
 plan-as-fact errors on tersely worded plans. Much of that benefit can be had from planning advice alone, the result
-depends on how unverified reports are scored, and a simplified version did not help on PARTNR-Dialog. Future work should test the full method there, separate
+depends on how unverified reports are scored, and neither a simplified nor a fuller version helped on PARTNR-Dialog. Future work should test reasoning mode there, separate
 act typing from advice in the method itself, and test agents that can renegotiate or take over unfinished work.
 
 \section*{Division of Work}
