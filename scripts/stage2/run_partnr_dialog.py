@@ -91,30 +91,41 @@ def manifest(args) -> dict:
         version = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{args.port}/version", timeout=30).read())
     except Exception as e:  # noqa: BLE001
         models, version = {"error": repr(e)}, None
+    hf = Path(os.environ.get("HF_HOME", str(ROOT / "hf"))) / "hub" / ("models--" + args.model.replace("/", "--")) / "refs/main"
+    planner = (LLAWCO / "habitat_llm/planner/roco_planner_comm.py").read_text(errors="replace")
+    baked = sorted(set(re.findall(r"_sys.path.insert\(0, '([^']+)'\)", planner)))  # the p2f code the planner imports
     patched = ["habitat_llm/planner/roco_planner_comm.py", "habitat_llm/llm/openai_chat.py",
                "habitat_llm/world_model/dynamic_world_graph.py", "habitat_llm/world_model/world_graph.py"]
     p2f_src = os.environ.get("PYTHONPATH", "")
     return {"llawco": str(LLAWCO), "llawco_commit": git("rev-parse", "HEAD", cwd=LLAWCO),
             "llawco_patched_sha256": {f: sha(LLAWCO / f) for f in patched},
             "dataset": args.split, "dataset_sha256": sha(LLAWCO / f"data/datasets/partnr_episodes/v0_0/{args.split}.json.gz"),
-            "p2f_pythonpath": p2f_src, "p2f_files_sha256": {f: sha(Path(d) / "p2f/partnr" / f) for d in p2f_src.split(":")
-                                                           if d for f in ("full_belief.py", "commitments.py")
-                                                           if (Path(d) / "p2f/partnr" / f).exists()},
-            "repo_commit": git("rev-parse", "HEAD"), "repo_dirty": bool(git("status", "--porcelain")),
+            "p2f_pythonpath": p2f_src, "p2f_imported_from": baked,
+            "p2f_files_sha256": {f"{d}/{f}": sha(Path(d) / "p2f/partnr" / f) for d in baked
+                                 for f in ("full_belief.py", "commitments.py", "adapter.py")},
+            "model_revision": hf.read_text().strip() if hf.exists() else None,
+            "repo_commit": next((Path(d).parent.joinpath("COMMIT_BASE").read_text().strip() for d in baked
+                                 if Path(d).parent.joinpath("COMMIT_BASE").exists()), git("rev-parse", "HEAD")),
             "model": args.model, "served_models": [m.get("id") for m in models.get("data", [])] if "data" in models else models,
             "vllm_version": version, "decoding": {"thinking": os.environ.get("P2F_THINKING", "0"),
                                                   "seed": os.environ.get("P2F_SEED", "0"), "chat_template_kwargs": not args.no_template_kwargs},
             "only_agent": os.environ.get("P2F_ONLY_AGENT", "")}
 
 
-PINNED = ("llawco", "llawco_patched_sha256", "dataset", "dataset_sha256", "p2f_files_sha256", "model", "decoding", "only_agent")
+PINNED = ("llawco", "llawco_patched_sha256", "dataset", "dataset_sha256", "p2f_imported_from", "p2f_files_sha256", "model",
+          "model_revision", "vllm_version", "decoding", "only_agent")
 
 
 def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
     out = Path(args.out) / args.short / cond / f"{sid:04d}-{eid:04d}"
     log = out / "run.log"
+    want = set(episode_ids(args.split)[sid:eid])
     if log.exists() and "Metrics Across All Runs" in log.read_text(errors="replace"):
-        return {"cond": cond, "chunk": (sid, eid), "cached": True}
+        got = set(map(str, parse_log(log.read_text(errors="replace"))))
+        if got != want:  # a cached log for other episodes (other split or file): never reuse it
+            print(f"ERROR cached {cond} {sid}-{eid}: has {sorted(got)}, expected {sorted(want)}", flush=True)
+            return {"cond": cond, "chunk": (sid, eid), "cached": True, "ids_ok": False}
+        return {"cond": cond, "chunk": (sid, eid), "cached": True, "ids_ok": True}
     if args.skip_started and log.exists():  # another driver (second server replica) owns this chunk
         return {"cond": cond, "chunk": (sid, eid), "skipped": "started elsewhere"}
     out.mkdir(parents=True, exist_ok=True)
@@ -158,10 +169,10 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
             p.wait()
             rc = "timeout"
     got = set(map(str, parse_log(log.read_text(errors="replace"))))
-    want = set(episode_ids(args.split)[sid:eid])
-    if got - want:  # an episode that is not at these positions of the dataset file: wrong split or iterator drift
-        print(f"ERROR {cond} {sid}-{eid}: episodes {sorted(got - want)} are not at these positions", flush=True)
-    return {"cond": cond, "chunk": (sid, eid), "rc": rc, "episodes": len(got), "ids_ok": not (got - want)}
+    if got != want:  # wrong split, iterator drift, or episodes never finished (timeout / killed): all are reported
+        print(f"ERROR {cond} {sid}-{eid}: extra {sorted(got - want)}, missing {sorted(want - got)} (rc={rc})", flush=True)
+    return {"cond": cond, "chunk": (sid, eid), "rc": rc, "episodes": len(got), "ids_ok": got == want,
+            "missing": sorted(want - got)}
 
 
 def summarize(args) -> None:
@@ -231,8 +242,12 @@ def main() -> None:
     total = n_episodes(args.split)
     n = min(args.n or total, total)
     chunks = [(s, min(s + args.chunk, n)) for s in range(0, n, args.chunk) if s >= args.from_episode]
-    if args.episodes:  # single episodes (reruns of crashed ones)
-        chunks = [(e, e + 1) for e in sorted({int(x) for x in args.episodes.split(",")})]
+    if args.episodes:  # single episodes by episode_id (reruns of crashed ones); converted to file positions
+        pos = {e: i for i, e in enumerate(episode_ids(args.split))}
+        bad = [x for x in args.episodes.split(",") if x.strip() not in pos]
+        if bad:
+            sys.exit(f"--episodes: not in {args.split}: {bad}")
+        chunks = [(i, i + 1) for i in sorted({pos[x.strip()] for x in args.episodes.split(",")})]
     if args.reverse:
         chunks = chunks[::-1]
     gpus = args.gpus.split(",")

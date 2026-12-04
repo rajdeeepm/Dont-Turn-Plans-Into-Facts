@@ -15,10 +15,10 @@ import sys
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 CAP, STEPS = 50, 20000
-COUNT = {"delivered": r"\[p2f\] delivered .* lines=[1-9]", "talk_blocks": r"\[p2f\] talk block", "action_blocks": r"\[p2f\] full block",
-         "llm_cut_off": r"\[p2f\] llm cut off", "no_action": r'^Result: Tool ".*" not found', "parse_error": r"\[p2f\] parse error",
+COUNT = { "talk_blocks": r"\[p2f\] talk block", "action_blocks": r"\[p2f\] full block",
+         "llm_cut_off": r"\[p2f\] llm cut off", "no_action": r'^Result: Tool ".*" not found|can not be parsed', "parse_error": r"\[p2f\] parse error",
          "parse_empty": r"\[p2f\] parse empty", "parse_cut_off": r"\[p2f\] parse cut off",
-         "graph_skipped": r"\[p2f\] skipped world-graph update", "no_parent": r"\[p2f\] no parent", "explored": r"\[p2f\] explored"}
+         "graph_skipped": r"\[p2f\] graph-skip", "malformed_event": r"\[p2f\] malformed speech event", "no_parent": r"\[p2f\] no parent", "explored": r"\[p2f\] explored"}
 
 
 def episodes(text: str) -> list[dict]:
@@ -49,21 +49,27 @@ def facts(ep: dict) -> dict:
         if m and m[1] not in met:
             met[m[1]] = float(m[2])
     r.update(met)
-    stops = [re.search(r"reason=(.*)$", l)[1] for l in lines if "[p2f] stop uid=" in l]
-    rc = [v for k, v in met.items() if k.startswith("replanning_count_")]
+    stops = {}  # uid -> (done, cap) from the Stage 0 '[p2f] stop' lines (first stop per agent)
+    for l in lines:
+        m = re.search(r"\[p2f\] stop uid=(\d+) step=\d+ done=(True|False) cap=(True|False)", l)
+        if m and m[1] not in stops:
+            stops[m[1]] = (m[2] == "True", m[3] == "True")
     if ep.get("crashed"):
         r["end"] = "crashed"
-    elif met.get("task_state_success") == 1:
+    elif "task_state_success" not in met:
+        r["end"] = "unfinished"  # no metrics block: killed, timed out, or log cut
+    elif met["task_state_success"] == 1:
         r["end"] = "success"
     elif any("Max episode steps reached" in l for l in lines) or met.get("sim_step_count", 0) >= STEPS:
         r["end"] = "step cap"
-    elif "replanning cap" in stops or (rc and max(rc) > CAP):
-        r["end"] = "replanning cap"
-    elif "task_state_success" in met:
+    elif len(stops) == 2 and all(d for d, _ in stops.values()):
         r["end"] = "both Done"
+    elif stops and any(c and not d for d, c in stops.values()):
+        r["end"] = "replanning cap"
     else:
-        r["end"] = "unfinished"
-    r["stops"] = stops
+        r["end"] = "unclear"  # pre-Stage-0 logs (no stop lines): read the counters, do not guess
+    r["stops"] = {u: {"done": d, "cap": c} for u, (d, c) in stops.items()}
+    r["delivered_lines"] = sum(int(m[1]) for l in lines for m in [re.search(r"\[p2f\] delivered .* lines=(\d+)", l)] if m)
     for k, pat in COUNT.items():
         r[k] = sum(bool(re.search(pat, l)) for l in lines)
     return r

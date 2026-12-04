@@ -77,6 +77,8 @@ class Commitment:
     status: str = "active"  # active | retracted
     kind: str = "move"
     seen_done: bool = False  # full-3: the robot once saw it done; kept even if the object later moves or is lost
+    before: dict = field(default_factory=dict)  # full-5: where the robot last saw matching objects when this was said
+    already: bool = False  # full-5: the target already held when it was said (not evidence that anyone acted)
 
 
 def parse_objects(descr: str) -> dict[str, str]:
@@ -189,7 +191,7 @@ class CommitmentTracker:
         except Exception as e:  # never break the episode because of the annotator: keep the message, untyped
             print(f"[p2f] parse error {type(e).__name__}: {str(e)[:120]!r} for {text[:80]!r}", flush=True)
             acts = []
-        kept = [a for a in acts if a.get("act_type") in ACTS][:6]
+        kept = [a for a in acts if isinstance(a, dict) and a.get("act_type") in ACTS][:6]
         if not kept:
             print(f"[p2f] parse empty for {text[:80]!r}", flush=True)
         return kept

@@ -135,3 +135,74 @@ def test_negative_evidence_search_explored_without_finding():
     t2 = tracker([a("request", "bees", "kitchen", "search")], step=80)
     t2.note_explored("kitchen_1", 50)  # explored BEFORE the request: not evidence about it
     assert "Searched, not found" not in t2.summary("toy_bee_1: table_10 in living_room_1", step=90)
+
+
+# ------------------------------------------------------------ review 01 (GPT 6.2 Sol) cases, full-5
+def test_phone_matches_cellphone_and_mug_matches_cup():
+    t = tracker([a("request", "phone", "living room", "search")])
+    assert "look for phone in living room" in done_line(t.summary("cellphone_0: table_15 in living_room_1"))
+    t = tracker([a("intention", "mug", "table")])
+    assert "mug -> table" in done_line(t.summary("cup_3: table_5 in dining_room_1"))
+
+
+def test_search_for_all_needs_every_match_found():
+    t = tracker([a("request", "all cups", "none", "search")])
+    assert "cups" not in done_line(t.summary("cup_1: table_5 in dining_room_1\ncup_2: unknown"))
+
+
+def test_every_id_in_target_must_match():
+    t = tracker([a("intention", "cushion", "cabinet_2 in kitchen_9")])
+    assert "cushion" not in done_line(t.summary("cushion_0: cabinet_2 in kitchen_1"))
+
+
+def test_late_older_act_does_not_retract_newer_and_ids_match_names():
+    t = tracker([a("request", "cup", "table")], "Could you move the cup?", step=6)
+    say(t, [a("intention", "cup", "table")], "I'll move the cup.", 4)  # older message arriving late
+    assert [c.status for c in t.ledger if c.act == "request"] == ["active"]
+    t = tracker([a("intention", "cup", "table")], "I'll move the cup to the table.")
+    say(t, [a("correction", "cup_1", "shelf")], "Sorry, cup_1 goes to the shelf.", 4)
+    assert [c.status for c in t.ledger if c.act == "intention"] == ["retracted"]
+
+
+def test_target_already_true_when_said_is_not_completion():
+    t = FullBelief(mode="full")
+    t.summary("cup_1: table_5 in dining_room_1", step=1)  # seen on the table before anything was said
+    t.parse = lambda s, x: [a("intention", "cup", "table")]
+    t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the cup to the table."}])
+    s = t.summary("cup_1: table_5 in dining_room_1", step=3)
+    assert "cup" not in done_line(s) and "Already true when it was said" in s
+
+
+def test_remembered_object_stays_listed_when_map_drops_it():
+    t = tracker([a("intention", "cup", "table")])
+    t.summary("cup_1: counter_2 in kitchen_1", step=10)
+    assert "cup_1: last seen by you at counter_2 in kitchen_1 (step 10)" in t.summary("No objects found yet", step=20)
+
+
+def test_negative_evidence_needs_same_room_id_and_no_sighting_there():
+    t = tracker([a("request", "bees", "kitchen_2", "search")])
+    t.note_explored("kitchen_1", 50)
+    assert "Searched, not found" not in t.summary("toy_bee_1: table_10 in living_room_1", step=60)
+    t = tracker([a("request", "both cups", "kitchen", "search")])
+    t.note_explored("kitchen_1", 50)
+    assert "Searched, not found" not in t.summary("cup_1: counter_3 in kitchen_1", step=60)
+
+
+def test_null_act_from_parser_is_dropped():
+    t = FullBelief(mode="full")
+
+    class R:  # a fake OpenAI response with {"acts": [null]}
+        class C:
+            finish_reason = "stop"
+            class message:  # noqa: N801
+                content = '{"acts": [null]}'
+        choices = [C]
+
+    class L:
+        class chat:  # noqa: N801
+            class completions:  # noqa: N801
+                @staticmethod
+                def create(**k):
+                    return R
+    t._client = L
+    assert t.parse("task giver", "hello") == []

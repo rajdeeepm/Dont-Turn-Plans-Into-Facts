@@ -24,7 +24,7 @@ except ImportError:  # pragma: no cover
     from commitments import (Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects,  # type: ignore
                              phrase_words, place_matches, refers_to, split_objects)
 
-VERSION = "full-4"  # full-2: acts that name no specific object are not listed (they can never be seen done)
+VERSION = "full-5"  # full-2: acts that name no specific object are not listed (they can never be seen done)
 # full-3 (roadmap Dec 3, section 2.1): instance ids kept; quantities; a search with a place needs the object there;
 #   "unknown" is not labelled observed; only a correction or a newer plan/request replaces a plan (a guess does not);
 #   a commitment once seen done stays done, and where the object is now is shown separately.
@@ -32,6 +32,14 @@ VERSION = "full-4"  # full-2: acts that name no specific object are not listed (
 #   is unknown; a search for N objects needs N found; plans/requests replace only plans of the same kind (a search plan
 #   does not cancel a move plan); a timestamped memory of the robot's own sightings (kept when the map later says
 #   'unknown'); negative evidence: a room the robot explored after a search request, without finding the object.
+# full-5 (review 01): names match compounds and synonyms ('phone' ~ cellphone_0); all ids in a target must match; a
+#   search for 'all' needs every match found; an older act arriving late never retracts a newer one; 'cup_1' and 'cup'
+#   are the same object for replacement; completion needs a sighting that changed after the statement (a target that
+#   already held is shown as such); remembered objects stay listed when the map drops them; "searched, not found" only
+#   for the same room id and only if no match was seen there.
+SYN = {"phone": {"cellphone", "smartphone"}, "cellphone": {"phone"}, "mug": {"cup"}, "cup": {"mug"}, "couch": {"sofa"},
+       "sofa": {"couch"}, "tv": {"television"}, "television": {"tv"}, "car": {"vehicle"}, "vehicle": {"car"},
+       "teddy": {"stuffed"}, "plush": {"stuffed"}, "laptop": {"computer"}, "computer": {"laptop"}}
 _ID = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)*_\d+\b")
 _COUNT = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "both": 2, "pair": 2}
 _ALL = {"all", "every", "each"}
@@ -45,10 +53,35 @@ def ids(phrase: str) -> set:
     return set(_ID.findall(str(phrase).lower()))
 
 
+def _word_ok(w: str, have: list) -> bool:
+    return any(h == w or h in SYN.get(w, ()) or (len(w) >= 3 and h.endswith(w)) for h in have)
+
+
+def name_matches(instance: str, phrase: str) -> bool:
+    """refers_to, plus compounds ('phone' ~ cellphone_0, 'pot' ~ teapot_2) and a few synonyms ('mug' ~ cup_1)."""
+    if refers_to(instance, phrase):
+        return True
+    have = [_sing(w) for w in _norm(instance).split() if not w.isdigit()]
+    want = phrase_words(phrase)
+    return bool(want and have) and (all(_word_ok(w, have) for w in want) or (len(want) == 1 and _word_ok(want[0], have[:1])))
+
+
 def matches(instance: str, phrase: str) -> bool:
-    """A phrase that names instance ids matches only those instances; otherwise by name (refers_to)."""
+    """A phrase that names instance ids matches only those instances; otherwise by name."""
     named = ids(phrase)
-    return instance.lower() in named if named else refers_to(instance, phrase)
+    return instance.lower() in named if named else name_matches(instance, phrase)
+
+
+def same_object(a: str, b: str) -> bool:
+    """For replacement: the same ids; or one names ids and the other's words fit every id; or the same words."""
+    ia, ib = ids(a), ids(b)
+    if ia and ib:
+        return ia == ib
+    if ia or ib:
+        named, other = (ia, b) if ia else (ib, a)
+        return all(name_matches(i, other) for i in named)
+    wa, wb = set(phrase_words(a)), set(phrase_words(b))
+    return bool(wa) and wa == wb
 
 
 def wanted(phrase: str):
@@ -79,7 +112,7 @@ def place_ok(where: str, location: str) -> bool:
         return place_matches(where, location)
     have = set(ids(where))
     rest = _ID.sub(" ", str(location).lower()).strip()
-    return bool(named & have) and (not phrase_words(rest) or place_matches(where, rest))
+    return named <= have and (not phrase_words(rest) or place_matches(where, rest))
 MODES = ("full", "advice", "evu")
 EVU = ("Before choosing the next action, reason in your Thought in three stages. ESTIMATE: what do you expect the current "
        "state of the task objects to be? VERIFY: check each expectation against your own observations; which are supported "
@@ -104,6 +137,13 @@ class FullBelief(CommitmentTracker):
         as far as it can tell)."""
         self.explored[str(room)] = int(step)
 
+    def view(self, objs: dict) -> dict:
+        """The current map, plus remembered objects the map no longer lists (shown as unknown now)."""
+        v = dict(objs)
+        for n in self.memory:
+            v.setdefault(n, "unknown")
+        return v
+
     def observe(self, objs: dict, step: int) -> None:
         """Keep a timestamped memory of the robot's own sightings; a later 'unknown' does not erase the last one."""
         for n, w in objs.items():
@@ -124,13 +164,14 @@ class FullBelief(CommitmentTracker):
             for obj in split_objects(a.get("object", "none")):
                 key = ids(obj) or set(phrase_words(obj))
                 for e in self.ledger:
-                    if e.source == source and e.status == "active" and key and \
-                            (ids(e.object) or set(phrase_words(e.object))) == key and (e.step, e.text) != (step, text) \
+                    if e.source == source and e.status == "active" and key and same_object(e.object, obj) \
+                            and (e.step, e.text) != (step, text) and e.step <= step \
                             and (act == "correction" or (e.act in REPLACES.get(act, ()) and
                                                          (act not in SAME_KIND or e.kind == kind))):
                         e.status = "retracted"
                 c = Commitment(step, source, text, a["act_type"], obj, str(a.get("location", "none")),
-                               kind=kind if kind in ("move", "search", "other") else "other")
+                               kind=kind if kind in ("move", "search", "other") else "other",
+                               before={n: m["where"] for n, m in self.memory.items() if m["where"] and matches(n, obj)})
                 if not any((o.act, o.kind, set(phrase_words(o.object)), o.location) ==
                            (c.act, c.kind, key, c.location) for o in new):
                     self.ledger.append(c)
@@ -161,7 +202,7 @@ class FullBelief(CommitmentTracker):
         n = wanted(c.object)
         if c.kind == "search":
             found = [w for w in seen if place_ok(w, c.location)] if has_place else seen
-            return len(found) >= (1 if n == "all" else n)
+            return (len(found) == len(match) and len(found) >= 1) if n == "all" else len(found) >= n
         if not has_place:
             return False
         at = [w for w in seen if place_ok(w, c.location)]
@@ -171,8 +212,10 @@ class FullBelief(CommitmentTracker):
         """Step at which the robot explored the searched room after the request without finding the object."""
         if c.kind != "search" or str(c.location).strip().lower() in ("", "none"):
             return None
+        if any(m["where"] and place_ok(m["where"], c.location) for n, m in self.memory.items() if matches(n, c.object)):
+            return None  # something matching was seen there: not a negative result
         for room, s in self.explored.items():
-            if s >= c.step and place_matches(room, c.location):
+            if s >= c.step and place_ok(room, c.location):
                 return s
         return None
 
@@ -188,6 +231,7 @@ class FullBelief(CommitmentTracker):
             self.step = int(step)
         objs = parse_objects(objects_descr)
         self.observe(objs, self.step)
+        objs = self.view(objs)
         if self.mode == "evu":
             return EVU
         if not self.ledger and not self.messages:
@@ -212,18 +256,25 @@ class FullBelief(CommitmentTracker):
             return "\n".join(lines + [ADVICE_ONLY])
         active = named  # like the simulator, only specific objects are tracked; 'none', rooms and 'items' are not
         for c in active:  # once seen done, a commitment stays done (the object may move later: shown above)
-            if not c.seen_done and self.observed_done(c, objs):
-                c.seen_done = True
+            if not c.seen_done and not c.already and self.observed_done(c, objs):
+                now = {n: w for n, w in objs.items() if matches(n, c.object) and known(w)}
+                if c.before and all(c.before.get(n) == w for n, w in now.items()):
+                    c.already = True  # nothing changed since it was said: the target already held
+                else:
+                    c.seen_done = True
         done = {id(c): c.seen_done for c in active}
 
         searched = {id(c): self.searched_not_found(c) for c in active if not done[id(c)]}
         searched = {k: v for k, v in searched.items() if v is not None}
 
         def pick(*acts):
-            return [c for c in active if c.act in acts and not done[id(c)] and id(c) not in searched]
+            return [c for c in active if c.act in acts and not done[id(c)] and id(c) not in searched and not c.already]
         seen_done = [c for c in active if done[id(c)]]
         if seen_done:
             lines.append("Already done (you saw it): " + "; ".join(self._what(c) for c in seen_done))
+        al = [c for c in active if c.already and not c.seen_done]
+        if al:
+            lines.append("Already true when it was said (not evidence that anyone acted): " + "; ".join(self._what(c) for c in al))
         nf = [c for c in active if id(c) in searched]
         if nf:
             lines.append("Searched, not found (you explored there after it was said): " +

@@ -4,7 +4,7 @@
  "splits": {
   "p2f_test": {
    "file": "p2f_test.json.gz",
-   "sha256": "11209218dae3ce0a4f7f5752fc710ee841d77f8590dd4304406cfe4f0757ed47",
+   "sha256": "819a5be0533e384ad40023ba9382ff5d405469ba404b33f34c2b2ef65c1ba74a",
    "n": 303,
    "scenes": [
     "104348010_171512832",
@@ -1534,7 +1534,7 @@
   },
   "p2f_dev": {
    "file": "p2f_dev.json.gz",
-   "sha256": "bd94aaedca7fd2451deb9f3d94ec231869e018aa9eaf665549ed784fdd7d75f1",
+   "sha256": "0a08dd9eef0a6351263e57b8ff10b0a26286ac53cd8404f53c0aeff67f60429b",
    "n": 328,
    "scenes": [
     "102344529",

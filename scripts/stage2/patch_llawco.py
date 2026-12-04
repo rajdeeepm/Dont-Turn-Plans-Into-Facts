@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -402,7 +403,7 @@ S0_TALK = '''    def _p2f_talk_block(self, world_graph):  MARK: s0 talk hook
 '''
 
 
-def patch_s0(root: Path) -> None:
+def patch_s0(root: Path, p2f_src: str) -> None:
     """Roadmap Stage 0 (Dec 4), on top of the earlier patches, in a SEPARATE checkout (LLawCo_s0); every condition:
     1. message delivery: LLawCo read its queue twice per step (`new_dialogue` pops the events), so the talk prompt got
        "Empty."; now the queue is read once and the same text goes to the action prompt and the talk prompt;
@@ -410,10 +411,17 @@ def patch_s0(root: Path) -> None:
        the negotiation (off by default: it is its own comparison);
     3. negative evidence: the robot's own successful Explore[room] is passed to the belief tracker;
     4. logs: why each agent stopped ([p2f] stop), answers cut off by the token limit ([p2f] llm cut off), dialogue
-       delivered ([p2f] delivered), world-graph updates skipped and objects without a parent (printed)."""
+       delivered ([p2f] delivered), world-graph updates skipped and objects without a parent (printed);
+    5. the p2f code path baked into the earlier patches is replaced by `p2f_src` (review 01: the checkout imported the
+       OLD repo/src); a malformed speech event is skipped instead of dropping every later event of that step."""
     tag = f"{MARK}: s0"
     p = root / "habitat_llm/planner/roco_planner_comm.py"
     s = p.read_text()
+    s2 = re.sub(r"'(/[^']*/cse595_project/repo(?:_s0)?/src)'", repr(p2f_src), s)
+    if s2 != s:
+        p.write_text(s2)
+        print("p2f src ->", p2f_src)
+        s = s2
     if tag not in s:
         edits = [
             ("    def _add_dialogue_history_to_prompt(self):\n",
@@ -430,11 +438,21 @@ def patch_s0(root: Path) -> None:
             ("            self.replanning_count += 1\n",
              f"            self.replanning_count += 1\n            if self.is_done:  {tag} stop reason\n"
              "                print(f\"[p2f] stop uid={self._agents[0].uid} step={self.step_id} "
-             "reason={'Done' if self.check_if_agent_done(llm_response) else 'replanning cap'}\")\n", 1),
+             "done={self.check_if_agent_done(llm_response)} cap={self.replanning_count - 1 == self.planner_config.replanning_threshold}\")\n", 1),
             ("    def get_talk_input(self, prompt):\n", S0_TALK.replace("MARK:", f"{MARK}:") +
              "    def get_talk_input(self, prompt):\n", 1),
             ("        block = self._p2f_full_state(mode).summary(descr)\n",
              "        block = self._p2f_full_state(mode).summary(descr, self.step_id)\n", 1),
+            ("        print(f\"[p2f] full block step={self.step_id} uid={uid} chars={len(block)}\")\n",
+             "        print(f\"[p2f] full block step={self.step_id} uid={uid} chars={len(block)}\")\n"
+             f"        if _os.getenv('P2F_LOG_BLOCKS') == '1':  {tag} audit: the whole block\n"
+             "            print('[p2f] BLOCK BEGIN\\n' + block + '\\n[p2f] BLOCK END')\n", 1),
+            ("            if sep_token not in decoded or len(decoded.split(sep_token)) != 2:\n                return speech_events\n",
+             f"            if sep_token not in decoded or len(decoded.split(sep_token)) != 2:  {tag} skip, do not drop the rest\n"
+             "                print(f\"[p2f] malformed speech event skipped: {decoded[:80]!r}\")\n                continue\n", 1),
+            ("            print(f\"[p2f] full_belief {VERSION} mode={mode}\")\n",
+             "            import p2f.partnr.full_belief as _fb\n"
+             "            print(f\"[p2f] full_belief {VERSION} mode={mode} file={_fb.__file__}\")\n", 1),
         ]
         for old, new, n in edits:
             assert s.count(old) == n, f"update patch_s0: {old[:60]!r} x{s.count(old)}"
@@ -448,7 +466,15 @@ def patch_s0(root: Path) -> None:
         assert s.count(old) == 1, "openai_chat changed; update patch_s0"
         s = s.replace(old, f"        if getattr(text_response.choices[0], 'finish_reason', None) == 'length':  {tag} cut-off log\n"
                            "            print(f\"[p2f] llm cut off at max_tokens: "
-                           "{str(text_response.choices[0].message.content)[-120:]!r}\")\n" + old)
+                           "{str(text_response.choices[0].message.content)[-120:]!r}\")\n" + old +
+                       f"        if os.getenv('P2F_THINKING') == '1':  {tag} drop the reasoning, keep the answer (as in Stage 1)\n"
+                       "            import re as _re\n"
+                       "            _raw = text_response or ''\n"
+                       "            text_response = _re.sub(r'<think>.*?</think>', '', _raw, flags=_re.S)\n"
+                       "            if '</think>' in text_response:  # template opened <think> in the prompt\n"
+                       "                text_response = text_response.split('</think>')[-1]\n"
+                       "            text_response = text_response.lstrip()\n"
+                       "            print(f\"[p2f] thinking chars={len(_raw) - len(text_response)} answer={text_response[:80]!r}\")\n")
         p.write_text(s)
         print("patched", p)
     p = root / "habitat_llm/world_model/dynamic_world_graph.py"
@@ -456,7 +482,7 @@ def patch_s0(root: Path) -> None:
     old = '            self._logger.warning(f"[p2f] skipped world-graph update {fn.__name__}{a[:2]}: {e!r}")\n'
     if tag not in s:
         assert s.count(old) == 1, "patch_bookkeeping output changed; update patch_s0"
-        s = s.replace(old, old + f'            print(f"[p2f] skipped world-graph update {{fn.__name__}}: {{e!r}}")  {tag}\n')
+        s = s.replace(old, old + f'            print(f"[p2f] graph-skip {{fn.__name__}}: {{e!r}}")  {tag}\n')
         p.write_text(s)
         print("patched", p)
     p = root / "habitat_llm/world_model/world_graph.py"
@@ -472,7 +498,7 @@ def patch_s0(root: Path) -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--s0":  # Stage 0 extras on an already patched SEPARATE checkout
-        patch_s0(Path(sys.argv[2]))
+        patch_s0(Path(sys.argv[2]), sys.argv[3])
         sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)
