@@ -69,6 +69,19 @@ def facts(ep: dict) -> dict:
     else:
         r["end"] = "unclear"  # pre-Stage-0 logs (no stop lines): read the counters, do not guess
     r["stops"] = {u: {"done": d, "cap": c} for u, (d, c) in stops.items()}
+    acts = {}  # uid -> executed high-level actions (Talk excluded), for loop counting
+    for l in lines:
+        m = re.search(r"Now Executing: \{(\d+): \('(\w*)', (.*?)\)\}", l)
+        if m and m[2] != "Talk":
+            acts.setdefault(m[1], []).append((m[2], m[3]))
+    best = 0
+    for seq in acts.values():
+        cur = 0
+        for i, x in enumerate(seq):
+            cur = cur + 1 if i and x == seq[i - 1] else 1
+            best = max(best, cur)
+    r["longest_repeat"] = best
+    r["loop10"] = best >= 10
     r["delivered_lines"] = sum(int(m[1]) for l in lines for m in [re.search(r"\[p2f\] delivered .* lines=(\d+)", l)] if m)
     for k, pat in COUNT.items():
         r[k] = sum(bool(re.search(pat, l)) for l in lines)
