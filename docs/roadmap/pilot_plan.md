@@ -4,7 +4,8 @@ These are **development pilots**: they decide what to build and test next. They 
 (303 untouched episodes in 6 unseen scenes) runs only after the method and its plan are frozen.
 
 ## Setup shared by both pilots
-- Code: Stage 0 checkout (`LLawCo_s0`, belief tracker full-5), message queue fixed for every condition.
+- Code: `repo_s1` + checkout `LLawCo_s1` (belief tracker full-6, all Stage 0 fixes after reviews 00-02), message queue
+  fixed for every condition.
 - Episodes: `p2f_dev` positions 2-31 (30 frozen episode ids, in 3 scenes: 11, 11 and 8; positions 0-1 were the smoke
   test). Same episodes in every condition. Results are also shown per scene.
 - Models: Qwen3.5-9B and Gemma-4-12B. Two runs of every condition (vLLM is not batch-invariant).

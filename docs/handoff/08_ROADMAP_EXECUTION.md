@@ -32,6 +32,11 @@ read-only); its reviews are saved in `docs/roadmap/reviews/`.
   message bug, so they cannot answer any roadmap question. Partial outputs in `stage2/results_full_first150` are not
   analyzed or reported. dl23 GPUs 4-7 are free for roadmap work.
 
+- **Dec 4, ~00:50.** Review 02 (`docs/roadmap/reviews/review_02.md`): fixes only partial, pilots not yet allowed. All its
+  points fixed (belief full-6, `patch_s0b`, strict checks; 87 tests). New isolated copies `repo_s1` + `LLawCo_s1` so the
+  running checks are untouched. Final smoke test (7 conditions incl. the oracle ones, strict delivery check) running on
+  dl23 GPUs 6-7; thinking-format check (older s0 code) on dl23 GPUs 4-5; s0 smoke on dl21 (must end before noon).
+
 ## Stage 0: trustworthy infrastructure (in progress)
 Every fix applies to **every condition**, including plain history, so earlier numbers are not comparable to new ones.
 1. Message delivery: read the queue once per step and give the same events to the action prompt, the talk prompt and the
