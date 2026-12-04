@@ -119,10 +119,11 @@ class OpenAIChat(BaseLLM):
             text_response = self.client.chat.completions.create(
                 model=os.getenv("P2F_MODEL", params["model"]), messages=messages,
                 seed=int(os.getenv("P2F_SEED", "0")),  # >>> p2f patch: thinking
-                **(dict(temperature=0.6, top_p=0.95, max_tokens=params.get("max_tokens", 250) + 6000) if os.getenv("P2F_THINKING") == "1"
-                   else dict(temperature=0, max_tokens=params.get("max_tokens", 250), stop=[stop] if stop else None)),
-                extra_body={} if os.getenv("P2F_NO_TEMPLATE_KWARGS") else
-                {"chat_template_kwargs": {"enable_thinking": os.getenv("P2F_THINKING") == "1"}})
+                **(dict(temperature=0.6, top_p=0.95, max_tokens=params.get("max_tokens", 250) + 6000, presence_penalty=float(os.getenv("P2F_PRESENCE_PENALTY", "0"))) if os.getenv("P2F_THINKING") == "1"
+                   else dict(temperature=0, max_tokens=int(os.getenv("P2F_MAX_TOKENS", params.get("max_tokens", 250))), stop=[stop] if stop else None)),  # >>> p2f patch: s0c
+                extra_body=({"top_k": int(os.environ["P2F_TOP_K"])} if os.getenv("P2F_TOP_K") else {}) | (  # >>> p2f patch: s0d
+                {} if os.getenv("P2F_NO_TEMPLATE_KWARGS") else
+                {"chat_template_kwargs": {"enable_thinking": os.getenv("P2F_THINKING") == "1"}}))
         else:
             text_response = self.client.chat.completions.create(model=params["model"], messages=messages)
         if getattr(text_response.choices[0], 'finish_reason', None) == 'length':  # >>> p2f patch: s0 cut-off log
@@ -132,6 +133,9 @@ class OpenAIChat(BaseLLM):
             import re as _re
             _raw = text_response or ''
             text_response = _re.sub(r'<think>.*?</think>', '', _raw, flags=_re.S)
+            if '<think>' in text_response:  # >>> p2f patch: s0b unclosed reasoning: no answer
+                print(f"[p2f] thinking unclosed, answer dropped ({len(_raw)} chars)")
+                text_response = ''
             if '</think>' in text_response:  # template opened <think> in the prompt
                 text_response = text_response.split('</think>')[-1]
             text_response = text_response.lstrip()
