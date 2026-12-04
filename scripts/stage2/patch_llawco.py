@@ -496,9 +496,47 @@ def patch_s0(root: Path, p2f_src: str) -> None:
         print("patched", p)
 
 
+def patch_oracle_s0(root: Path) -> None:
+    """Roadmap Stage 2 (diagnostic, privileged): P2F_ORACLE=state builds the belief block from the simulator's TRUE world
+    graph (env_interface.full_world_graph) instead of the robot's own map; mode 'state' (P2F_SPEECH_ACTS=state) shows only
+    those true locations, with stock dialogue and no labels or advice. Applied after patch_s0. Never a deployable method."""
+    tag = f"{MARK}: o2"
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if tag in s:
+        return
+    edits = [
+        ('        if _mode in ("full", "advice", "evu"):  ' + MARK + ': full\n',
+         '        if _mode in ("full", "advice", "evu", "state"):  ' + MARK + f': full ({tag})\n', 1),
+        ('mode not in ("full", "advice", "evu") or (only != ""', 'mode not in ("full", "advice", "evu", "state") or (only != ""', 2),
+        ("            descr = get_objects_descr(world_graph[uid], uid, include_room_name=True)\n",
+         "            descr = self._p2f_descr(world_graph, uid)\n", 2),
+        ("    def _p2f_talk_block(self, world_graph):", f'''    def _p2f_descr(self, world_graph, uid):  {tag}
+        import os as _os
+        g = world_graph[uid]
+        if _os.getenv("P2F_ORACLE") == "state":
+            full = getattr(getattr(self, "env_interface", None), "full_world_graph", None)
+            if not getattr(self, "_p2f_o2_logged", False):
+                print(f"[p2f] oracle state graph: {{'full' if full is not None else 'MISSING (own map used)'}}")
+                self._p2f_o2_logged = True
+            g = full if full is not None else g
+        return get_objects_descr(g, uid, include_room_name=True)
+
+    def _p2f_talk_block(self, world_graph):''', 1),
+        (f"        if hasattr(self, \"_p2f_v5\"):  {MARK}: v5 reset\n",
+         f"        self._p2f_o2_logged = False  {tag} reset\n        if hasattr(self, \"_p2f_v5\"):  {MARK}: v5 reset\n", 1),
+    ]
+    for old, new, n in edits:
+        assert s.count(old) == n, f"update patch_oracle_s0: {old[:60]!r} x{s.count(old)}"
+        s = s.replace(old, new)
+    p.write_text(s)
+    print("patched", p)
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--s0":  # Stage 0 extras on an already patched SEPARATE checkout
         patch_s0(Path(sys.argv[2]), sys.argv[3])
+        patch_oracle_s0(Path(sys.argv[2]))
         sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)

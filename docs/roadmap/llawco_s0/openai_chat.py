@@ -128,6 +128,14 @@ class OpenAIChat(BaseLLM):
         if getattr(text_response.choices[0], 'finish_reason', None) == 'length':  # >>> p2f patch: s0 cut-off log
             print(f"[p2f] llm cut off at max_tokens: {str(text_response.choices[0].message.content)[-120:]!r}")
         text_response = text_response.choices[0].message.content
+        if os.getenv('P2F_THINKING') == '1':  # >>> p2f patch: s0 drop the reasoning, keep the answer (as in Stage 1)
+            import re as _re
+            _raw = text_response or ''
+            text_response = _re.sub(r'<think>.*?</think>', '', _raw, flags=_re.S)
+            if '</think>' in text_response:  # template opened <think> in the prompt
+                text_response = text_response.split('</think>')[-1]
+            text_response = text_response.lstrip()
+            print(f"[p2f] thinking chars={len(_raw) - len(text_response)} answer={text_response[:80]!r}")
         self.response = text_response
 
         # Update message history

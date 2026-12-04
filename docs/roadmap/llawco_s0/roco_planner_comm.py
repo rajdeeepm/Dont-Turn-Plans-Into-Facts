@@ -60,6 +60,7 @@ class RocoPlannerComm(ZeroShotReactPlanner):
             del self._p2f
         if hasattr(self, "_p2f_full"):  # >>> p2f patch: full reset
             del self._p2f_full
+        self._p2f_o2_logged = False  # >>> p2f patch: o2 reset
         if hasattr(self, "_p2f_v5"):  # >>> p2f patch: v5 reset
             del self._p2f_v5
         self._p2f_oracle_logged = False  # >>> p2f patch: oracle reset
@@ -86,8 +87,9 @@ class RocoPlannerComm(ZeroShotReactPlanner):
             return speech_events
         for speech in observations["events"]:
             decoded = "".join([chr(i) for i in speech.tolist() if i >= 0])
-            if sep_token not in decoded or len(decoded.split(sep_token)) != 2:
-                return speech_events
+            if sep_token not in decoded or len(decoded.split(sep_token)) != 2:  # >>> p2f patch: s0 skip, do not drop the rest
+                print(f"[p2f] malformed speech event skipped: {decoded[:80]!r}")
+                continue
             agent_name, content = decoded.split(sep_token)
             agent_uid = int(agent_name.split("_")[-1])
             if str(agent_uid) == str(self.agents[0].uid):
@@ -259,15 +261,15 @@ class RocoPlannerComm(ZeroShotReactPlanner):
         # >>> p2f patch
         import os as _os
         _mode = _os.getenv("P2F_SPEECH_ACTS", "0")
-        if _mode in ("full", "advice", "evu"):  # >>> p2f patch: full
+        if _mode in ("full", "advice", "evu", "state"):  # >>> p2f patch: full (# >>> p2f patch: o2)
             events = []
             while len(self.speech_events_history) > 0:
                 events.append(self.speech_events_history.pop(0))
             return self._p2f_full_state(_mode).ingest(events)
         if _mode in ("v5", "oracle", "v5gate"):  # >>> p2f patch: v5 rendering (# >>> p2f patch: oracle)
             import sys as _sys
-            if '/mnt/brain5/scratch/rajdeepm/cse595_project/repo/src' not in _sys.path:
-                _sys.path.insert(0, '/mnt/brain5/scratch/rajdeepm/cse595_project/repo/src')
+            if '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s0/src' not in _sys.path:
+                _sys.path.insert(0, '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s0/src')
             from p2f.partnr.commitments import CommitmentTracker
             events = []
             while len(self.speech_events_history) > 0:
@@ -277,8 +279,8 @@ class RocoPlannerComm(ZeroShotReactPlanner):
             return self._p2f_v5.render(events)
         if _mode in ("1", "ours", "prompt"):
             import sys as _sys
-            if '/mnt/brain5/scratch/rajdeepm/cse595_project/repo/src' not in _sys.path:
-                _sys.path.insert(0, '/mnt/brain5/scratch/rajdeepm/cse595_project/repo/src')
+            if '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s0/src' not in _sys.path:
+                _sys.path.insert(0, '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s0/src')
             from p2f.partnr.adapter import REMINDER, SpeechActDialogue
             events = []
             while len(self.speech_events_history) > 0:
@@ -316,8 +318,8 @@ class RocoPlannerComm(ZeroShotReactPlanner):
         mode = _os.getenv("P2F_SPEECH_ACTS", "0")
         if mode not in ("v5", "check", "oracle", "v5gate") or self._is_talk_turn(self.step_id) or self._is_listening_turn(self.step_id):
             return None
-        if '/mnt/brain5/scratch/rajdeepm/cse595_project/repo/src' not in _sys.path:
-            _sys.path.insert(0, '/mnt/brain5/scratch/rajdeepm/cse595_project/repo/src')
+        if '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s0/src' not in _sys.path:
+            _sys.path.insert(0, '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s0/src')
         from p2f.partnr.commitments import CommitmentTracker
         if not hasattr(self, "_p2f_v5"):
             self._p2f_v5 = CommitmentTracker.from_env(mode if mode in ("check", "v5gate") else "v5")
@@ -439,7 +441,7 @@ class RocoPlannerComm(ZeroShotReactPlanner):
             # the first required plan
             self.replanning_count += 1
             if self.is_done:  # >>> p2f patch: s0 stop reason
-                print(f"[p2f] stop uid={self._agents[0].uid} step={self.step_id} reason={'Done' if self.check_if_agent_done(llm_response) else 'replanning cap'}")
+                print(f"[p2f] stop uid={self._agents[0].uid} step={self.step_id} done={self.check_if_agent_done(llm_response)} cap={self.replanning_count - 1 == self.planner_config.replanning_threshold}")
 
             # Early return if stop is required
             if self.is_done:
@@ -566,12 +568,13 @@ class RocoPlannerComm(ZeroShotReactPlanner):
 
     def _p2f_full_state(self, mode):  # >>> p2f patch: full state
         import sys as _sys
-        if '/mnt/brain5/scratch/rajdeepm/cse595_project/repo/src' not in _sys.path:
-            _sys.path.insert(0, '/mnt/brain5/scratch/rajdeepm/cse595_project/repo/src')
+        if '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s0/src' not in _sys.path:
+            _sys.path.insert(0, '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s0/src')
         from p2f.partnr.full_belief import VERSION, FullBelief
         if not hasattr(self, "_p2f_full"):
             self._p2f_full = FullBelief.from_env(mode)
-            print(f"[p2f] full_belief {VERSION} mode={mode}")
+            import p2f.partnr.full_belief as _fb
+            print(f"[p2f] full_belief {VERSION} mode={mode} file={_fb.__file__}")
         return self._p2f_full
 
     def _p2f_full_prompt(self, prompt, world_graph):
@@ -579,10 +582,10 @@ class RocoPlannerComm(ZeroShotReactPlanner):
         mode = _os.getenv("P2F_SPEECH_ACTS", "0")
         uid = self._agents[0].uid
         only = _os.getenv("P2F_ONLY_AGENT", "")
-        if mode not in ("full", "advice", "evu") or (only != "" and str(uid) != only):
+        if mode not in ("full", "advice", "evu", "state") or (only != "" and str(uid) != only):
             return prompt
         try:
-            descr = get_objects_descr(world_graph[uid], uid, include_room_name=True)
+            descr = self._p2f_descr(world_graph, uid)
         except Exception as e:  # noqa: BLE001  (counted in the logs; the block is still shown)
             print(f"[p2f] full objects error: {e!r}")
             descr = ""
@@ -595,15 +598,26 @@ class RocoPlannerComm(ZeroShotReactPlanner):
         return (head + self.planner_config.llm.user_tag + "\n" + block + "\n" + self.planner_config.llm.eot_tag
                 + (tag if head != prompt else ""))
 
+    def _p2f_descr(self, world_graph, uid):  # >>> p2f patch: o2
+        import os as _os
+        g = world_graph[uid]
+        if _os.getenv("P2F_ORACLE") == "state":
+            full = getattr(getattr(self, "env_interface", None), "full_world_graph", None)
+            if not getattr(self, "_p2f_o2_logged", False):
+                print(f"[p2f] oracle state graph: {'full' if full is not None else 'MISSING (own map used)'}")
+                self._p2f_o2_logged = True
+            g = full if full is not None else g
+        return get_objects_descr(g, uid, include_room_name=True)
+
     def _p2f_talk_block(self, world_graph):  # >>> p2f patch: s0 talk hook
         import os as _os
         mode = _os.getenv("P2F_SPEECH_ACTS", "0")
         uid = self._agents[0].uid
         only = _os.getenv("P2F_ONLY_AGENT", "")
-        if _os.getenv("P2F_TALK_HOOK") != "1" or mode not in ("full", "advice", "evu") or (only != "" and str(uid) != only):
+        if _os.getenv("P2F_TALK_HOOK") != "1" or mode not in ("full", "advice", "evu", "state") or (only != "" and str(uid) != only):
             return ""
         try:
-            descr = get_objects_descr(world_graph[uid], uid, include_room_name=True)
+            descr = self._p2f_descr(world_graph, uid)
         except Exception as e:  # noqa: BLE001
             print(f"[p2f] full objects error: {e!r}")
             descr = ""

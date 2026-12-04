@@ -206,3 +206,12 @@ def test_null_act_from_parser_is_dropped():
                     return R
     t._client = L
     assert t.parse("task giver", "hello") == []
+
+
+def test_state_oracle_mode_shows_true_locations_only():
+    t = FullBelief(mode="state")
+    t.parse = lambda s, x: (_ for _ in ()).throw(AssertionError("state mode must not parse"))
+    out = t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the cup."}])
+    assert out == 'Step 2, task giver:""I\'ll move the cup.""' and not t.ledger
+    s = t.summary("cup_1: table_5 in dining_room_1\nbox_2: shelf_1 in kitchen_1", step=3)
+    assert "true state" in s and "cup_1: table_5 in dining_room_1" in s and "plan" not in s.lower()

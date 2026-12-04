@@ -113,7 +113,7 @@ def place_ok(where: str, location: str) -> bool:
     have = set(ids(where))
     rest = _ID.sub(" ", str(location).lower()).strip()
     return named <= have and (not phrase_words(rest) or place_matches(where, rest))
-MODES = ("full", "advice", "evu")
+MODES = ("full", "advice", "evu", "state")  # state: diagnostic oracle (Stage 2), true locations only
 EVU = ("Before choosing the next action, reason in your Thought in three stages. ESTIMATE: what do you expect the current "
        "state of the task objects to be? VERIFY: check each expectation against your own observations; which are supported "
        "only by messages, and which did you see? UPDATE: state your revised beliefs, then choose the action.")
@@ -184,7 +184,7 @@ class FullBelief(CommitmentTracker):
         for ev in events:
             step, src, text = int(ev["step"]), str(ev["source"]), str(ev["content"])
             lines.append(f"Step {ev['step']}, {src}:\"\"{text}\"\"")
-            if self.mode == "evu" or text.strip().strip('"').lower().rstrip(".") in PROTOCOL_FILLERS:
+            if self.mode in ("evu", "state") or text.strip().strip('"').lower().rstrip(".") in PROTOCOL_FILLERS:
                 continue
             new = self.add(step, src, text, self.parse(src, text))
             self.messages.append((step, src, text, [c.object for c in new]))
@@ -234,6 +234,9 @@ class FullBelief(CommitmentTracker):
         objs = self.view(objs)
         if self.mode == "evu":
             return EVU
+        if self.mode == "state":  # Stage 2 oracle ladder: the caller passes the TRUE object list; no messages, labels, advice
+            return "Where every object is right now (true state, for diagnosis):\n" + \
+                "\n".join(f"- {n}: {w}" for n, w in sorted(objs.items()) if n not in self.memory or known(w)) if objs else ""
         if not self.ledger and not self.messages:
             return ""
         places = {w for where in objs.values() for w in _norm(where.split("held by")[0]).split()} - \

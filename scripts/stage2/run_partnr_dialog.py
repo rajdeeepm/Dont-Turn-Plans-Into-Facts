@@ -66,6 +66,15 @@ def parse_log(text: str) -> dict[int, dict]:
     return out
 
 
+def flags(cond: str) -> tuple[str, set]:
+    """'full2_t_o' -> ('full2', {'_t', '_o'}): _t talk hook on, _o oracle true-state block (Stage 2 diagnostic)."""
+    base, fl = cond, set()
+    while base[-2:] in ("_t", "_o"):
+        fl.add(base[-2:])
+        base = base[:-2]
+    return base, fl
+
+
 def episode_ids(split: str) -> list[str]:
     """episode_id at each position of the dataset file (start_id/end_id are positions, not ids)."""
     with gzip.open(LLAWCO / f"data/datasets/partnr_episodes/v0_0/{split}.json.gz", "rt") as f:
@@ -135,11 +144,12 @@ def run_chunk(args, cond: str, sid: int, eid: int, gpu: str) -> dict:
                __EGL_VENDOR_LIBRARY_FILENAMES="/usr/share/glvnd/egl_vendor.d/10_nvidia.json",
                OPENAI_BASE_URL=f"http://127.0.0.1:{args.port}/v1", OPENAI_API_KEY="EMPTY", OPENAI_ENDPOINT="dummy",
                P2F_MODEL=args.model, P2F_BASE_URL=f"http://127.0.0.1:{args.port}/v1",
-               P2F_TALK_HOOK="1" if cond.endswith("_t") else "0",
+               P2F_TALK_HOOK="1" if "_t" in flags(cond)[1] else "0",
+               P2F_ORACLE="state" if "_o" in flags(cond)[1] else "",
                P2F_SPEECH_ACTS={"raw": "0", "prompt": "prompt", "ours": "1", "ours2": "v5", "check": "check", "oracle": "oracle", "raw2": "0", "gate": "v5gate",
                                 "ours3": "v5", "gate3": "v5gate", "oracle3": "oracle",
                                 "full": "full", "full2": "full", "advice": "advice", "advice2": "advice",
-                                "evu": "evu", "evu2": "evu"}[cond[:-2] if cond.endswith("_t") else cond])
+                                "evu": "evu", "evu2": "evu", "state": "state", "state2": "state"}[flags(cond)[0]])
     if SYS_GL != "/lib/x86_64-linux-gnu":
         env["LD_LIBRARY_PATH"] = ":".join(x for x in (SYS_GL, os.environ.get("LD_LIBRARY_PATH", "")) if x)
     if args.no_template_kwargs:  # e.g. Mistral: its chat template rejects chat_template_kwargs

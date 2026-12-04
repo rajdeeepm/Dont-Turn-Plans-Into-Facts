@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Roadmap Stage 0 smoke test (not scored): the patched LLawCo_s0 checkout on 2 development episodes, every condition.
+# Roadmap Stage 0 smoke test (not scored; CONDS and P2F_THINKING=1 may be set in the environment): the patched LLawCo_s0 checkout on 2 development episodes, every condition.
 #   bash s0_smoke.sh <gpu> <port> <short> <hf model> <extra vllm args> [out dir name] [n episodes]
 set -uo pipefail
 GPU=$1; PORT=$2; M=$3; HF=$4; XV=$5; OUT=${6:-results_s0_smoke2}; N=${7:-2}
@@ -14,7 +14,7 @@ for i in $(seq 1 160); do curl -s "127.0.0.1:$PORT/v1/models" | grep -q '"id"' &
 curl -s "127.0.0.1:$PORT/v1/models" | grep -q '"id"' || { echo "server failed"; exit 1; }
 echo "[$(date)] START s0 smoke $M"
 python3 repo_s0/scripts/stage2/run_partnr_dialog.py --model "$HF" --short "$M" --port "$PORT" --gpus "$GPU" --workers 8 \
-  --split p2f_dev --n "$N" --chunk "$N" --conditions raw,full,full_t,advice_t,evu_t --out "$P/stage2/$OUT"
+  --split p2f_dev --n "$N" --chunk "$N" --conditions "${CONDS:-raw,full,full_t,advice_t,evu_t}" --out "$P/stage2/$OUT"
 python3 repo_s0/scripts/stage2/s0_check.py "$P/stage2/$OUT/$M"
 SRV=$(ss -ltnp 2>/dev/null | grep ":$PORT " | grep -oE "pid=[0-9]+" | head -1 | cut -d= -f2); [ -n "$SRV" ] && kill -- -"$(ps -o pgid= -p "$SRV" | tr -d " ")"
 echo "[$(date)] END s0 smoke $M"
