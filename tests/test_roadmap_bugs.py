@@ -309,3 +309,41 @@ def test_known_elsewhere_when_said_then_at_target_is_done():
     t.parse = lambda s_, x: [a("intention", "vase", "living room table")]
     t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the vase."}])
     assert "vase -> living room table" in done_line(t.summary("vase_0: table_38 in living_room_1", step=3))
+
+
+# ------------------------------------------------------------ full-9 (review 05, GPT 6.2 Sol)
+def _said_with(where: str, obj: str, loc: str):
+    t = FullBelief(mode="full")
+    t.observe_descr(where, 1)
+    t.parse = lambda s_, x: [a("intention", obj, loc)]
+    t.ingest([{"step": 2, "source": "task giver", "content": "I'll do it."}])
+    return t
+
+
+def test_already_there_then_leaves_is_pending_then_returns_is_done():
+    t = _said_with("vase_0: table_38 in living_room_1", "vase", "living room table")
+    s = t.summary("vase_0: table_38 in living_room_1", step=3)
+    assert "Already true when it was said" in s and "vase" not in done_line(s)
+    s = t.summary("vase_0: held by your partner", step=4)
+    assert "vase -> living room table" in s.split("plans, not facts):")[1].split("\n")[0]  # away: pending again
+    s = t.summary("vase_0: table_38 in living_room_1", step=5)  # back on the very same row it had when said
+    assert "vase -> living room table" in done_line(s)
+
+
+def test_switch_between_two_matching_targets_is_not_a_move():
+    t = _said_with("cup_1: table_5 in dining_room_1", "cup", "table")
+    s = t.summary("cup_1: table_9 in living_room_1", step=3)
+    assert "cup" not in done_line(s)
+
+
+def test_both_one_already_there_one_moved_is_not_done():
+    t = _said_with("cup_1: table_5 in dining_room_1\ncup_2: counter_2 in kitchen_1", "both cups", "table")
+    s = t.summary("cup_1: table_5 in dining_room_1\ncup_2: table_5 in dining_room_1", step=3)
+    assert "cups" not in done_line(s) and "never seen moved there" in s
+
+
+def test_all_reopens_when_a_new_match_is_found_elsewhere():
+    t = _said_with("cup_1: counter_2 in kitchen_1", "all cups", "table")
+    assert "cups" in done_line(t.summary("cup_1: table_5 in dining_room_1", step=3))
+    s = t.summary("cup_1: table_5 in dining_room_1\ncup_2: shelf_1 in kitchen_1", step=4)
+    assert "cups" not in done_line(s)

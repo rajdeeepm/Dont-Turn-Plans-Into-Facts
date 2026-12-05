@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover
     from commitments import (PLACES, Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects,  # type: ignore
                              phrase_words, place_matches, refers_to, split_objects)
 
-VERSION = "full-8"  # full-2: acts that name no specific object are not listed (they can never be seen done)
+VERSION = "full-9"  # full-2: acts that name no specific object are not listed (they can never be seen done)
 # full-3 (roadmap Dec 3, section 2.1): instance ids kept; quantities; a search with a place needs the object there;
 #   "unknown" is not labelled observed; only a correction or a newer plan/request replaces a plan (a guess does not);
 #   a commitment once seen done stays done, and where the object is now is shown separately.
@@ -253,6 +253,14 @@ class FullBelief(CommitmentTracker):
         at = [w for w in seen if place_ok(w, c.location)]
         return (len(at) == len(match) and len(at) >= 1) if n == "all" else len(at) >= n
 
+    def _moved(self, c: Commitment, n: str) -> bool:
+        """full-9: n was seen OFF the target (anything that does not satisfy c's place, held included) when c was said or
+        afterwards. A second place that also satisfies the target (another table, for 'a table') is not a move."""
+        b = c.before.get(n)
+        hist = self.memory.get(n, {}).get("hist", [])
+        return bool(b and known(b) and not place_ok(b, c.location)) or \
+            any(s >= c.step and not place_ok(h, c.location) for s, h in hist)
+
     def _mask_unmoved(self, c: Commitment, objs: dict) -> dict:
         """The map with every matching object that is at c's target but was never seen elsewhere since c was said
         (not where c.before had it, never held or elsewhere afterwards) turned to 'unknown'."""
@@ -260,9 +268,7 @@ class FullBelief(CommitmentTracker):
         for n, w in objs.items():
             if not (matches(n, c.object) and known(w) and place_ok(w, c.location)):
                 continue
-            b = c.before.get(n)
-            hist = self.memory.get(n, {}).get("hist", [])
-            if not ((b and b != w) or any(s >= c.step and not place_ok(h, c.location) for s, h in hist)):
+            if not self._moved(c, n):
                 out[n] = "unknown"
         return out
 
@@ -318,17 +324,26 @@ class FullBelief(CommitmentTracker):
             lines += [f"- step {s}: \"{t.strip()}\"" for s, _, t, _ in self.messages[-6:]] or ["- none"]
             return "\n".join(lines + [ADVICE_ONLY])
         active = named  # like the simulator, only specific objects are tracked; 'none', rooms and 'items' are not
-        for c in active:  # once seen done, a commitment stays done (the object may move later: shown above)
-            if c.seen_done or c.already:
+        for c in active:  # once seen done, a commitment stays done (the object may move later: shown above),
+            if c.seen_done and wanted(c.object) != "all":  # except 'all': a newly found match elsewhere reopens it
                 continue
-            c.unmoved = False
-            if self.observed_done(c, objs):
+            c.already = c.unmoved = False  # full-9: recomputed at every block (an object can leave and come back)
+            if not self.observed_done(c, objs):
+                c.seen_done = False
+                continue
+            if c.kind == "move" and not (RELATIVE & set(str(c.location).lower().split())):
+                if self.observed_done(c, self._mask_unmoved(c, objs)):
+                    c.seen_done = True  # enough matching objects seen OFF the target first, and now on it
+                else:
+                    at = [n for n, w in objs.items() if matches(n, c.object) and known(w) and place_ok(w, c.location)]
+                    if at and all(c.before.get(n) and place_ok(c.before[n], c.location) for n in at):
+                        c.already = True  # every one was already there when it was said; none seen to leave
+                    else:
+                        c.unmoved = True  # at the target, but not (all) seen moved there since it was said
+            else:
                 now = {n: w for n, w in objs.items() if matches(n, c.object) and known(w)}
                 if c.before and all(c.before.get(n) == w for n, w in now.items()):
                     c.already = True  # nothing changed since it was said: the target already held
-                elif c.kind == "move" and not (RELATIVE & set(str(c.location).lower().split())) \
-                        and not self.observed_done(c, self._mask_unmoved(c, objs)):
-                    c.unmoved = True  # at the target, but never seen anywhere else since it was said
                 else:
                     c.seen_done = True
         done = {id(c): c.seen_done for c in active}
