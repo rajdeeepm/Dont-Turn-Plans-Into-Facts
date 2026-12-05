@@ -127,6 +127,7 @@ class OpenAIChat(BaseLLM):
                 {"skip_special_tokens": False} if os.getenv("P2F_THINKING") == "1" else {}))  # >>> p2f patch: s0f
         else:
             text_response = self.client.chat.completions.create(model=params["model"], messages=messages)
+        _p2f_fr = getattr(text_response.choices[0], 'finish_reason', None)  # >>> p2f patch: s0g
         if getattr(text_response.choices[0], 'finish_reason', None) == 'length':  # >>> p2f patch: s0 cut-off log
             print(f"[p2f] llm cut off at max_tokens: {str(text_response.choices[0].message.content)[-120:]!r}")
         text_response = text_response.choices[0].message.content
@@ -137,8 +138,10 @@ class OpenAIChat(BaseLLM):
             text_response = _re.sub(r'<\|channel>.*?<channel\|>', '', text_response, flags=_re.S)  # >>> p2f patch: s0f Gemma 4
             text_response = _re.sub(r'(<\|im_end\|>|<\|endoftext\|>|<turn\|>|<eos>|<end_of_turn>)\s*$', '', text_response)
             _qwen_open = 'qwen' in os.getenv('P2F_MODEL', '').lower() and '</think>' not in _raw
-            if '<think>' in text_response or '<|channel>' in text_response or _qwen_open:  # >>> p2f patch: s0f unclosed: no answer
-                print(f"[p2f] thinking unclosed, answer dropped ({len(_raw)} chars)")
+            _gemma_bare = 'gemma' in os.getenv('P2F_MODEL', '').lower() and text_response.lstrip().startswith('thought\n')
+            if '<think>' in text_response or '<|channel>' in text_response or _qwen_open or _gemma_bare or _p2f_fr == 'length':  # >>> p2f patch: s0g (was # >>> p2f patch: s0f)
+                print(f"[p2f] thinking unclosed, answer dropped ({len(_raw)} chars) reason="
+                      f"{'cut off' if _p2f_fr == 'length' else 'bare thought label' if _gemma_bare else 'unclosed'}")
                 text_response = ''
             if '</think>' in text_response:  # template opened <think> in the prompt
                 text_response = text_response.split('</think>')[-1]

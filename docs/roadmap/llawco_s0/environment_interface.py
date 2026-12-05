@@ -275,6 +275,7 @@ class EnvironmentInterface:
             batch["events"] = _ev
             self._p2f_events = []
             self._p2f_ev_serial = getattr(self, "_p2f_ev_serial", 0) + 1  # >>> p2f patch: s0f
+            batch["events_serial"] = torch.tensor([self._p2f_ev_serial], dtype=torch.int64)  # >>> p2f patch: s0g
         return batch
 
     def reset_environment(self, move_to_next_episode=True, episode_id=None):
@@ -283,6 +284,7 @@ class EnvironmentInterface:
         :param move_to_next_episode: by default, reset moves to the next episode. If set to False, will reset the environment to the same episode.
         :param episode_id: If set, reset the environment to a given episode id. Otherwise, moves to the next episode.
         """
+        self._p2f_events = []  # >>> p2f patch: s0g no speech crosses an episode boundary
         if not move_to_next_episode:
             # We set this variable to reset the environment but stay in the same episode
             self.env.env.env._env.current_episode = (
@@ -685,6 +687,9 @@ class EnvironmentInterface:
         for _uid, _a in low_level_actions.items():
             if isinstance(_a, dict) and _a.get("type") == "speech":
                 _speech.append(f"{_a['source']}<|SEP|>{_a['content']}")
+                import hashlib as _hl  # >>> p2f patch: s0g exact payload log
+                print(f"[p2f] speech sent from={_a['source']} sha={_hl.sha1(str(_a['content']).encode()).hexdigest()[:12]} "
+                      f"text={str(_a['content'])!r}")
             else:
                 _motion[_uid] = _a
                 self._p2f_action_shape = getattr(_a, "shape", None)
