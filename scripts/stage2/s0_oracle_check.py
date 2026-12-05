@@ -35,7 +35,7 @@ def exact_truth(text: str, all_rows: bool):
             n += 1
             if obj not in truth:
                 bad.append(f"{obj}: in block ({loc}) but not in the true graph")
-            elif not (loc == truth[obj] or loc.startswith(truth[obj] + " ")):  # the block may add a label after it
+            elif not (loc == truth[obj] or loc.startswith(truth[obj] + ", ")):  # full_t_o adds ", TRUE location (oracle)"
                 bad.append(f"{obj}: block says {loc!r}, true graph says {truth[obj]!r}")
         if all_rows:
             bad += [f"{obj}: in the true graph ({loc}) but missing from the block" for obj, loc in truth.items() if obj not in block]
@@ -64,7 +64,8 @@ def main() -> None:
         while i < len(lines):
             m = ACT.search(lines[i])
             if m:
-                res = next((l for l in lines[i + 1:i + 12] if l.startswith("Result:")), "")
+                res = next((l for l in lines[i + 1:i + 200] if l.startswith("Result:") or "Now Executing" in l), "")
+                res = res if res.startswith("Result:") else ""  # this action's own result, before the next action
                 if "Successful execution" in res:
                     args = [a.strip() for a in m[3].split(",")]
                     pending = [p for p in pending if p[0] != args[0]]  # a newer move of the same object replaces the old one

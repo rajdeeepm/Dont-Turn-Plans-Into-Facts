@@ -67,16 +67,20 @@ def exact(lines: list, tr: dict, tp: dict, base: str, tag: str) -> list:
     shows up exactly once, character for character ('Step s, <role>:""<text>""'), in the receiver's action trace and,
     if s <= the receiver's last scheduled talk turn, in its last talk prompt; tracker arms (full, advice) ingest each
     non-filler read once, at that step, from that sender; a read with no matching send fails."""
-    fails, sent, reads, plans = [], [], [], {"0": [], "1": []}
+    fails, sent, reads, plans, stop = [], [], [], {"0": [], "1": []}, {}
     for i, l in enumerate(lines):
+        l = l[l.find("[p2f] "):] if "[p2f] " in l else l  # another print may have left the line open
         if m := re.match(r"\[p2f\] speech sent from=agent_(\d+) sha=(\w+) text=(.*)$", l):
             sent.append((i, m[1], m[2], ast.literal_eval(m[3])))
         elif m := re.match(r"\[p2f\] speech read uid=(\d+) from=(.+?) sha=(\w+) step=(\d+)", l):
-            reads.append((i, m[1], m[2], m[3], int(m[4])))
+            frm_ = re.fullmatch(r"agent_(\d+)", m[2])  # the planner logs the sender before naming its role
+            reads.append((i, m[1], ROLE[frm_[1]] if frm_ else m[2], m[3], int(m[4])))
         elif m := re.match(r"\[p2f\] delivered step=\d+ uid=(\d+)", l):
             plans[m[1]].append(i)
+        elif m := re.match(r"\[p2f\] stop uid=(\d+)", l):
+            stop.setdefault(m[1], i)
     text_of = {sha: t for _, _, sha, t in sent}
-    used = set()
+    used, late = set(), set()
     for i, frm, sha, t in sent:
         to = "1" if frm == "0" else "0"
         hit = [r for r in reads if r[1] == to and r[2] == ROLE[frm] and r[3] == sha and r[0] > i and r[0] not in used]
@@ -88,6 +92,9 @@ def exact(lines: list, tr: dict, tp: dict, base: str, tag: str) -> list:
         if i not in used:
             fails.append(f"{tag} uid {uid} step {step}: read with no matching send (duplicate or stale): sha {sha}")
             continue
+        if uid in stop and i > stop[uid]:  # the receiver had already stopped (Done or a cap): it never plans again,
+            late.add(i)                    # so the message reaches no prompt and no tracker; counted, not a fault
+            continue
         t = text_of[sha]
         line = f'Step {step}, {role}:""{t}""'
         a = tr[uid].count(line)
@@ -96,16 +103,16 @@ def exact(lines: list, tr: dict, tp: dict, base: str, tag: str) -> list:
         if a != 1 or b != 1:
             fails.append(f"{tag} uid {uid} step {step}: exact text in action trace x{a}, talk prompt x{b}: {t[:60]!r}")
         if base in ("full", "advice") and t.strip().strip('"').lower().rstrip(".") not in FILLER:
-            k = sum(1 for l in lines if l.startswith(f"[p2f] ingest step={step} src={role} text=")
+            k = sum(1 for l in lines if f"[p2f] ingest step={step} src={role} text=" in l
                     and ast.literal_eval(l.split(" text=", 1)[1]) == t[:60])
             if k != 1:
                 fails.append(f"{tag} uid {uid} step {step}: tracker ingested it x{k}: {t[:60]!r}")
-    n_ing = sum(1 for l in lines if l.startswith("[p2f] ingest step="))
-    exp = sum(1 for i, uid, role, sha, step in reads if i in used and text_of[sha].strip().strip('"').lower().rstrip(".")
+    n_ing = sum(1 for l in lines if "[p2f] ingest step=" in l)
+    exp = sum(1 for i, uid, role, sha, step in reads if i in used and i not in late and text_of[sha].strip().strip('"').lower().rstrip(".")
               not in FILLER) if base in ("full", "advice") else 0
     if n_ing != exp:
         fails.append(f"{tag}: tracker ingested {n_ing} messages in total, expected {exp}")
-    print(f"  {tag}: exact check, {len(sent)} events sent, {len(reads)} read")
+    print(f"  {tag}: exact check, {len(sent)} events sent, {len(reads)} read, {len(late)} read by a stopped robot")
     return fails
 
 

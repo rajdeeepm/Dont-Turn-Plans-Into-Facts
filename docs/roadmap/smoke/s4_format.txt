@@ -1,0 +1,23 @@
+qwen35_9b advice_t: planner_steps=165 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+qwen35_9b evu_t: planner_steps=134 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+qwen35_9b full: planner_steps=90 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+qwen35_9b full_t: planner_steps=115 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+qwen35_9b full_t_o: planner_steps=171 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=4 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+qwen35_9b raw: planner_steps=87 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+qwen35_9b state_o: planner_steps=200 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+gemma4_12b advice_t: planner_steps=75 thinking_calls=0 cutoffs=1 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+gemma4_12b evu_t: planner_steps=111 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+gemma4_12b full: planner_steps=131 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+gemma4_12b full_t: planner_steps=107 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+gemma4_12b full_t_o: planner_steps=105 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+gemma4_12b raw: planner_steps=111 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+gemma4_12b state_o: planner_steps=76 thinking_calls=0 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+
+qwen35_9b advice_t: planner_steps=150 thinking_calls=71 cutoffs=1 unclosed=1 leaked=0 unparsed=0 stale_skips=0 talk_skipped=1 drop_reasons=cut:1/bare:0/unclosed:0 tracebacks=0
+qwen35_9b evu_t: planner_steps=144 thinking_calls=68 cutoffs=3 unclosed=3 leaked=0 unparsed=4 stale_skips=0 talk_skipped=1 drop_reasons=cut:3/bare:0/unclosed:0 tracebacks=0
+qwen35_9b full_t: planner_steps=126 thinking_calls=59 cutoffs=2 unclosed=2 leaked=0 unparsed=2 stale_skips=0 talk_skipped=1 drop_reasons=cut:2/bare:0/unclosed:0 tracebacks=0
+qwen35_9b raw: planner_steps=154 thinking_calls=73 cutoffs=1 unclosed=1 leaked=0 unparsed=2 stale_skips=0 talk_skipped=0 drop_reasons=cut:1/bare:0/unclosed:0 tracebacks=0
+gemma4_12b advice_t: planner_steps=158 thinking_calls=75 cutoffs=0 unclosed=0 leaked=0 unparsed=0 stale_skips=0 talk_skipped=0 drop_reasons=cut:0/bare:0/unclosed:0 tracebacks=0
+gemma4_12b evu_t: planner_steps=122 thinking_calls=57 cutoffs=1 unclosed=1 leaked=0 unparsed=2 stale_skips=0 talk_skipped=0 drop_reasons=cut:1/bare:0/unclosed:0 tracebacks=0
+gemma4_12b full_t: planner_steps=252 thinking_calls=122 cutoffs=2 unclosed=2 leaked=0 unparsed=2 stale_skips=0 talk_skipped=0 drop_reasons=cut:2/bare:0/unclosed:0 tracebacks=0
+gemma4_12b raw: planner_steps=146 thinking_calls=69 cutoffs=1 unclosed=1 leaked=0 unparsed=2 stale_skips=0 talk_skipped=0 drop_reasons=cut:1/bare:0/unclosed:0 tracebacks=0

@@ -17,9 +17,9 @@ def make(acts, mode="full", text="I'll move the cushion. Could you move the bees
 
 def test_mixed_message_keeps_both_acts_and_observation_clears_them():
     t = make([a("intention", "cushion", "living room chair"), a("request", "bees", "bed")])
-    s = t.summary(OBJ)
+    s = t.summary(OBJ, step=3)
     assert "NOT yet seen done (these are plans, not facts): cushion -> living room chair" in s and "not seen done: bees -> bed" in s
-    s = t.summary(OBJ.replace("chair_17 in bedroom_1", "chair_2 in living_room_1").replace("table_10 in living_room_1", "bed_1 in bedroom_1"))
+    s = t.summary(OBJ.replace("chair_17 in bedroom_1", "chair_2 in living_room_1").replace("table_10 in living_room_1", "bed_1 in bedroom_1"), step=4)
     assert "Already done (you saw it): cushion -> living room chair; bees -> bed" in s
     assert "plans, not facts): none" in s and "not seen done: none" in s and "wait idly" not in s
 

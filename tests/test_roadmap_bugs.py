@@ -27,10 +27,11 @@ def done_line(s):
 
 def test_bug1_quantity_both_needs_two_objects_at_target():
     t = tracker([a("intention", "both cushions", "bedroom")])
-    s = t.summary("cushion_0: bed_1 in bedroom_1\ncushion_1: couch_2 in living_room_1")
+    t.summary("cushion_0: held by your partner\ncushion_1: couch_2 in living_room_1", step=3)  # full-8: seen elsewhere first
+    s = t.summary("cushion_0: bed_1 in bedroom_1\ncushion_1: couch_2 in living_room_1", step=4)
     assert "cushion" not in done_line(s)
     assert "both cushions -> bedroom" in s
-    s = t.summary("cushion_0: bed_1 in bedroom_1\ncushion_1: chair_3 in bedroom_1")
+    s = t.summary("cushion_0: bed_1 in bedroom_1\ncushion_1: chair_3 in bedroom_1", step=5)
     assert "both cushions -> bedroom" in done_line(s)
 
 
@@ -41,10 +42,10 @@ def test_bug1_plural_without_number_needs_every_seen_match():
 
 def test_bug2_instance_id_is_kept():
     t = tracker([a("intention", "cushion_2", "cabinet")])
-    s = t.summary("cushion_1: cabinet_3 in kitchen_1\ncushion_2: chair_4 in living_room_1")
+    s = t.summary("cushion_1: cabinet_3 in kitchen_1\ncushion_2: chair_4 in living_room_1", step=3)
     assert "cushion" not in done_line(s)
     assert "cushion_2: chair_4 in living_room_1, OBSERVED" in s and "cushion_1:" not in s
-    assert "cushion_2 -> cabinet" in done_line(t.summary("cushion_2: cabinet_3 in kitchen_1"))
+    assert "cushion_2 -> cabinet" in done_line(t.summary("cushion_2: cabinet_3 in kitchen_1", step=4))
 
 
 def test_bug3_search_with_a_place_needs_the_object_there():
@@ -85,8 +86,9 @@ def test_bug5_a_correction_or_new_plan_still_replaces():
 
 def test_bug6_completion_seen_once_stays_done_and_location_is_separate():
     t = tracker([a("intention", "cup", "table")])
-    assert "cup -> table" in done_line(t.summary("cup_1: table_5 in dining_room_1"))
-    s = t.summary("cup_1: held by your partner")
+    t.summary("cup_1: counter_2 in kitchen_1", step=3)  # full-8: a move is done only after the cup was seen elsewhere
+    assert "cup -> table" in done_line(t.summary("cup_1: table_5 in dining_room_1", step=4))
+    s = t.summary("cup_1: held by your partner", step=5)
     assert "cup -> table" in done_line(s)
     assert "plans, not facts): none" in s
     assert "cup_1: held by your partner" in s  # where it is now is shown separately from the completed plan
@@ -106,8 +108,8 @@ def test_search_for_two_needs_two_found():
 
 def test_furniture_id_in_target_must_match_exactly():
     t = tracker([a("intention", "cushion", "cabinet_2")])
-    assert "cushion" not in done_line(t.summary("cushion_0: cabinet_1 in kitchen_1"))
-    assert "cushion -> cabinet_2" in done_line(t.summary("cushion_0: cabinet_2 in kitchen_1"))
+    assert "cushion" not in done_line(t.summary("cushion_0: cabinet_1 in kitchen_1", step=3))
+    assert "cushion -> cabinet_2" in done_line(t.summary("cushion_0: cabinet_2 in kitchen_1", step=4))
 
 
 def test_search_plan_does_not_cancel_move_plan_but_handoff_does():
@@ -142,7 +144,8 @@ def test_phone_matches_cellphone_and_mug_matches_cup():
     t = tracker([a("request", "phone", "living room", "search")])
     assert "look for phone in living room" in done_line(t.summary("cellphone_0: table_15 in living_room_1"))
     t = tracker([a("intention", "mug", "table")])
-    assert "mug -> table" in done_line(t.summary("cup_3: table_5 in dining_room_1"))
+    t.summary("cup_3: held by your partner", step=3)
+    assert "mug -> table" in done_line(t.summary("cup_3: table_5 in dining_room_1", step=4))
 
 
 def test_search_for_all_needs_every_match_found():
@@ -255,7 +258,8 @@ def test_oracle_label():
 # ------------------------------------------------------------ manual audit of the smoke test, full-7
 def test_target_matched_on_place_words_only():
     t = tracker([a("intention", "the vase", "the table in the bedroom please")])
-    assert "vase" in done_line(t.summary("vase_0: table_54 in bedroom_1"))
+    t.summary("vase_0: shelf_2 in hallway_1", step=3)
+    assert "vase" in done_line(t.summary("vase_0: table_54 in bedroom_1", step=4))
 
 
 def test_different_table_needs_a_new_place():
@@ -278,3 +282,30 @@ def test_relative_all_blocks_on_unknown_match():
     t.parse = lambda s, x: [a("intention", "all cups", "a different table in the living room")]
     t.ingest([{"step": 2, "source": "task giver", "content": "I'll move all cups to a different table."}])
     assert "cups" not in done_line(t.summary("cup_1: table_39 in living_room_1\ncup_2: unknown", step=9))
+
+
+# ------------------------------------------------------------ full-8 (spot-check of the s4 smoke, Dec 4)
+def test_first_seen_already_at_target_is_not_done():
+    """Qwen full_t, episode 370: the partner said it would move the vase to the living room table; the robot first saw
+    the vase on that table (where it had been all along) and the block said 'Already done'. Not evidence of a move."""
+    t = tracker([a("intention", "vase", "living room table")])
+    s = t.summary("vase_0: table_38 in living_room_1", step=3)
+    assert "vase" not in done_line(s)
+    assert "never seen moved there" in s and "vase -> living room table" in s
+    assert "plans, not facts): none" in s  # not listed as pending either: the target holds, nobody is known to have acted
+
+
+def test_seen_elsewhere_then_at_target_is_done():
+    t = tracker([a("intention", "vase", "living room table")])
+    t.summary("vase_0: table_38 in living_room_1", step=3)
+    t.summary("vase_0: held by your partner", step=4)
+    s = t.summary("vase_0: table_38 in living_room_1", step=5)
+    assert "vase -> living room table" in done_line(s) and "never seen moved" not in s
+
+
+def test_known_elsewhere_when_said_then_at_target_is_done():
+    t = FullBelief(mode="full")
+    t.observe_descr("vase_0: shelf_2 in hallway_1", 1)
+    t.parse = lambda s_, x: [a("intention", "vase", "living room table")]
+    t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the vase."}])
+    assert "vase -> living room table" in done_line(t.summary("vase_0: table_38 in living_room_1", step=3))

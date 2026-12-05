@@ -47,7 +47,7 @@ def _exact_case(extra_read=False, trace_text=None, ingest=True):
     from s0_check import exact
     msg = '"I will check the bedroom.\n\nThen the kitchen."'
     lines = [f"[p2f] speech sent from=agent_1 sha=abc123 text={msg!r}",
-             "[p2f] speech read uid=0 from=task giver sha=abc123 step=2",
+             "[p2f] speech read uid=0 from=agent_1 sha=abc123 step=2",
              "[p2f] delivered step=2 uid=0 lines=1"]
     if ingest:
         lines.append(f"[p2f] ingest step=2 src=task giver text={msg[:60]!r}")
@@ -75,6 +75,7 @@ def test_oracle_exact_truth():
     t = ("[p2f] TRUTH BEGIN\nvase_0:  floor_living_room_1 in living_room_1\ncup_1: table_3 in kitchen_1\n[p2f] TRUTH END\n"
          "[p2f] BLOCK BEGIN\nWhere\n- vase_0: floor_living_room_1 in living_room_1\n- cup_1: table_3 in kitchen_1\n[p2f] BLOCK END")
     assert exact_truth(t, True) == (2, [])
+    assert exact_truth(t.replace("- cup_1: table_3 in kitchen_1", "- cup_1: table_3 in kitchen_1, TRUE location (oracle)"), True) == (2, [])
     assert exact_truth(t.replace("- cup_1: table_3", "- cup_1: table_39"), True)[1]   # wrong place (prefix trap)
     assert exact_truth(t.replace("- vase_0: floor", "- vase_0: held by you floor"), True)[1]  # wrong holder
     assert exact_truth(t.replace("- cup_1: table_3 in kitchen_1\n", ""), True)[1]     # missing row in state_o

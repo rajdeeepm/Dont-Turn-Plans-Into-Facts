@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover
     from commitments import (PLACES, Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects,  # type: ignore
                              phrase_words, place_matches, refers_to, split_objects)
 
-VERSION = "full-7"  # full-2: acts that name no specific object are not listed (they can never be seen done)
+VERSION = "full-8"  # full-2: acts that name no specific object are not listed (they can never be seen done)
 # full-3 (roadmap Dec 3, section 2.1): instance ids kept; quantities; a search with a place needs the object there;
 #   "unknown" is not labelled observed; only a correction or a newer plan/request replaces a plan (a guess does not);
 #   a commitment once seen done stays done, and where the object is now is shown separately.
@@ -45,6 +45,9 @@ VERSION = "full-7"  # full-2: acts that name no specific object are not listed (
 # full-7 (manual audit of the smoke test): a target is matched on its PLACE words only ("a different table in the living
 #   room" -> table, living room); "different/another/new/other" targets need a matching place other than the one seen
 #   when it was said; a target with no place words ("the rooms") counts as no stated place.
+# full-8 (spot-check of the s4 smoke): a move is "done" only if the robot saw the object somewhere else (when it was
+#   said, or held / elsewhere afterwards) and then at the target. First seen already at the target = "seen at the target,
+#   never seen moved there" (it may have been there all along): not done, not pending; re-checked at every block.
 RELATIVE = {"different", "another", "other", "new", "else"}
 SYN = {"phone": {"cellphone", "smartphone"}, "cellphone": {"phone"}, "mug": {"cup"}, "cup": {"mug"}, "couch": {"sofa"},
        "sofa": {"couch"}, "tv": {"television"}, "television": {"tv"}, "car": {"vehicle"}, "vehicle": {"car"},
@@ -175,9 +178,10 @@ class FullBelief(CommitmentTracker):
     def observe(self, objs: dict, step: int) -> None:
         """Keep a timestamped memory of the robot's own sightings; a later 'unknown' does not erase the last one."""
         for n, w in objs.items():
-            m = self.memory.setdefault(n, {"where": "", "first": None, "last": None})
+            m = self.memory.setdefault(n, {"where": "", "first": None, "last": None, "hist": []})
             if known(w) and w != m["where"]:  # a sighting is dated by when its map row last CHANGED
                 m["where"], m["first"], m["last"] = w, step, step
+                m.setdefault("hist", []).append((step, w))  # full-8: every change, to tell 'moved there' from 'was there'
 
     def observe_descr(self, objects_descr: str, step: int) -> None:
         """Read the robot's map at message time, so commitments know what was already true when they were made."""
@@ -249,6 +253,19 @@ class FullBelief(CommitmentTracker):
         at = [w for w in seen if place_ok(w, c.location)]
         return (len(at) == len(match) and len(at) >= 1) if n == "all" else len(at) >= n
 
+    def _mask_unmoved(self, c: Commitment, objs: dict) -> dict:
+        """The map with every matching object that is at c's target but was never seen elsewhere since c was said
+        (not where c.before had it, never held or elsewhere afterwards) turned to 'unknown'."""
+        out = dict(objs)
+        for n, w in objs.items():
+            if not (matches(n, c.object) and known(w) and place_ok(w, c.location)):
+                continue
+            b = c.before.get(n)
+            hist = self.memory.get(n, {}).get("hist", [])
+            if not ((b and b != w) or any(s >= c.step and not place_ok(h, c.location) for s, h in hist)):
+                out[n] = "unknown"
+        return out
+
     def searched_not_found(self, c: Commitment) -> int | None:
         """Step at which the robot explored the searched room after the request without finding the object."""
         if c.kind != "search" or not has_place(c.location):
@@ -302,10 +319,16 @@ class FullBelief(CommitmentTracker):
             return "\n".join(lines + [ADVICE_ONLY])
         active = named  # like the simulator, only specific objects are tracked; 'none', rooms and 'items' are not
         for c in active:  # once seen done, a commitment stays done (the object may move later: shown above)
-            if not c.seen_done and not c.already and self.observed_done(c, objs):
+            if c.seen_done or c.already:
+                continue
+            c.unmoved = False
+            if self.observed_done(c, objs):
                 now = {n: w for n, w in objs.items() if matches(n, c.object) and known(w)}
                 if c.before and all(c.before.get(n) == w for n, w in now.items()):
                     c.already = True  # nothing changed since it was said: the target already held
+                elif c.kind == "move" and not (RELATIVE & set(str(c.location).lower().split())) \
+                        and not self.observed_done(c, self._mask_unmoved(c, objs)):
+                    c.unmoved = True  # at the target, but never seen anywhere else since it was said
                 else:
                     c.seen_done = True
         done = {id(c): c.seen_done for c in active}
@@ -314,13 +337,18 @@ class FullBelief(CommitmentTracker):
         searched = {k: v for k, v in searched.items() if v is not None}
 
         def pick(*acts):
-            return [c for c in active if c.act in acts and not done[id(c)] and id(c) not in searched and not c.already]
+            return [c for c in active if c.act in acts and not done[id(c)] and id(c) not in searched and not c.already
+                    and not c.unmoved]
         seen_done = [c for c in active if done[id(c)]]
         if seen_done:
             lines.append("Already done (you saw it): " + "; ".join(self._what(c) for c in seen_done))
         al = [c for c in active if c.already and not c.seen_done]
         if al:
             lines.append("Already true when it was said (not evidence that anyone acted): " + "; ".join(self._what(c) for c in al))
+        um = [c for c in active if c.unmoved and not c.seen_done and not c.already]
+        if um:
+            lines.append("Seen at the target, but never seen moved there (it may have been there all along; not evidence "
+                         "that anyone acted): " + "; ".join(self._what(c) for c in um))
         nf = [c for c in active if id(c) in searched]
         if nf:
             lines.append("Searched, not found (you explored there after it was said): " +

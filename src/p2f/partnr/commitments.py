@@ -79,6 +79,7 @@ class Commitment:
     seen_done: bool = False  # full-3: the robot once saw it done; kept even if the object later moves or is lost
     before: dict = field(default_factory=dict)  # full-5: where the robot last saw matching objects when this was said
     already: bool = False  # full-5: the target already held when it was said (not evidence that anyone acted)
+    unmoved: bool = False  # full-8: at the target when first seen, never seen anywhere else after it was said
 
 
 def parse_objects(descr: str) -> dict[str, str]:

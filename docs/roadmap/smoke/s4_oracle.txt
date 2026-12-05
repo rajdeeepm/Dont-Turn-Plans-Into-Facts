@@ -1,0 +1,20 @@
+advice_t: ordinary arm, blocks with true-state text: 0
+evu_t: ordinary arm, blocks with true-state text: 0
+full: ordinary arm, blocks with true-state text: 0
+full_t: ordinary arm, blocks with true-state text: 0
+full_t_o: oracle arm, block rows checked against the true graph: 453, mismatches 0
+full_t_o: oracle arm, simulator moves checked against the next block: 6, mismatches 0
+raw: ordinary arm, blocks with true-state text: 0
+state_o: oracle arm, block rows checked against the true graph: 1170, mismatches 0
+state_o: oracle arm, simulator moves checked against the next block: 10, mismatches 0
+ORACLE OK
+advice_t: ordinary arm, blocks with true-state text: 0
+evu_t: ordinary arm, blocks with true-state text: 0
+full: ordinary arm, blocks with true-state text: 0
+full_t: ordinary arm, blocks with true-state text: 0
+full_t_o: oracle arm, block rows checked against the true graph: 144, mismatches 0
+full_t_o: oracle arm, simulator moves checked against the next block: 17, mismatches 0
+raw: ordinary arm, blocks with true-state text: 0
+state_o: oracle arm, block rows checked against the true graph: 382, mismatches 0
+state_o: oracle arm, simulator moves checked against the next block: 18, mismatches 0
+ORACLE OK
