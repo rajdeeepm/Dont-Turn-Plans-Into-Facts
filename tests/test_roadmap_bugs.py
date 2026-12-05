@@ -347,3 +347,45 @@ def test_all_reopens_when_a_new_match_is_found_elsewhere():
     assert "cups" in done_line(t.summary("cup_1: table_5 in dining_room_1", step=3))
     s = t.summary("cup_1: table_5 in dining_room_1\ncup_2: shelf_1 in kitchen_1", step=4)
     assert "cups" not in done_line(s)
+
+
+# ------------------------------------------------------------ full-10 (review 06, GPT 6.2 Sol)
+def test_same_table_with_room_missing_is_not_a_move():
+    """Review 06: the cup is on the kitchen table when the move is promised; the map briefly drops the room, then
+    restores the row. Nothing moved: 'already true', not 'done'."""
+    t = _said_with("cup_1: table_5 in kitchen_1", "cup", "kitchen table")
+    t.summary("cup_1: table_5 in an unknown room", step=3)
+    s = t.summary("cup_1: table_5 in kitchen_1", step=4)
+    assert "cup" not in done_line(s) and "Already true when it was said" in s
+
+
+def test_search_already_true_is_not_done_by_an_unrelated_sighting():
+    """Review 06: 'I'll look for a cup in the kitchen' while cup_1 is already seen there; then cup_2 turns up in the
+    hallway. Still 'already true when said', not 'done'."""
+    for mode in ("full",):
+        t = FullBelief(mode=mode)
+        t.observe_descr("cup_1: counter_3 in kitchen_1", 1)
+        t.parse = lambda s_, x: [a("intention", "a cup", "kitchen", "search")]
+        t.ingest([{"step": 2, "source": "task giver", "content": "I'll look for a cup in the kitchen."}])
+        s = t.summary("cup_1: counter_3 in kitchen_1\ncup_2: shelf_1 in hallway_1", step=3)
+        assert "cup" not in done_line(s) and "Already true when it was said" in s
+
+
+def test_search_found_after_it_was_said_is_done():
+    t = FullBelief(mode="full")
+    t.observe_descr("cup_1: shelf_1 in hallway_1", 1)
+    t.parse = lambda s_, x: [a("request", "a cup", "kitchen", "search")]
+    t.ingest([{"step": 2, "source": "task giver", "content": "Look for a cup in the kitchen."}])
+    assert "look for a cup in kitchen" in done_line(t.summary("cup_1: counter_3 in kitchen_1", step=3))
+
+
+def test_real_move_off_and_back_to_the_same_table_is_done():
+    t = _said_with("cup_1: table_5 in kitchen_1", "cup", "kitchen table")
+    t.summary("cup_1: held by your partner", step=3)
+    assert "cup -> kitchen table" in done_line(t.summary("cup_1: table_5 in kitchen_1", step=4))
+
+
+def test_relative_move_needs_a_different_spot_not_a_different_row_text():
+    t = _said_with("cup_1: table_5 in an unknown room", "cup", "a different table")
+    assert "cup" not in done_line(t.summary("cup_1: table_5 in kitchen_1", step=3))
+    assert "cup" in done_line(t.summary("cup_1: table_9 in dining_room_1", step=4))

@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover
     from commitments import (PLACES, Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects,  # type: ignore
                              phrase_words, place_matches, refers_to, split_objects)
 
-VERSION = "full-9"  # full-2: acts that name no specific object are not listed (they can never be seen done)
+VERSION = "full-10"  # full-2: acts that name no specific object are not listed (they can never be seen done)
 # full-3 (roadmap Dec 3, section 2.1): instance ids kept; quantities; a search with a place needs the object there;
 #   "unknown" is not labelled observed; only a correction or a newer plan/request replaces a plan (a guess does not);
 #   a commitment once seen done stays done, and where the object is now is shown separately.
@@ -111,6 +111,14 @@ def wanted(phrase: str):
     if any(w in _ALL for w in words) or (content and _sing(content[-1]) != content[-1]):
         return "all"
     return 1
+
+
+def _spot(where: str) -> str:
+    """full-10: the furniture (or holder) a map row names: its first id ('table_5 in kitchen_1' -> 'table_5'), else the
+    whole row ('held by agent_1'). Two rows with the same spot are the same place, even if one lacks the room."""
+    w = " ".join(str(where).strip().lower().split())
+    m = _ID.match(w)
+    return m.group(0) if m else w
 
 
 def known(where: str) -> bool:
@@ -243,7 +251,8 @@ class FullBelief(CommitmentTracker):
         rel = bool(RELATIVE & set(str(c.location).lower().split()))
         if rel:  # "a different table": a matching place other than where it was when said
             seen_now = {nm: w for nm, w in objs.items() if matches(nm, c.object) and known(w)}
-            ok = [nm for nm, w in seen_now.items() if place_ok(w, c.location) and c.before.get(nm) not in (None, w)]
+            ok = [nm for nm, w in seen_now.items() if place_ok(w, c.location) and c.before.get(nm) is not None
+                  and _spot(c.before[nm]) != _spot(w)]
             return (len(ok) == len(match) and len(ok) >= 1) if n == "all" else len(ok) >= n
         if c.kind == "search":
             found = [w for w in seen if place_ok(w, c.location)] if placed else seen
@@ -253,13 +262,15 @@ class FullBelief(CommitmentTracker):
         at = [w for w in seen if place_ok(w, c.location)]
         return (len(at) == len(match) and len(at) >= 1) if n == "all" else len(at) >= n
 
-    def _moved(self, c: Commitment, n: str) -> bool:
-        """full-9: n was seen OFF the target (anything that does not satisfy c's place, held included) when c was said or
-        afterwards. A second place that also satisfies the target (another table, for 'a table') is not a move."""
+    def _moved(self, c: Commitment, n: str, w: str) -> bool:
+        """full-9: n (now at w) was seen OFF the target (anything that does not satisfy c's place, held included) when c
+        was said or afterwards. A second place that also satisfies the target (another table, for 'a table') is not a
+        move. full-10: nor is a row naming the same spot as w (e.g. the same table with its room missing)."""
+        def off(h):
+            return not place_ok(h, c.location) and _spot(h) != _spot(w)
         b = c.before.get(n)
         hist = self.memory.get(n, {}).get("hist", [])
-        return bool(b and known(b) and not place_ok(b, c.location)) or \
-            any(s >= c.step and not place_ok(h, c.location) for s, h in hist)
+        return bool(b and known(b) and off(b)) or any(s >= c.step and off(h) for s, h in hist)
 
     def _mask_unmoved(self, c: Commitment, objs: dict) -> dict:
         """The map with every matching object that is at c's target but was never seen elsewhere since c was said
@@ -268,7 +279,7 @@ class FullBelief(CommitmentTracker):
         for n, w in objs.items():
             if not (matches(n, c.object) and known(w) and place_ok(w, c.location)):
                 continue
-            if not self._moved(c, n):
+            if not self._moved(c, n, w):
                 out[n] = "unknown"
         return out
 
@@ -336,14 +347,17 @@ class FullBelief(CommitmentTracker):
                     c.seen_done = True  # enough matching objects seen OFF the target first, and now on it
                 else:
                     at = [n for n, w in objs.items() if matches(n, c.object) and known(w) and place_ok(w, c.location)]
-                    if at and all(c.before.get(n) and place_ok(c.before[n], c.location) for n in at):
+                    if at and all(c.before.get(n) and (place_ok(c.before[n], c.location) or _spot(c.before[n]) == _spot(objs[n]))
+                                  for n in at):
                         c.already = True  # every one was already there when it was said; none seen to leave
                     else:
                         c.unmoved = True  # at the target, but not (all) seen moved there since it was said
-            else:
-                now = {n: w for n, w in objs.items() if matches(n, c.object) and known(w)}
-                if c.before and all(c.before.get(n) == w for n, w in now.items()):
-                    c.already = True  # nothing changed since it was said: the target already held
+            else:  # full-10: judged on the objects that were already there when it was said (same spot) alone, so an
+                # unrelated new sighting elsewhere does not turn 'already true' into 'done'
+                old = {n: (w if c.before.get(n) and _spot(c.before[n]) == _spot(w) else "unknown")
+                       for n, w in objs.items() if matches(n, c.object)}
+                if c.before and self.observed_done(c, {**objs, **old}):
+                    c.already = True  # the target already held when it was said
                 else:
                     c.seen_done = True
         done = {id(c): c.seen_done for c in active}
