@@ -1,0 +1,2672 @@
+OpenAI Codex v0.174.0
+--------
+workdir: /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+model: gpt-6.2-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a24750-e73f-7f81-952c-a6289a3bb3ff
+--------
+user
+Independent read-only review #6, NARROW and fast. Do not edit files. Context: your review `docs/roadmap/reviews/review_05.md`.
+Pilots are already running on commit 196eb31 (tracker full-9). The ONLY change since review 05 that affects what the
+robots see is `git diff e02c46d 196eb31 -- src/p2f/partnr/full_belief.py tests/test_roadmap_bugs.py`.
+Questions: (1) Does full-9 correctly fix the full-8 completion bugs you listed (leave-and-return; return to the exact
+baseline row; pending while away; 'both' with one already there; 'all' reopening; a switch between two matching targets)?
+(2) Does full-9 introduce any NEW wrong "Already done" (a plan shown as a fact) or a plan wrongly hidden from the
+pending list? Give a concrete input sequence for each bug you find. (3) Verdict, one line: are the running full_t /
+full_t_o arms valid as development pilots, or must they be stopped? Ignore checker issues (handled separately).
+Output: Fixes, New bugs, Verdict. Be brief.
+
+codex
+I’ll read the handoff and review 05, then trace the six cases through commit `196eb31` and check for new false completions or hidden plans.
+exec
+/bin/zsh -lc 'cat docs/roadmap/reviews/review_05.md' in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ succeeded in 0ms:
+## Review-04 points
+
+| Point | Status | Evidence |
+|---|---|---|
+| Stale batches, delimiter, reset, patch idempotence | **Fixed in the normal loop.** | The serial travels with the batch and reset clears queued speech. A local probe preserved a multiline payload containing `<\|SEP\|>` and read it once on replay. Reapplying s0b/s0f/s0g made zero writes to the in-memory s5 snapshot. |
+| Dropped talk and reasoning | **Partly fixed.** | Empty talk returns `Wait[]` and emits no speech. Cutoffs after a closing marker and Gemma’s exact `thought\n` prefix are dropped. Markerless Gemma reasoning and a `thought\r\n` variant still passed through my mock. |
+| Exact delivery and oracle checks | **Partly fixed.** | Full send payloads and receive hashes replace the old normalized-prefix comparison on the s5 path. The oracle lookup stops at the next action marker. Both checkers still accepted bad cases. |
+| Explicit thinking mode and oracle option B | **Fixed in code.** | `pilot.sh` sets the requested mode. The smoke launcher records the exported mode and defaults to OFF. Both oracle arms get the approach-before-`Pick` hint at action time. The s5 summaries do not show a controlled unseen-object approach and handoff. |
+
+## Full-8
+
+**It fixes the s4 first-sighting error, but completion still has bugs.** The s5 Qwen `full_t` audit records the vase, candle and bowl as seen at the target without claiming a move. My probes reproduced that and confirmed that a held object followed by a placement counts as a transition.
+
+- **Missed completion:** An object at the target when the plan arrives can leave and return while the plan stays `already` forever. Even without the latch, returning to the exact baseline row takes the `already` branch before history is checked. While the object is away, the plan also stays out of the pending list.
+- **Quantities:** With `both`, one object already at the target plus one observed arriving leaves the destination satisfied and the two moves unverified. The output needs to distinguish those states. `All` can latch after one known cup and stay done when another eligible cup is discovered elsewhere.
+- **False completion:** The mask accepts any change from the baseline row. A switch between two tables that both satisfy “table” counts as completion even though the stated destination already held. Held-to-target evidence also cannot establish who did the work. In `full_t_o`, the true graph is sampled at receipt and replans. A move already reflected at receipt, or an off-and-back between samples, can be missed. Keep move evidence, destination satisfaction, and actor attribution distinct. [Tracker](<src/p2f/partnr/full_belief.py:256>)
+
+## Checkers
+
+- **Delivery is unsound even without collisions.** An active receiver with no later `delivered` marker can lose a message and pass. A missing read can be hidden by a duplicate read of another identical send because pairing has no event ID or expected batch. A stale extra prompt entry at another step or an altered entry that preserves the searched substring can pass. Tracker matching sees only 60 characters. A stopped receiver’s missing read is silently omitted, and a read logged after stop bypasses prompt checks even if it leaked into a prompt. Require per-event IDs, explicit receiver and stop status, and exact matching against actual requests and tracker ingests. [Delivery checker](<scripts/stage2/s0_check.py:64>)
+- **Oracle row agreement is weaker than simulator verification.** My probes passed with an arbitrary comma suffix, a contradictory duplicate row, and no paired block. The action check still accepts any floor or holder, skips absent rows, and can carry a pending check across episodes. It needs episode-scoped action/result pairing and independent post-step object and holder checks. The saved summary totals **59** move checks, while the audit says **46**. [Oracle checker](<scripts/stage2/s0_oracle_check.py:28>) · [s5 oracle output](<docs/roadmap/smoke/s5_oracle.txt>)
+
+## Gates
+
+- **Stage 0 remains open.** All **100 tests passed** locally. The s5 summaries cover dev episodes 369 and 370, report **532 sends and 532 reads** with one post-stop read, and show zero OFF unparsed markers. The OFF rows sum to **1,499 planner-step markers**, while the audit says **1,733**. Still needed are a sound delivery recheck on the actual requests, a final-copy trajectory audit of the failing transitions, and recorded verification of effective config, loaded model, episode/scene/seed pairing, graph fallbacks, and cap/timeout outcomes.
+- **Thinking format gate fails.** Gemma `evu_t` has **5/95 cutoffs (5.3%)**, above the under-5% gate. Across arms there are 15 cutoff drops, six skipped talk turns and 18 unparsed log markers. The zero-leak grep covers only a few answer prefixes. The gate still needs action and talk call counts, inspection of returned and parsed outputs, and verified action legality and stopping on the frozen settings. [s5 format output](<docs/roadmap/smoke/s5_format.txt>)
+
+## Verdict
+
+- **Pilot A OFF: hold.** Fix the delivery checker and the tracker’s completion errors, then clear the shared Stage 0 gate on the frozen copies.
+- **Pilot B with option B: hold.** Clear the shared gate and verify an unseen-object approach, a move and a handoff against independent simulator state for both roles. Report the oracle comparison as **true-location access plus the approach instruction**. Repeated unseen-object picks, partial observations, and heuristic grounding are known limits.
+- **Pilot A ON: hold independently of Pilot B.** Clear the shared gate and rerun the thinking format check. Report any eventual contrast as a decoding-configuration change.
+
+I reviewed saved summaries, checked-in code and local probes. The live Habitat traces were unavailable, and I edited no files.
+
+exec
+/bin/zsh -lc 'for file in docs/handoff/01_PROJECT.md docs/handoff/02_RESULTS.md docs/handoff/03_HISTORY.md docs/handoff/04_RUN_IT.md docs/handoff/05_STATUS.md; do cat "$file"; done' in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ succeeded in 0ms:
+# What we built, how, and why
+
+## The problem
+Agents that work together talk. A message can be a **report** ("I moved it"), an **intention** ("I'll move it"), a
+**prediction**, a **request**, a **guess** or a **correction**. Only some of these are evidence that the world changed.
+If an agent treats a plan as done, it stops early, skips work, or waits forever.
+
+## Why it matters
+Any group of AI agents that coordinates by messages (robots, coding agents, assistants working with people) can make
+this mistake. Task success alone does not show *why* a team failed, so we test beliefs and actions separately.
+
+## Questions
+1. Do models treat plans as facts, even when they recognize the plan?
+2. Does labeling messages and updating beliefs with fixed rules help, compared with strong alternatives?
+3. Does the benefit come from the labels, or from the advice that comes with them?
+4. Does it carry over to a 3D robot benchmark?
+
+## How: the simulator (Stage 1)
+- A small household world. Agent A follows a script; agent B is the language model we test.
+- 100 base scenarios (30 dev, 70 test) x 22 combinations = 2,200 variants (1,540 test).
+- Three things change independently: the kind of message, whether the action really happened, and what B sees later.
+  So a misread message is never mixed up with a false report.
+- Also: a busy ("high load") version, rewritten natural wording, and a blunt-wording set.
+- We ask belief questions, and separately let B act for up to 12 steps.
+
+## How: our method ("the layer")
+1. A language model turns each message into a typed record (kind, object, place, time, correction or not).
+2. Fixed rules update a belief store. Plans go in a partner list and never move objects. Reports are marked "reported".
+   The agent's own observation wins.
+3. A short text summary goes to the planner with the full history. **The summary also gives advice** (check, ask, or take
+   over). That is why the advice-only control matters.
+
+## Methods we compare (code names)
+| Name in code | Meaning |
+|---|---|
+| `raw_history` | plain history |
+| `speech_act_prompt` | explains what each message type means |
+| `tagged_memory` | history with time and source tags |
+| `evu_prompt` | Estimate-Verify-Update, prompt only |
+| `coop_rules_prompt` | LLawCo-style rules, prompt only (not their training) |
+| `simtom_prompt` | perspective-taking |
+| `ours_notype` | same memory, no labels, no advice |
+| **`ours_notype_guided`** | **same advice, no labels: the key control** |
+| `ours` / `ours_gold` / `ours_learned` | our layer / perfect labels / small trained tracker |
+| `oracle_state` | shows true object places |
+
+## How: robot tests (Stage 2)
+- **PARTNR-Dialog** (LLawCo): two language-model robots in Habitat. The public release lacked its message channel, so we
+  rebuilt it (`scripts/stage2/restore_partnr_dialog.py`). Our rebuild may differ from the original.
+- **EnactToM**: 299 tasks. Messages are mostly requests (76-86%); plans are only 1-3%, so our target mistake is rare there.
+
+## Why these choices
+- **Open models only:** no API budget, and anyone can reproduce it. Main models: Qwen3.5-9B and Gemma-4-12B.
+- **29 model setups:** so the result is not based on two hand-picked models.
+- **Thinking on and off:** thinking is off in the main grid; on for 300 test episodes per method.
+- **Rules instead of training:** easy to inspect. A small trained tracker did about as well.
+# What is true right now (checked Dec 3, 2026)
+
+Full tables, wins and losses: `results/verified_numbers.md` (made by `scripts/check_claims.py`).
+
+## Strongest results
+| Result | Numbers | Know this too |
+|---|---|---|
+| **Thinking on: we beat all seven other methods** (`results/thinking_full.md`; plan written first) | Qwen 99.5 (advice 98.7, speech-act 94.4, EVU 93.2, plain 92.7). Gemma 99.8 (99.1, 95.3, 91.7, 91.1). All 1,540 test episodes, two runs | Labels add +0.8 [0.3, 1.3] and +0.7 [0.3, 1.1] over advice: small, near the ceiling. Most of the gain is advice. The other three (tagged memory, cooperation rules, memory only): Qwen 91.4 / 93.7 / 92.4, Gemma 91.9 / 91.4 / 91.1 |
+| **Labels beat the same advice without labels on belief accuracy** | +4.3, +3.9 (Qwen normal, busy); +8.4, +10.5 (Gemma). Second scoring: +11 to +19 | EVU is higher on the original scoring in all four settings |
+| **Almost no belief without evidence** | at most 0.1% in 8 settings; plain 0.5-5.7% | We answer "unknown" more, so we miss more true reports (5-7%) |
+| **Success beats plain history** | Qwen 73.4 to 82.5; Gemma 88.4 to 93.2. Rerun noise about 0.5 | Advice-only ties us; EVU beats us on Qwen (86.9) |
+| **Natural wording too** | +7.5 Qwen, +7.9 Gemma over plain | Ties EVU and the speech-act prompt |
+| **Blunt plans, Qwen** | 15.1% to 0.1% | Advice-only gets 0.4% |
+| **Knowing is not always enough** | Models that recognize every plan still err, 0 to 11.8% | Recognizing helps overall: 3.2% vs 8.3% |
+| **Human check, round 1** | two people, 50 items, kappa 0.98 on message type | Small and templated; both are team members |
+
+## Losses and limits
+- **PARTNR-Dialog:** a **simplified version** of our layer (see 03_HISTORY, bug 9) lowers success by 2.9 points over 8 models
+  [-5.4, -0.5]. Later versions did not help.
+- **PARTNR-Dialog, fuller version** (`results/robot_full.md`; plan and scoring script written first; 100 episodes, two runs,
+  thinking off): **LOSS, -7.0 [-12.5, -1.5]** against plain. Qwen -13.0 [-21.5, -4.5], Gemma -1.0 [-8.0, +6.0]. Advice alone
+  -6.8 [-12.0, -1.5]; ours minus advice -0.3 [-5.5, +4.8]. Our +14.0 over EVU on Qwen is **not a fair win**: EVU gave 17.7
+  answers with no usable action per episode (plain 5.3, ours 3.5, advice 6.2), likely from the 250-token limit.
+- **EnactToM:** no effect (Gemma +0.7, Qwen 0.0; both ranges include zero).
+- **Original scoring:** our layer has lower error than plain history in only 13 of 29 model setups. On the second scoring
+  it is best in 28 of 29. The second scoring says "unknown" is right for an unverified report, which fits our design.
+  **It was added after we first saw test results** (commit 42b9b00 follows 62a2ca5). Report both.
+- **The blunt-wording set** was also built after seeing test results. It uses dev-style wording on unseen scenarios.
+- **Most failures are not wrong beliefs:** 85 of 410 (Qwen) and 21 of 179 (Gemma) had a wrong belief when asked.
+- **Cost:** about 2x the prompt tokens.
+- **Noise:** rerunning one PARTNR condition moves one model by up to 8 points on test (12 on dev).
+
+## Replay test: failed episodes that succeed after one change (%)
+| | rerun | memory only | look first | true state | advice only | EVU | our layer |
+|---|---|---|---|---|---|---|---|
+| Qwen | 6.3 | 22.9 | 22.7 | 48.0 | 48.0 | 56.6 | 56.3 |
+| Gemma | 5.6 | 21.2 | 40.8 | 84.9 | 51.4 | 53.1 | 79.3 |
+
+Our layer adds a belief summary *and* advice, so this is not a pure test of fixing beliefs.
+
+## Claims we took back. Do not repeat these
+| Old claim | Why it is wrong |
+|---|---|
+| "87.5% of errors are on understood messages, so it is not comprehension" | 94% of messages are understood, so most errors land there anyway. It also mixed in dev data |
+| "Bigger models are worse" / "scale does not help" | Cherry-picked six models. No clear size trend |
+| "Errors go 0.2% to 7.3% under load" | Dev data mixed in. Test: 0.0% to 3.1% |
+| "Thinking removes the error for both models" | Qwen 15.1 to 1.9 on blunt wording; Gemma 1.0 to 1.2 |
+| "The gain on blunt plans comes from labels" | Advice without labels gets 0.4% |
+| "Correcting the belief rescues 57-79%" | That condition also added advice |
+| "The belief a model reports is not the one it acts on" | Advice explains it at least as well |
+| "Perfect information does not help in PARTNR" | That check used parsed messages and name matching, could be wrong, and only warned (at most twice per kind) |
+| "Message-time labels cost 4.2 points" | Three of the four models were chosen partly because the method hurt them. Use -2.9 (all 8) |
+| "A generic reminder costs 13 points" | Left out a model. All three: -7.1 [-17.1, +2.9] |
+| "42% of PARTNR failures are this mistake" | Keyword rules; **no human has checked them** |
+| PARTNR "Gemma-12B +6.0" (Nov 20) | A bug leaked memory between episodes. Invalid |
+# What we tried, what broke, what we decided
+
+## Timeline (2026)
+- **Nov 2:** proposal submitted. An earlier idea (curriculum learning) was dropped.
+- **Nov 16-18:** built simulator, scenarios, layer, baselines. Method frozen as **v4** using dev data only. Dev fixes: softer
+  wording for reports, "don't wait idly", and tracking what the agent holds.
+- **Nov 18-20:** main test grid; advice-only and true-state controls; second scoring; 29-model panel; thinking runs;
+  natural wording; trained tracker; SimToM; cost.
+- **Nov 19:** a wording fix for partner questions (`ours_v5`) failed on dev and was not used on test.
+- **Nov 19:** EnactToM finished: no effect. Plans are rare in its messages.
+- **Nov 19-22:** PARTNR-Dialog rebuilt. Two invalid runs, then the final rerun (below).
+- **Nov 20:** snapshot merged into Nick's repo (PR 1). It is old; use this repo.
+- **Nov 24-30:** decision-time checks (v5.0, v5.1, v5.2) on PARTNR dev episodes. No version beat plain history.
+- **Nov 25:** first human check finished (kappa 0.98).
+- **Nov 30-Dec 1:** PARTNR test follow-up on 4 models. No gain.
+- **Dec 2-3:** audit found overstated claims. Report and slides corrected. This guide written.
+
+## Bugs that made results invalid (fixed)
+1. **PARTNR episode order:** default shuffling gave each method different episodes. Fixed order now.
+2. **PARTNR memory leak:** partner plans carried over between episodes. This caused the false "+6".
+3. **PARTNR crashes:** bookkeeping errors stopped episodes. Made non-fatal. Everything was rerun.
+4. **Reruns are not copies:** vLLM's greedy output can change with batching. Crash-only reruns were dropped; 0 of 6 matched.
+5. **v5.0:** treated rooms, "items" and search plans as objects to move. **v5.1:** missed plurals ("bees" vs `toy_bee_1`).
+   v5.2 fixed both, but nobody has fully audited it for false alarms.
+6. **Natural messages:** on Dec 2 we wrongly thought log labels showed the reader, so we dropped repeats. The labels are the
+   speakers, and repeats are real (both robots can say the same thing). Dec 3: restored all 7,953 messages and fixed the
+   earlier messages shown for 66 of 296 items. Item ids, messages, speakers and saved labels did not change.
+   Use `m001`-`m296`; ignore old `n...` labels.
+7. **Recognition analysis:** included dev items until Dec 2.
+8. **Public LLawCo code:** the talk prompt does not include the partner's newest message (the queue is emptied once, then
+   read again as "Empty."). In 153 of 1,199 plain episodes both robots' first messages are word for word the same.
+   This affects every method equally; we have not changed it.
+9. **Robot version of our layer (v4):** it never updated from what the robot saw, kept one label per message, told robots
+   to ask after talking had ended, and ran with thinking off. It was a simplified method, not the full one.
+
+## Decisions and why
+- **Report both scorings**, because the conclusion changes.
+- **Keep PARTNR in the report**, because hiding a loss would mislead.
+- **Stop building decision-time checks**, after three versions without a gain.
+- **Labeling format (Dec 3, Nick's request):** objects and places can be listed with semicolons; every object goes with every
+  place. Moves have an optional From field, which is not in the main agreement score. Earlier labels read the same way
+  (`scripts/natural_labels.py`).
+- **Use this repo as the official one** for class (suggested; team to confirm).
+
+## Who did what
+Planned roles are in the proposal. **Team members must write what they actually did.** An AI assistant (Claude Code,
+directed by Rajdeep) wrote most of the code, ran and analyzed most experiments, and drafted the report and slides.
+Haebin and Wonje labeled 50 items each. Nick built a separate simulator whose ideas shaped the second scoring, the
+true-state condition and the advice-only control.
+# Run it
+
+## Set up (no GPU)
+```bash
+uv venv -p 3.12 .venv && source .venv/bin/activate && uv pip install -e ".[dev]"
+pytest                                  # all tests should pass
+bash scripts/unpack_results.sh          # raw results, about 350 MB
+PYTHONPATH=src python scripts/check_claims.py
+```
+
+## Where things are
+| What | Where |
+|---|---|
+| Simulator, scenarios, scoring | `src/p2f/sim`, `src/p2f/scenarios`, `src/p2f/eval` |
+| Our layer | `src/p2f/belief` (parser, rules, summary), `src/p2f/agents` |
+| Robot adapter and checks | `src/p2f/partnr/adapter.py` (v4), `commitments.py` (v5.2) |
+| Scenario data | `data/scenarios` |
+| Real robot messages | `data/natural_dialogue` |
+| Raw results | `results/raw_results.tar.xz`, unpacks to `outputs/` |
+| Tables and numbers for the paper | `paper/generated` (made by scripts; never edit by hand) |
+| Report, slides | `paper/final_report.tex`, `paper/deck/` (edit `make_deck.js`, then rebuild) |
+| Human labeling | `annotations/` (rubric, pages) |
+
+## Rebuild tables
+`make_tables.py` (main), `analyze_panel.py`, `analyze_thinking.py`, `analyze_natural.py`, `analyze_tracker.py`,
+`dissociation.py`, `counterfactual_rescue.py`, `stage2/analyze_enacttom.py`, `stage2/analyze_partnr_dialog.py`,
+`stage2/confirm_macros.py`, `stage2/taxonomy_macros.py`, `score_annotations.py`. Run with `PYTHONPATH=src`.
+Some read per-run logs that are only on lab storage.
+Compile: `cd paper && tectonic -X compile final_report.tex`. The slides need Node packages: pptxgenjs, react, react-dom,
+react-icons and sharp, plus a theme helper from the PowerPoint skill (`PPTX_SKILL`).
+
+## New model runs (GPU)
+```bash
+GPU=0 PORT=8000 MODEL=Qwen/Qwen3.5-9B bash scripts/serve_vllm.sh
+python scripts/run_experiment.py --model qwen35_9b --base-url http://127.0.0.1:8000/v1 --mode rollouts --split test
+# thinking on:
+python scripts/run_experiment.py --model qwen35_9b --base-url http://127.0.0.1:8000/v1 --mode rollouts --split test \
+    --thinking --limit 300 --conditions ours_notype_guided
+```
+These match the flags used for the existing thinking runs (`scripts/recover_dl23.sh`). Runs resume. Use `--cache-tag NAME`
+for a true rerun; otherwise saved answers are replayed.
+
+## Lab machines: lessons
+- Ask before using a GPU. Use tmux. Set `OMP_NUM_THREADS=6 MKL_NUM_THREADS=6`. Keep files on scratch, not `/home`.
+- dl21/23/26 have 96 GB GPUs and share scratch; dl20 does not mount it. Machines go down often, so runs must resume.
+- dl21 lacks `libOpenGL.so.0` for Habitat; see `P2F_SYS_GL` in `scripts/stage2/run_partnr_dialog.py`.
+- Never use `pkill -f` over ssh. Never overwrite a script that is running.
+
+## Only on lab storage, not in this repo
+PARTNR and EnactToM step-by-step logs, the patched LLawCo/Habitat install, model weights, tracker checkpoints.
+Rebuild with `scripts/stage2/setup_*.sh`, `restore_partnr_dialog.py`, `patch_*.py`.
+# Status (Dec 3, 2026)
+
+## Deadlines
+Presentation **Dec 7** (15 minutes) · Report **Dec 16** (ACL format, 11 pages max without references)
+
+## Done
+Simulator study, 29-model panel, natural wording, thinking (300 episodes), tracker, EnactToM, PARTNR-Dialog, first human
+check, corrected report and slides.
+
+## Next, in order
+1. **Thinking-on test:** DONE (Dec 3). All seven comparisons, both models.
+2. **Fuller method on the robots:** main test DONE (Dec 3), a LOSS (`02_RESULTS.md`). Its repeat on episodes 0-149 was
+   stopped on Dec 4 (old setup); not reported. Paper work now follows `08_ROADMAP_EXECUTION.md`.
+3. **Label 296 real messages** (two people, ids `m001`-`m296`). Rajdeep shares the page.
+4. **Check 100 failure labels** by hand (blind). Rajdeep shares the page. Scoring script not written yet.
+5. **Team writes Division of Work** and checks the AI-use statement (red text in the report).
+6. **A teammate checks the report's main numbers** against `results/verified_numbers.md`.
+7. **Graders need repo access.** The repo is private and the report links to it.
+
+## Not started or not ready
+- `paper/arr2027` and `paper/icml2027` still contain old claims. Do not submit or quote them.
+- Undecided: conference venue, paid models.
+
+## Keep this guide true
+When a result changes: update `check_claims.py` if needed, rerun it, then edit `02_RESULTS.md` and this file.
+
+exec
+/bin/zsh -lc 'git diff e02c46d 196eb31 -- src/p2f/partnr/full_belief.py tests/test_roadmap_bugs.py' in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ succeeded in 1787ms:
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-5vbu34Tn' (errno=Operation not permitted)
+2026-12-05 12:47:01.585 xcodebuild[69126:6365263]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-05 12:47:01.795 xcodebuild[69126:6365262] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-YocrPrud' (errno=Operation not permitted)
+2026-12-05 12:47:02.241 xcodebuild[69128:6365274]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-05 12:47:02.340 xcodebuild[69128:6365273] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+diff --git a/src/p2f/partnr/full_belief.py b/src/p2f/partnr/full_belief.py
+index 6f9eb09..bfc36fd 100644
+--- a/src/p2f/partnr/full_belief.py
++++ b/src/p2f/partnr/full_belief.py
+@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover
+     from commitments import (PLACES, Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects,  # type: ignore
+                              phrase_words, place_matches, refers_to, split_objects)
+ 
+-VERSION = "full-8"  # full-2: acts that name no specific object are not listed (they can never be seen done)
++VERSION = "full-9"  # full-2: acts that name no specific object are not listed (they can never be seen done)
+ # full-3 (roadmap Dec 3, section 2.1): instance ids kept; quantities; a search with a place needs the object there;
+ #   "unknown" is not labelled observed; only a correction or a newer plan/request replaces a plan (a guess does not);
+ #   a commitment once seen done stays done, and where the object is now is shown separately.
+@@ -253,6 +253,14 @@ class FullBelief(CommitmentTracker):
+         at = [w for w in seen if place_ok(w, c.location)]
+         return (len(at) == len(match) and len(at) >= 1) if n == "all" else len(at) >= n
+ 
++    def _moved(self, c: Commitment, n: str) -> bool:
++        """full-9: n was seen OFF the target (anything that does not satisfy c's place, held included) when c was said or
++        afterwards. A second place that also satisfies the target (another table, for 'a table') is not a move."""
++        b = c.before.get(n)
++        hist = self.memory.get(n, {}).get("hist", [])
++        return bool(b and known(b) and not place_ok(b, c.location)) or \
++            any(s >= c.step and not place_ok(h, c.location) for s, h in hist)
++
+     def _mask_unmoved(self, c: Commitment, objs: dict) -> dict:
+         """The map with every matching object that is at c's target but was never seen elsewhere since c was said
+         (not where c.before had it, never held or elsewhere afterwards) turned to 'unknown'."""
+@@ -260,9 +268,7 @@ class FullBelief(CommitmentTracker):
+         for n, w in objs.items():
+             if not (matches(n, c.object) and known(w) and place_ok(w, c.location)):
+                 continue
+-            b = c.before.get(n)
+-            hist = self.memory.get(n, {}).get("hist", [])
+-            if not ((b and b != w) or any(s >= c.step and not place_ok(h, c.location) for s, h in hist)):
++            if not self._moved(c, n):
+                 out[n] = "unknown"
+         return out
+ 
+@@ -318,17 +324,26 @@ class FullBelief(CommitmentTracker):
+             lines += [f"- step {s}: \"{t.strip()}\"" for s, _, t, _ in self.messages[-6:]] or ["- none"]
+             return "\n".join(lines + [ADVICE_ONLY])
+         active = named  # like the simulator, only specific objects are tracked; 'none', rooms and 'items' are not
+-        for c in active:  # once seen done, a commitment stays done (the object may move later: shown above)
+-            if c.seen_done or c.already:
++        for c in active:  # once seen done, a commitment stays done (the object may move later: shown above),
++            if c.seen_done and wanted(c.object) != "all":  # except 'all': a newly found match elsewhere reopens it
++                continue
++            c.already = c.unmoved = False  # full-9: recomputed at every block (an object can leave and come back)
++            if not self.observed_done(c, objs):
++                c.seen_done = False
+                 continue
+-            c.unmoved = False
+-            if self.observed_done(c, objs):
++            if c.kind == "move" and not (RELATIVE & set(str(c.location).lower().split())):
++                if self.observed_done(c, self._mask_unmoved(c, objs)):
++                    c.seen_done = True  # enough matching objects seen OFF the target first, and now on it
++                else:
++                    at = [n for n, w in objs.items() if matches(n, c.object) and known(w) and place_ok(w, c.location)]
++                    if at and all(c.before.get(n) and place_ok(c.before[n], c.location) for n in at):
++                        c.already = True  # every one was already there when it was said; none seen to leave
++                    else:
++                        c.unmoved = True  # at the target, but not (all) seen moved there since it was said
++            else:
+                 now = {n: w for n, w in objs.items() if matches(n, c.object) and known(w)}
+                 if c.before and all(c.before.get(n) == w for n, w in now.items()):
+                     c.already = True  # nothing changed since it was said: the target already held
+-                elif c.kind == "move" and not (RELATIVE & set(str(c.location).lower().split())) \
+-                        and not self.observed_done(c, self._mask_unmoved(c, objs)):
+-                    c.unmoved = True  # at the target, but never seen anywhere else since it was said
+                 else:
+                     c.seen_done = True
+         done = {id(c): c.seen_done for c in active}
+diff --git a/tests/test_roadmap_bugs.py b/tests/test_roadmap_bugs.py
+index 28aa0ee..6696d33 100644
+--- a/tests/test_roadmap_bugs.py
++++ b/tests/test_roadmap_bugs.py
+@@ -309,3 +309,41 @@ def test_known_elsewhere_when_said_then_at_target_is_done():
+     t.parse = lambda s_, x: [a("intention", "vase", "living room table")]
+     t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the vase."}])
+     assert "vase -> living room table" in done_line(t.summary("vase_0: table_38 in living_room_1", step=3))
++
++
++# ------------------------------------------------------------ full-9 (review 05, GPT 6.2 Sol)
++def _said_with(where: str, obj: str, loc: str):
++    t = FullBelief(mode="full")
++    t.observe_descr(where, 1)
++    t.parse = lambda s_, x: [a("intention", obj, loc)]
++    t.ingest([{"step": 2, "source": "task giver", "content": "I'll do it."}])
++    return t
++
++
++def test_already_there_then_leaves_is_pending_then_returns_is_done():
++    t = _said_with("vase_0: table_38 in living_room_1", "vase", "living room table")
++    s = t.summary("vase_0: table_38 in living_room_1", step=3)
++    assert "Already true when it was said" in s and "vase" not in done_line(s)
++    s = t.summary("vase_0: held by your partner", step=4)
++    assert "vase -> living room table" in s.split("plans, not facts):")[1].split("\n")[0]  # away: pending again
++    s = t.summary("vase_0: table_38 in living_room_1", step=5)  # back on the very same row it had when said
++    assert "vase -> living room table" in done_line(s)
++
++
++def test_switch_between_two_matching_targets_is_not_a_move():
++    t = _said_with("cup_1: table_5 in dining_room_1", "cup", "table")
++    s = t.summary("cup_1: table_9 in living_room_1", step=3)
++    assert "cup" not in done_line(s)
++
++
++def test_both_one_already_there_one_moved_is_not_done():
++    t = _said_with("cup_1: table_5 in dining_room_1\ncup_2: counter_2 in kitchen_1", "both cups", "table")
++    s = t.summary("cup_1: table_5 in dining_room_1\ncup_2: table_5 in dining_room_1", step=3)
++    assert "cups" not in done_line(s) and "never seen moved there" in s
++
++
++def test_all_reopens_when_a_new_match_is_found_elsewhere():
++    t = _said_with("cup_1: counter_2 in kitchen_1", "all cups", "table")
++    assert "cups" in done_line(t.summary("cup_1: table_5 in dining_room_1", step=3))
++    s = t.summary("cup_1: table_5 in dining_room_1\ncup_2: shelf_1 in kitchen_1", step=4)
++    assert "cups" not in done_line(s)
+
+exec
+/bin/zsh -lc "command -v python3; rg -n 'full_t_o|\\.observe_descr\\(|full_belief|sleep' scripts/stage2 src/p2f/partnr | head -100" in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ succeeded in 0ms:
+/opt/homebrew/bin/python3
+scripts/stage2/s0_check.py:273:            imported.update(re.findall(r"\[p2f\] full_belief (\S+) mode=\S+ file=(\S+)", text))
+scripts/stage2/mistral_replicas.sh:17:  tmux new -d -s "$1" "until curl -s 127.0.0.1:$3/v1/models | grep -q id; do sleep 15; done; \
+scripts/stage2/mistral_replicas.sh:32:  [ \$live = 1 ] || break; sleep 120; done 2>&1 | tee -a logs/mistral_sync.log"
+scripts/stage2/fix_rerun_partnr_dialog.sh:22:    sleep 15
+scripts/stage2/fix_rerun_partnr_dialog.sh:34:    [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i $gpu)" -lt 2000 ] && break; sleep 5
+scripts/stage2/extend_partnr_dialog.sh:19:  tmux new -d -s "$1" "until curl -s 127.0.0.1:$4/v1/models | grep -q id; do sleep 15; done; \
+scripts/stage2/patch_llawco.py:292:    """P2F_SPEECH_ACTS = full | advice | evu (p2f.partnr.full_belief). Messages are shown unchanged; one summary block is
+scripts/stage2/patch_llawco.py:320:        from p2f.partnr.full_belief import VERSION, FullBelief
+scripts/stage2/patch_llawco.py:323:            print(f"[p2f] full_belief {{VERSION}} mode={{mode}}")
+scripts/stage2/patch_llawco.py:453:            ("            print(f\"[p2f] full_belief {VERSION} mode={mode}\")\n",
+scripts/stage2/patch_llawco.py:454:             "            import p2f.partnr.full_belief as _fb\n"
+scripts/stage2/patch_llawco.py:455:             "            print(f\"[p2f] full_belief {VERSION} mode={mode} file={_fb.__file__}\")\n", 1),
+scripts/stage2/patch_llawco.py:550:             "                self._p2f_full_state(_mode).observe_descr(self._p2f_descr(self.env_interface.world_graph, _u), self.step_id)\n"
+scripts/stage2/patch_llawco.py:652:       read one message 4 times (Qwen full_t_o, episode 370). Each batch of events now gets a serial number when it is
+scripts/stage2/robot_full_rep.sh:10:for i in $(seq 1 160); do curl -s "127.0.0.1:$PORT/v1/models" | grep -q '"id"' && break; sleep 15; done
+scripts/stage2/run_partnr_dialog.py:115:                                 for f in ("full_belief.py", "commitments.py", "adapter.py")},
+scripts/stage2/s0_smoke.sh:16:  for i in $(seq 1 160); do curl -s "127.0.0.1:$PORT/v1/models" | grep -q '"id"' && break; sleep 15; done
+scripts/stage2/ladder_partnr_dialog.sh:18:    sleep 15
+scripts/stage2/ladder_partnr_dialog.sh:30:    [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i $gpu)" -lt 2000 ] && break; sleep 5
+scripts/stage2/pilot.sh:19:  for i in $(seq 1 200); do curl -s "127.0.0.1:$PORT/v1/models" | grep -q '"id"' && break; sleep 15; done
+scripts/stage2/dev_v5.sh:23:    sleep 15
+scripts/stage2/dev_v5.sh:36:    [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i $gpu)" -lt 2000 ] && break; sleep 5
+scripts/stage2/robot_full.sh:9:while tmux has-session -t "$WAIT" 2>/dev/null; do sleep 60; done
+scripts/stage2/robot_full.sh:10:for i in $(seq 1 30); do [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i "$GPU")" -lt 2000 ] && break; sleep 10; done
+scripts/stage2/robot_full.sh:14:for i in $(seq 1 160); do curl -s "127.0.0.1:$PORT/v1/models" | grep -q '"id"' && break; sleep 15; done
+scripts/stage2/robot_full.sh:20:while [ ! -e stage2/results_full/GO ]; do sleep 60; done
+scripts/stage2/gemma_replica_chain.sh:6:while tmux has-session -t q_nat_gemma4_12b 2>/dev/null; do sleep 60; done
+scripts/stage2/gemma_replica_chain.sh:7:tmux kill-session -t vllm_tracker_nat 2>/dev/null; sleep 30
+scripts/stage2/gemma_replica_chain.sh:14:until curl -s 127.0.0.1:8031/v1/models | grep -q gemma; do sleep 15; done
+scripts/stage2/test_v5.sh:29:  sleep 15
+scripts/stage2/test_v5.sh:42:  [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -i "$GPU")" -lt 2000 ] && break; sleep 5
+
+exec
+/bin/zsh -lc 'git show 196eb31:src/p2f/partnr/commitments.py | nl -ba' in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+exec
+/bin/zsh -lc 'git show 196eb31:tests/test_roadmap_bugs.py | nl -ba' in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+exec
+/bin/zsh -lc 'git show 196eb31:src/p2f/partnr/full_belief.py | nl -ba' in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ succeeded in 1471ms:
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-zRk57WPB' (errno=Operation not permitted)
+2026-12-05 12:47:08.230 xcodebuild[69150:6365376]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-05 12:47:08.348 xcodebuild[69150:6365374] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-d6HovjA9' (errno=Operation not permitted)
+2026-12-05 12:47:08.774 xcodebuild[69155:6365403]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-05 12:47:08.894 xcodebuild[69155:6365401] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+     1	"""The full layer for PARTNR-Dialog: the robot counterpart of the simulator method (belief/update.py + summarize.py).
+     2	
+     3	Differences from the simplified v4 (adapter.py): several acts per message; plans and requests are cleared when the robot
+     4	SEES them done; a fresh summary replaces the last one at every decision (it is never appended to the growing prompt);
+     5	the advice does not say "ask", because talking ends early. Messages themselves are shown unchanged.
+     6	
+     7	Modes: full    typed acts + observation updates + advice        (the method)
+     8	       advice  same parser and observations, no act types + the same advice   (the key control)
+     9	       evu     LLawCo's stock prompt + Estimate-Verify-Update instructions
+    10	Python 3.9; only needs `openai` (through commitments.CommitmentTracker.parse).
+    11	"""
+    12	
+    13	from __future__ import annotations
+    14	
+    15	import json
+    16	import re
+    17	from dataclasses import dataclass, field
+    18	
+    19	try:
+    20	    from .adapter import PROTOCOL_FILLERS
+    21	    from .commitments import (PLACES, Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects, phrase_words,
+    22	                              place_matches, refers_to, split_objects)
+    23	except ImportError:  # pragma: no cover
+    24	    from adapter import PROTOCOL_FILLERS  # type: ignore
+    25	    from commitments import (PLACES, Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects,  # type: ignore
+    26	                             phrase_words, place_matches, refers_to, split_objects)
+    27	
+    28	VERSION = "full-9"  # full-2: acts that name no specific object are not listed (they can never be seen done)
+    29	# full-3 (roadmap Dec 3, section 2.1): instance ids kept; quantities; a search with a place needs the object there;
+    30	#   "unknown" is not labelled observed; only a correction or a newer plan/request replaces a plan (a guess does not);
+    31	#   a commitment once seen done stays done, and where the object is now is shown separately.
+    32	# full-4 (review 00): a target naming a furniture id needs that id; 'all' is not done while a matching object's place
+    33	#   is unknown; a search for N objects needs N found; plans/requests replace only plans of the same kind (a search plan
+    34	#   does not cancel a move plan); a timestamped memory of the robot's own sightings (kept when the map later says
+    35	#   'unknown'); negative evidence: a room the robot explored after a search request, without finding the object.
+    36	# full-5 (review 01): names match compounds and synonyms ('phone' ~ cellphone_0); all ids in a target must match; a
+    37	#   search for 'all' needs every match found; an older act arriving late never retracts a newer one; 'cup_1' and 'cup'
+    38	#   are the same object for replacement; completion needs a sighting that changed after the statement (a target that
+    39	#   already held is shown as such); remembered objects stay listed when the map drops them; "searched, not found" only
+    40	#   for the same room id and only if no match was seen there.
+    41	# full-6 (review 02): 'unknown in an unknown room' is unknown; a sighting's time is when its row last CHANGED; the map is
+    42	#   read at every message (observe_descr) so a row that existed before a plan cannot complete it; an older act arriving
+    43	#   after a newer one is retracted at once; oracle runs say "TRUE location (oracle)", not "OBSERVED by you"; each
+    44	#   ingested message is logged once ([p2f] ingest).
+    45	# full-7 (manual audit of the smoke test): a target is matched on its PLACE words only ("a different table in the living
+    46	#   room" -> table, living room); "different/another/new/other" targets need a matching place other than the one seen
+    47	#   when it was said; a target with no place words ("the rooms") counts as no stated place.
+    48	# full-8 (spot-check of the s4 smoke): a move is "done" only if the robot saw the object somewhere else (when it was
+    49	#   said, or held / elsewhere afterwards) and then at the target. First seen already at the target = "seen at the target,
+    50	#   never seen moved there" (it may have been there all along): not done, not pending; re-checked at every block.
+    51	RELATIVE = {"different", "another", "other", "new", "else"}
+    52	SYN = {"phone": {"cellphone", "smartphone"}, "cellphone": {"phone"}, "mug": {"cup"}, "cup": {"mug"}, "couch": {"sofa"},
+    53	       "sofa": {"couch"}, "tv": {"television"}, "television": {"tv"}, "car": {"vehicle"}, "vehicle": {"car"},
+    54	       "teddy": {"stuffed"}, "plush": {"stuffed"}, "laptop": {"computer"}, "computer": {"laptop"}}
+    55	_ID = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)*_\d+\b")
+    56	_COUNT = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "both": 2, "pair": 2}
+    57	_ALL = {"all", "every", "each"}
+    58	REPLACES = {"intention": {"intention", "request", "prediction"}, "request": {"intention", "request", "prediction"},
+    59	            "prediction": {"prediction"}, "report": {"report"}, "inference": {"inference"}}  # correction: everything
+    60	SAME_KIND = {"intention", "request", "prediction"}  # these replace an older act only if it has the same kind
+    61	
+    62	
+    63	def ids(phrase: str) -> set:
+    64	    """Simulator instance ids named in a phrase ('cushion_2'), lower case."""
+    65	    return set(_ID.findall(str(phrase).lower()))
+    66	
+    67	
+    68	def _word_ok(w: str, have: list) -> bool:
+    69	    return any(h == w or h in SYN.get(w, ()) or (len(w) >= 3 and h.endswith(w)) for h in have)
+    70	
+    71	
+    72	def name_matches(instance: str, phrase: str) -> bool:
+    73	    """refers_to, plus compounds ('phone' ~ cellphone_0, 'pot' ~ teapot_2) and a few synonyms ('mug' ~ cup_1)."""
+    74	    if refers_to(instance, phrase):
+    75	        return True
+    76	    have = [_sing(w) for w in _norm(instance).split() if not w.isdigit()]
+    77	    want = phrase_words(phrase)
+    78	    return bool(want and have) and (all(_word_ok(w, have) for w in want) or (len(want) == 1 and _word_ok(want[0], have[:1])))
+    79	
+    80	
+    81	def matches(instance: str, phrase: str) -> bool:
+    82	    """A phrase that names instance ids matches only those instances; otherwise by name."""
+    83	    named = ids(phrase)
+    84	    return instance.lower() in named if named else name_matches(instance, phrase)
+    85	
+    86	
+    87	def same_object(a: str, b: str) -> bool:
+    88	    """For replacement: the same ids; or one names ids and the other's words fit every id; or the same words."""
+    89	    ia, ib = ids(a), ids(b)
+    90	    if ia and ib:
+    91	        return ia == ib
+    92	    if ia or ib:
+    93	        named, other = (ia, b) if ia else (ib, a)
+    94	        return all(name_matches(i, other) for i in named)
+    95	    wa, wb = set(phrase_words(a)), set(phrase_words(b))
+    96	    return bool(wa) and wa == wb
+    97	
+    98	
+    99	def wanted(phrase: str):
+   100	    """How many matching objects the phrase asks for: the named ids, a number, 'all' (a plural or 'all': every
+   101	    matching object the robot has seen, at least one; speakers use plurals loosely), or 1."""
+   102	    if ids(phrase):
+   103	        return len(ids(phrase))
+   104	    words = str(phrase).lower().replace("_", " ").split()
+   105	    for w in words:
+   106	        if w.isdigit():
+   107	            return int(w)
+   108	        if w in _COUNT:
+   109	            return _COUNT[w]
+   110	    content = [w for w in words if w not in ("the", "a", "an") and w not in _ALL]
+   111	    if any(w in _ALL for w in words) or (content and _sing(content[-1]) != content[-1]):
+   112	        return "all"
+   113	    return 1
+   114	
+   115	
+   116	def known(where: str) -> bool:
+   117	    w = str(where).strip().lower()
+   118	    return bool(w) and w.split()[0] not in ("unknown", "none")
+   119	
+   120	
+   121	def place_words(location: str) -> str:
+   122	    """Keep only words that can name a place: furniture/room vocabulary, ids, and words of the observed place itself."""
+   123	    _P = PLACES
+   124	    keep = [w for w in str(location).lower().replace(",", " ").split()
+   125	            if _ID.fullmatch(w) or w.rstrip("s") in _P or w in _P or w.rstrip("s") in ("room", "area")]
+   126	    return " ".join(keep)
+   127	
+   128	
+   129	def has_place(location: str) -> bool:
+   130	    """A real place: an id, or a place word other than bare 'room(s)' / 'area(s)' ('the rooms' is no place)."""
+   131	    words = [w for w in phrase_words(_ID.sub(" ", place_words(location))) if w not in ("room", "area")]
+   132	    return bool(words) or bool(ids(location))
+   133	
+   134	
+   135	def place_ok(where: str, location: str) -> bool:
+   136	    """Like place_matches on the place words of the target; a target that names an id ('cabinet_2') needs that id."""
+   137	    location = place_words(location)
+   138	    if not has_place(location):
+   139	        return False
+   140	    named = ids(location)
+   141	    if not named:
+   142	        return place_matches(where, location)
+   143	    have = set(ids(where))
+   144	    rest = _ID.sub(" ", str(location).lower()).strip()
+   145	    return named <= have and (not phrase_words(rest) or place_matches(where, rest))
+   146	MODES = ("full", "advice", "evu", "state")  # state: diagnostic oracle (Stage 2), true locations only
+   147	EVU = ("Before choosing the next action, reason in your Thought in three stages. ESTIMATE: what do you expect the current "
+   148	       "state of the task objects to be? VERIFY: check each expectation against your own observations; which are supported "
+   149	       "only by messages, and which did you see? UPDATE: state your revised beliefs, then choose the action.")
+   150	ADVICE = ("a plan may be delayed or never happen. Do not wait idly for it: if it is still pending once your own work is done, "
+   151	          "go and check, or do it yourself.")
+   152	ADVICE_ONLY = ("Guidance: a partner's statement may describe something already done, something it plans or predicts, something "
+   153	               "it asks you to do, a guess, or a correction; a plan or prediction is NOT a fact. Such " + ADVICE +
+   154	               " Anything you have not observed yourself is worth checking before you call Done.")
+   155	
+   156	
+   157	@dataclass
+   158	class FullBelief(CommitmentTracker):
+   159	    mode: str = "full"
+   160	    messages: list = field(default_factory=list)  # (step, source, text, objects)
+   161	    memory: dict = field(default_factory=dict)  # object -> {"where", "first", "last"}: the robot's own sightings
+   162	    explored: dict = field(default_factory=dict)  # room -> last step the robot explored it (own successful Explore)
+   163	    step: int = 0
+   164	    oracle: bool = False  # Stage 2: the object list given to summary() is the TRUE world graph (diagnostic only)
+   165	
+   166	    def note_explored(self, room: str, step: int) -> None:
+   167	        """Negative evidence: the robot explored this room at this step (whatever it did not see there is not there,
+   168	        as far as it can tell)."""
+   169	        self.explored[str(room)] = int(step)
+   170	
+   171	    def view(self, objs: dict) -> dict:
+   172	        """The current map, plus remembered objects the map no longer lists (shown as unknown now)."""
+   173	        v = dict(objs)
+   174	        for n in self.memory:
+   175	            v.setdefault(n, "unknown")
+   176	        return v
+   177	
+   178	    def observe(self, objs: dict, step: int) -> None:
+   179	        """Keep a timestamped memory of the robot's own sightings; a later 'unknown' does not erase the last one."""
+   180	        for n, w in objs.items():
+   181	            m = self.memory.setdefault(n, {"where": "", "first": None, "last": None, "hist": []})
+   182	            if known(w) and w != m["where"]:  # a sighting is dated by when its map row last CHANGED
+   183	                m["where"], m["first"], m["last"] = w, step, step
+   184	                m.setdefault("hist", []).append((step, w))  # full-8: every change, to tell 'moved there' from 'was there'
+   185	
+   186	    def observe_descr(self, objects_descr: str, step: int) -> None:
+   187	        """Read the robot's map at message time, so commitments know what was already true when they were made."""
+   188	        self.observe(parse_objects(objects_descr), int(step))
+   189	
+   190	    def add(self, step, source, text, acts):
+   191	        """A newer statement by the same speaker about the same object replaces an older one only if it is a
+   192	        correction, or a plan/request replacing a plan/request/prediction, or the same kind of claim (REPLACES): a
+   193	        guess does not cancel a plan. Acts of one message never replace each other. A correction is kept as an
+   194	        unverified claim."""
+   195	        new = []
+   196	        for a in acts:
+   197	            kind, act = str(a.get("kind", "move")), a["act_type"]
+   198	            for obj in split_objects(a.get("object", "none")):
+   199	                key = ids(obj) or set(phrase_words(obj))
+   200	                for e in self.ledger:
+   201	                    if e.source == source and e.status == "active" and key and same_object(e.object, obj) \
+   202	                            and (e.step, e.text) != (step, text) and e.step <= step \
+   203	                            and (act == "correction" or (e.act in REPLACES.get(act, ()) and
+   204	                                                         (act not in SAME_KIND or e.kind == kind))):
+   205	                        e.status = "retracted"
+   206	                c = Commitment(step, source, text, a["act_type"], obj, str(a.get("location", "none")),
+   207	                               kind=kind if kind in ("move", "search", "other") else "other",
+   208	                               before={n: m["where"] for n, m in self.memory.items() if m["where"] and matches(n, obj)})
+   209	                if any(e.source == source and e.status == "active" and e.step > step and same_object(e.object, obj) and
+   210	                       (e.act == "correction" or (act in REPLACES.get(e.act, ()) and
+   211	                                                  (e.act not in SAME_KIND or e.kind == c.kind))) for e in self.ledger):
+   212	                    c.status = "retracted"  # an older act that arrived late: the newer one already replaced it
+   213	                if not any((o.act, o.kind, set(phrase_words(o.object)), o.location) ==
+   214	                           (c.act, c.kind, key, c.location) for o in new):
+   215	                    self.ledger.append(c)
+   216	                    new.append(c)
+   217	        return new
+   218	
+   219	    def ingest(self, events) -> str:
+   220	        """Take new messages; return LLawCo's own rendering, unchanged."""
+   221	        lines = []
+   222	        for ev in events:
+   223	            step, src, text = int(ev["step"]), str(ev["source"]), str(ev["content"])
+   224	            lines.append(f"Step {ev['step']}, {src}:\"\"{text}\"\"")
+   225	            if self.mode in ("evu", "state") or text.strip().strip('"').lower().rstrip(".") in PROTOCOL_FILLERS:
+   226	                continue
+   227	            print(f"[p2f] ingest step={step} src={src} text={text[:60]!r}", flush=True)
+   228	            new = self.add(step, src, text, self.parse(src, text))
+   229	            print("[p2f] acts " + json.dumps([[c.act, c.kind, c.object, c.location, c.status] for c in new]), flush=True)
+   230	            self.messages.append((step, src, text, [c.object for c in new]))
+   231	        return "\n".join(lines) if lines else "Empty."
+   232	
+   233	    # ------------------------------------------------------------------ observation
+   234	    @staticmethod
+   235	    def observed_done(c: Commitment, objs: dict) -> bool:
+   236	        """The robot's own map shows it now. A move with a stated place needs the asked-for number of matching
+   237	        objects there ('all' or a plural: every matching object, none at an unknown place); a search needs that
+   238	        many matches seen (in the stated place, if any). Without a stated place a move cannot be confirmed."""
+   239	        match = [w for n, w in objs.items() if matches(n, c.object)]
+   240	        seen = [w for w in match if known(w)]
+   241	        placed = has_place(c.location)
+   242	        n = wanted(c.object)
+   243	        rel = bool(RELATIVE & set(str(c.location).lower().split()))
+   244	        if rel:  # "a different table": a matching place other than where it was when said
+   245	            seen_now = {nm: w for nm, w in objs.items() if matches(nm, c.object) and known(w)}
+   246	            ok = [nm for nm, w in seen_now.items() if place_ok(w, c.location) and c.before.get(nm) not in (None, w)]
+   247	            return (len(ok) == len(match) and len(ok) >= 1) if n == "all" else len(ok) >= n
+   248	        if c.kind == "search":
+   249	            found = [w for w in seen if place_ok(w, c.location)] if placed else seen
+   250	            return (len(found) == len(match) and len(found) >= 1) if n == "all" else len(found) >= n
+   251	        if not placed:
+   252	            return False
+   253	        at = [w for w in seen if place_ok(w, c.location)]
+   254	        return (len(at) == len(match) and len(at) >= 1) if n == "all" else len(at) >= n
+   255	
+   256	    def _moved(self, c: Commitment, n: str) -> bool:
+   257	        """full-9: n was seen OFF the target (anything that does not satisfy c's place, held included) when c was said or
+   258	        afterwards. A second place that also satisfies the target (another table, for 'a table') is not a move."""
+   259	        b = c.before.get(n)
+   260	        hist = self.memory.get(n, {}).get("hist", [])
+   261	        return bool(b and known(b) and not place_ok(b, c.location)) or \
+   262	            any(s >= c.step and not place_ok(h, c.location) for s, h in hist)
+   263	
+   264	    def _mask_unmoved(self, c: Commitment, objs: dict) -> dict:
+   265	        """The map with every matching object that is at c's target but was never seen elsewhere since c was said
+   266	        (not where c.before had it, never held or elsewhere afterwards) turned to 'unknown'."""
+   267	        out = dict(objs)
+   268	        for n, w in objs.items():
+   269	            if not (matches(n, c.object) and known(w) and place_ok(w, c.location)):
+   270	                continue
+   271	            if not self._moved(c, n):
+   272	                out[n] = "unknown"
+   273	        return out
+   274	
+   275	    def searched_not_found(self, c: Commitment) -> int | None:
+   276	        """Step at which the robot explored the searched room after the request without finding the object."""
+   277	        if c.kind != "search" or not has_place(c.location):
+   278	            return None
+   279	        if any(m["where"] and place_ok(m["where"], c.location) for n, m in self.memory.items() if matches(n, c.object)):
+   280	            return None  # something matching was seen there: not a negative result
+   281	        for room, s in self.explored.items():
+   282	            if s >= c.step and place_ok(room, c.location):
+   283	                return s
+   284	        return None
+   285	
+   286	    @staticmethod
+   287	    def _what(c: Commitment) -> str:
+   288	        loc = "" if c.location.lower() in ("", "none") else c.location
+   289	        return f"look for {c.object}" + (f" in {loc}" if loc else "") if c.kind == "search" else \
+   290	            c.object + (f" -> {loc}" if loc else "")
+   291	
+   292	    def summary(self, objects_descr: str, step: int | None = None) -> str:
+   293	        """The block shown at one decision. Empty until the partner has said something about an object."""
+   294	        if step is not None:
+   295	            self.step = int(step)
+   296	        objs = parse_objects(objects_descr)
+   297	        self.observe(objs, self.step)
+   298	        objs = self.view(objs)
+   299	        if self.mode == "evu":
+   300	            return EVU
+   301	        if self.mode == "state":  # Stage 2 oracle ladder: the caller passes the TRUE object list; no messages, labels, advice
+   302	            return "Where every object is right now (true state, for diagnosis):\n" + \
+   303	                "\n".join(f"- {n}: {w}" for n, w in sorted(objs.items()) if n not in self.memory or known(w)) if objs else ""
+   304	        if not self.ledger and not self.messages:
+   305	            return ""
+   306	        places = {w for where in objs.values() for w in _norm(where.split("held by")[0]).split()} - \
+   307	                 {w for n in objs for w in _norm(n).split()}
+   308	        active = [c for c in self.ledger if c.status == "active"]
+   309	        named = [c for c in active if groundable(c.object, places)]
+   310	        lines = ["Memory of your own observations (they may be out of date):"]
+   311	        shown = {n: w for n, w in objs.items() if any(matches(n, c.object) for c in named)}
+   312	        def mem(n, w):
+   313	            m = self.memory.get(n, {})
+   314	            if known(w):
+   315	                if self.oracle:
+   316	                    return f"- {n}: {w}, TRUE location (oracle)"
+   317	                return f"- {n}: {w}, OBSERVED by you" + (f" (seen at step {m['first']})" if m.get("first") is not None else "")
+   318	            if m.get("where"):
+   319	                return f"- {n}: last seen by you at {m['where']} (step {m['first']}); where it is now is unknown"
+   320	            return f"- {n}: location unknown (not observed)"
+   321	        lines += [mem(n, w) for n, w in sorted(shown.items())] or ["- none of the objects in the messages"]
+   322	        if self.mode == "advice":
+   323	            lines.append("Partner statements:")
+   324	            lines += [f"- step {s}: \"{t.strip()}\"" for s, _, t, _ in self.messages[-6:]] or ["- none"]
+   325	            return "\n".join(lines + [ADVICE_ONLY])
+   326	        active = named  # like the simulator, only specific objects are tracked; 'none', rooms and 'items' are not
+   327	        for c in active:  # once seen done, a commitment stays done (the object may move later: shown above),
+   328	            if c.seen_done and wanted(c.object) != "all":  # except 'all': a newly found match elsewhere reopens it
+   329	                continue
+   330	            c.already = c.unmoved = False  # full-9: recomputed at every block (an object can leave and come back)
+   331	            if not self.observed_done(c, objs):
+   332	                c.seen_done = False
+   333	                continue
+   334	            if c.kind == "move" and not (RELATIVE & set(str(c.location).lower().split())):
+   335	                if self.observed_done(c, self._mask_unmoved(c, objs)):
+   336	                    c.seen_done = True  # enough matching objects seen OFF the target first, and now on it
+   337	                else:
+   338	                    at = [n for n, w in objs.items() if matches(n, c.object) and known(w) and place_ok(w, c.location)]
+   339	                    if at and all(c.before.get(n) and place_ok(c.before[n], c.location) for n in at):
+   340	                        c.already = True  # every one was already there when it was said; none seen to leave
+   341	                    else:
+   342	                        c.unmoved = True  # at the target, but not (all) seen moved there since it was said
+   343	            else:
+   344	                now = {n: w for n, w in objs.items() if matches(n, c.object) and known(w)}
+   345	                if c.before and all(c.before.get(n) == w for n, w in now.items()):
+   346	                    c.already = True  # nothing changed since it was said: the target already held
+   347	                else:
+   348	                    c.seen_done = True
+   349	        done = {id(c): c.seen_done for c in active}
+   350	
+   351	        searched = {id(c): self.searched_not_found(c) for c in active if not done[id(c)]}
+   352	        searched = {k: v for k, v in searched.items() if v is not None}
+   353	
+   354	        def pick(*acts):
+   355	            return [c for c in active if c.act in acts and not done[id(c)] and id(c) not in searched and not c.already
+   356	                    and not c.unmoved]
+   357	        seen_done = [c for c in active if done[id(c)]]
+   358	        if seen_done:
+   359	            lines.append("Already done (you saw it): " + "; ".join(self._what(c) for c in seen_done))
+   360	        al = [c for c in active if c.already and not c.seen_done]
+   361	        if al:
+   362	            lines.append("Already true when it was said (not evidence that anyone acted): " + "; ".join(self._what(c) for c in al))
+   363	        um = [c for c in active if c.unmoved and not c.seen_done and not c.already]
+   364	        if um:
+   365	            lines.append("Seen at the target, but never seen moved there (it may have been there all along; not evidence "
+   366	                         "that anyone acted): " + "; ".join(self._what(c) for c in um))
+   367	        nf = [c for c in active if id(c) in searched]
+   368	        if nf:
+   369	            lines.append("Searched, not found (you explored there after it was said): " +
+   370	                         "; ".join(f"{self._what(c)} (step {searched[id(c)]})" for c in nf))
+   371	        plans = pick("intention", "prediction")
+   372	        lines.append("Partner plans NOT yet seen done (these are plans, not facts): " +
+   373	                     ("; ".join(self._what(c) for c in plans) or "none"))
+   374	        if plans:
+   375	            lines.append("  (" + ADVICE[0].upper() + ADVICE[1:] + ")")
+   376	        lines.append("Requests to you, not seen done: " + ("; ".join(self._what(c) for c in pick("request")) or "none"))
+   377	        claims = pick("report", "inference", "correction")
+   378	        if claims:
+   379	            lines.append("Partner claims you have not seen yourself (worth checking before you call Done): " +
+   380	                         "; ".join(f"{self._what(c)} ({'guess' if c.act == 'inference' else c.act})" for c in claims))
+   381	        return "Belief state (your best estimate; partner plans are NOT facts)\n" + "\n".join(lines)
+
+ succeeded in 1471ms:
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-2oo9UQGl' (errno=Operation not permitted)
+2026-12-05 12:47:08.230 xcodebuild[69151:6365375]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-05 12:47:08.348 xcodebuild[69151:6365373] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-In7wpOj5' (errno=Operation not permitted)
+2026-12-05 12:47:08.775 xcodebuild[69156:6365402]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-05 12:47:08.894 xcodebuild[69156:6365399] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+     1	"""Regression tests for the six FullBelief bugs reported in the Dec 3 research roadmap (section 2.1).
+     2	
+     3	Each test is written so that it FAILED on the Dec 3 code (FullBelief VERSION full-2) and passes after the fix.
+     4	"""
+     5	from p2f.partnr.full_belief import FullBelief
+     6	
+     7	
+     8	def a(act, obj, loc="none", kind="move"):
+     9	    return {"act_type": act, "kind": kind, "object": obj, "location": loc}
+    10	
+    11	
+    12	def tracker(acts, text="x", step=2):
+    13	    t = FullBelief(mode="full")
+    14	    t.parse = lambda s, x: acts
+    15	    t.ingest([{"step": step, "source": "task giver", "content": text}])
+    16	    return t
+    17	
+    18	
+    19	def say(t, acts, text, step):
+    20	    t.parse = lambda s, x: acts
+    21	    t.ingest([{"step": step, "source": "task giver", "content": text}])
+    22	
+    23	
+    24	def done_line(s):
+    25	    return next((l for l in s.splitlines() if l.startswith("Already done")), "")
+    26	
+    27	
+    28	def test_bug1_quantity_both_needs_two_objects_at_target():
+    29	    t = tracker([a("intention", "both cushions", "bedroom")])
+    30	    t.summary("cushion_0: held by your partner\ncushion_1: couch_2 in living_room_1", step=3)  # full-8: seen elsewhere first
+    31	    s = t.summary("cushion_0: bed_1 in bedroom_1\ncushion_1: couch_2 in living_room_1", step=4)
+    32	    assert "cushion" not in done_line(s)
+    33	    assert "both cushions -> bedroom" in s
+    34	    s = t.summary("cushion_0: bed_1 in bedroom_1\ncushion_1: chair_3 in bedroom_1", step=5)
+    35	    assert "both cushions -> bedroom" in done_line(s)
+    36	
+    37	
+    38	def test_bug1_plural_without_number_needs_every_seen_match():
+    39	    t = tracker([a("intention", "the cushions", "bedroom")])
+    40	    assert "cushion" not in done_line(t.summary("cushion_0: bed_1 in bedroom_1\ncushion_1: couch_2 in living_room_1"))
+    41	
+    42	
+    43	def test_bug2_instance_id_is_kept():
+    44	    t = tracker([a("intention", "cushion_2", "cabinet")])
+    45	    s = t.summary("cushion_1: cabinet_3 in kitchen_1\ncushion_2: chair_4 in living_room_1", step=3)
+    46	    assert "cushion" not in done_line(s)
+    47	    assert "cushion_2: chair_4 in living_room_1, OBSERVED" in s and "cushion_1:" not in s
+    48	    assert "cushion_2 -> cabinet" in done_line(t.summary("cushion_2: cabinet_3 in kitchen_1", step=4))
+    49	
+    50	
+    51	def test_bug3_search_with_a_place_needs_the_object_there():
+    52	    t = tracker([a("request", "bees", "kitchen", "search")])
+    53	    assert "bees" not in done_line(t.summary("toy_bee_1: table_10 in living_room_1"))
+    54	    assert "look for bees in kitchen" in done_line(t.summary("toy_bee_1: counter_3 in kitchen_1"))
+    55	
+    56	
+    57	def test_bug3_search_without_a_place_is_done_when_found_anywhere():
+    58	    t = tracker([a("request", "bees", "none", "search")])
+    59	    assert "look for bees" in done_line(t.summary("toy_bee_1: table_10 in living_room_1"))
+    60	
+    61	
+    62	def test_bug4_unknown_is_not_labelled_observed():
+    63	    t = tracker([a("intention", "cup", "table")])
+    64	    s = t.summary("cup_1: unknown")
+    65	    assert "OBSERVED" not in [l for l in s.splitlines() if "cup_1" in l][0]
+    66	
+    67	
+    68	def test_bug5_a_guess_does_not_cancel_a_plan():
+    69	    t = tracker([a("intention", "cup", "table")], "I'll move the cup to the table.")
+    70	    say(t, [a("inference", "cup", "counter")], "I might have seen the cup on the counter.", 4)
+    71	    assert [c.status for c in t.ledger if c.act == "intention"] == ["active"]
+    72	    s = t.summary("cup_1: unknown")
+    73	    assert "cup -> table" in s and "counter" in s
+    74	
+    75	
+    76	def test_bug5_a_correction_or_new_plan_still_replaces():
+    77	    t = tracker([a("intention", "cup", "table")], "I'll move the cup to the table.")
+    78	    say(t, [a("correction", "cup", "shelf")], "Sorry, I meant the shelf.", 4)
+    79	    s = t.summary("cup_1: unknown")
+    80	    assert "cup -> shelf" in s and "cup -> table" not in s
+    81	    t = tracker([a("intention", "cup", "table")], "I'll move the cup to the table.")
+    82	    say(t, [a("request", "cup", "table")], "Actually, could you move the cup?", 4)
+    83	    s = t.summary("cup_1: unknown")
+    84	    assert "Requests to you, not seen done: cup -> table" in s and "plans, not facts): none" in s
+    85	
+    86	
+    87	def test_bug6_completion_seen_once_stays_done_and_location_is_separate():
+    88	    t = tracker([a("intention", "cup", "table")])
+    89	    t.summary("cup_1: counter_2 in kitchen_1", step=3)  # full-8: a move is done only after the cup was seen elsewhere
+    90	    assert "cup -> table" in done_line(t.summary("cup_1: table_5 in dining_room_1", step=4))
+    91	    s = t.summary("cup_1: held by your partner", step=5)
+    92	    assert "cup -> table" in done_line(s)
+    93	    assert "plans, not facts): none" in s
+    94	    assert "cup_1: held by your partner" in s  # where it is now is shown separately from the completed plan
+    95	
+    96	
+    97	# ------------------------------------------------------------ review 00 (GPT 6.2 Sol) cases, full-4
+    98	def test_all_is_not_done_while_a_match_is_at_an_unknown_place():
+    99	    t = tracker([a("intention", "all cups", "table")])
+   100	    assert "cups" not in done_line(t.summary("cup_1: table_5 in dining_room_1\ncup_2: unknown"))
+   101	
+   102	
+   103	def test_search_for_two_needs_two_found():
+   104	    t = tracker([a("request", "both cups", "none", "search")])
+   105	    assert "cups" not in done_line(t.summary("cup_1: table_5 in dining_room_1"))
+   106	    assert "both cups" in done_line(t.summary("cup_1: table_5 in dining_room_1\ncup_2: shelf_2 in kitchen_1"))
+   107	
+   108	
+   109	def test_furniture_id_in_target_must_match_exactly():
+   110	    t = tracker([a("intention", "cushion", "cabinet_2")])
+   111	    assert "cushion" not in done_line(t.summary("cushion_0: cabinet_1 in kitchen_1", step=3))
+   112	    assert "cushion -> cabinet_2" in done_line(t.summary("cushion_0: cabinet_2 in kitchen_1", step=4))
+   113	
+   114	
+   115	def test_search_plan_does_not_cancel_move_plan_but_handoff_does():
+   116	    t = tracker([a("intention", "cup", "table")], "I'll move the cup to the table.")
+   117	    say(t, [a("intention", "cup", "kitchen", "search")], "I'll look for the cup in the kitchen.", 4)
+   118	    s = t.summary("cup_1: unknown")
+   119	    assert "cup -> table" in s and "look for cup in kitchen" in s
+   120	    say(t, [a("request", "cup", "table")], "Could you move the cup to the table instead?", 6)
+   121	    s = t.summary("cup_1: unknown")
+   122	    assert "Requests to you, not seen done: cup -> table" in s and "plans, not facts): look for cup in kitchen" in s
+   123	
+   124	
+   125	def test_memory_keeps_last_sighting_with_time():
+   126	    t = tracker([a("intention", "cup", "table")])
+   127	    t.summary("cup_1: counter_2 in kitchen_1", step=100)
+   128	    s = t.summary("cup_1: unknown", step=300)
+   129	    assert "cup_1: last seen by you at counter_2 in kitchen_1 (step 100)" in s
+   130	
+   131	
+   132	def test_negative_evidence_search_explored_without_finding():
+   133	    t = tracker([a("request", "bees", "kitchen", "search")], step=2)
+   134	    t.note_explored("kitchen_1", 50)
+   135	    s = t.summary("toy_bee_1: table_10 in living_room_1", step=60)
+   136	    assert "Searched, not found" in s and "look for bees in kitchen (step 50)" in s and "not seen done: none" in s
+   137	    t2 = tracker([a("request", "bees", "kitchen", "search")], step=80)
+   138	    t2.note_explored("kitchen_1", 50)  # explored BEFORE the request: not evidence about it
+   139	    assert "Searched, not found" not in t2.summary("toy_bee_1: table_10 in living_room_1", step=90)
+   140	
+   141	
+   142	# ------------------------------------------------------------ review 01 (GPT 6.2 Sol) cases, full-5
+   143	def test_phone_matches_cellphone_and_mug_matches_cup():
+   144	    t = tracker([a("request", "phone", "living room", "search")])
+   145	    assert "look for phone in living room" in done_line(t.summary("cellphone_0: table_15 in living_room_1"))
+   146	    t = tracker([a("intention", "mug", "table")])
+   147	    t.summary("cup_3: held by your partner", step=3)
+   148	    assert "mug -> table" in done_line(t.summary("cup_3: table_5 in dining_room_1", step=4))
+   149	
+   150	
+   151	def test_search_for_all_needs_every_match_found():
+   152	    t = tracker([a("request", "all cups", "none", "search")])
+   153	    assert "cups" not in done_line(t.summary("cup_1: table_5 in dining_room_1\ncup_2: unknown"))
+   154	
+   155	
+   156	def test_every_id_in_target_must_match():
+   157	    t = tracker([a("intention", "cushion", "cabinet_2 in kitchen_9")])
+   158	    assert "cushion" not in done_line(t.summary("cushion_0: cabinet_2 in kitchen_1"))
+   159	
+   160	
+   161	def test_late_older_act_does_not_retract_newer_and_ids_match_names():
+   162	    t = tracker([a("request", "cup", "table")], "Could you move the cup?", step=6)
+   163	    say(t, [a("intention", "cup", "table")], "I'll move the cup.", 4)  # older message arriving late
+   164	    assert [c.status for c in t.ledger if c.act == "request"] == ["active"]
+   165	    t = tracker([a("intention", "cup", "table")], "I'll move the cup to the table.")
+   166	    say(t, [a("correction", "cup_1", "shelf")], "Sorry, cup_1 goes to the shelf.", 4)
+   167	    assert [c.status for c in t.ledger if c.act == "intention"] == ["retracted"]
+   168	
+   169	
+   170	def test_target_already_true_when_said_is_not_completion():
+   171	    t = FullBelief(mode="full")
+   172	    t.summary("cup_1: table_5 in dining_room_1", step=1)  # seen on the table before anything was said
+   173	    t.parse = lambda s, x: [a("intention", "cup", "table")]
+   174	    t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the cup to the table."}])
+   175	    s = t.summary("cup_1: table_5 in dining_room_1", step=3)
+   176	    assert "cup" not in done_line(s) and "Already true when it was said" in s
+   177	
+   178	
+   179	def test_remembered_object_stays_listed_when_map_drops_it():
+   180	    t = tracker([a("intention", "cup", "table")])
+   181	    t.summary("cup_1: counter_2 in kitchen_1", step=10)
+   182	    assert "cup_1: last seen by you at counter_2 in kitchen_1 (step 10)" in t.summary("No objects found yet", step=20)
+   183	
+   184	
+   185	def test_negative_evidence_needs_same_room_id_and_no_sighting_there():
+   186	    t = tracker([a("request", "bees", "kitchen_2", "search")])
+   187	    t.note_explored("kitchen_1", 50)
+   188	    assert "Searched, not found" not in t.summary("toy_bee_1: table_10 in living_room_1", step=60)
+   189	    t = tracker([a("request", "both cups", "kitchen", "search")])
+   190	    t.note_explored("kitchen_1", 50)
+   191	    assert "Searched, not found" not in t.summary("cup_1: counter_3 in kitchen_1", step=60)
+   192	
+   193	
+   194	def test_null_act_from_parser_is_dropped():
+   195	    t = FullBelief(mode="full")
+   196	
+   197	    class R:  # a fake OpenAI response with {"acts": [null]}
+   198	        class C:
+   199	            finish_reason = "stop"
+   200	            class message:  # noqa: N801
+   201	                content = '{"acts": [null]}'
+   202	        choices = [C]
+   203	
+   204	    class L:
+   205	        class chat:  # noqa: N801
+   206	            class completions:  # noqa: N801
+   207	                @staticmethod
+   208	                def create(**k):
+   209	                    return R
+   210	    t._client = L
+   211	    assert t.parse("task giver", "hello") == []
+   212	
+   213	
+   214	def test_state_oracle_mode_shows_true_locations_only():
+   215	    t = FullBelief(mode="state")
+   216	    t.parse = lambda s, x: (_ for _ in ()).throw(AssertionError("state mode must not parse"))
+   217	    out = t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the cup."}])
+   218	    assert out == 'Step 2, task giver:""I\'ll move the cup.""' and not t.ledger
+   219	    s = t.summary("cup_1: table_5 in dining_room_1\nbox_2: shelf_1 in kitchen_1", step=3)
+   220	    assert "true state" in s and "cup_1: table_5 in dining_room_1" in s and "plan" not in s.lower()
+   221	
+   222	
+   223	# ------------------------------------------------------------ review 02 cases, full-6
+   224	def test_unknown_in_unknown_room_is_not_observed():
+   225	    t = tracker([a("request", "cup", "none", "search")])
+   226	    s = t.summary("cup_1: unknown in an unknown room")
+   227	    assert "OBSERVED" not in s and "look for cup" not in done_line(s)
+   228	
+   229	
+   230	def test_unchanged_row_keeps_its_first_time():
+   231	    t = tracker([a("intention", "cup", "table")])
+   232	    t.summary("cup_1: counter_2 in kitchen_1", step=100)
+   233	    t.summary("cup_1: counter_2 in kitchen_1", step=200)
+   234	    assert "(seen at step 100)" in t.summary("cup_1: counter_2 in kitchen_1", step=300)
+   235	
+   236	
+   237	def test_row_read_at_message_time_blocks_stale_completion():
+   238	    t = FullBelief(mode="full")
+   239	    t.observe_descr("cup_1: table_5 in dining_room_1", 1)  # the map already had it there when the plan was said
+   240	    t.parse = lambda s, x: [a("intention", "cup", "table")]
+   241	    t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the cup to the table."}])
+   242	    s = t.summary("cup_1: table_5 in dining_room_1", step=50)
+   243	    assert "cup" not in done_line(s) and "Already true when it was said" in s
+   244	
+   245	
+   246	def test_late_older_act_is_retracted_on_arrival():
+   247	    t = tracker([a("request", "cup", "table")], "Could you move the cup?", step=6)
+   248	    say(t, [a("intention", "cup", "table")], "I'll move the cup.", 4)
+   249	    assert [(c.act, c.status) for c in t.ledger] == [("request", "active"), ("intention", "retracted")]
+   250	
+   251	
+   252	def test_oracle_label():
+   253	    t = tracker([a("intention", "cup", "table")])
+   254	    t.oracle = True
+   255	    assert "TRUE location (oracle)" in t.summary("cup_1: counter_2 in kitchen_1") and "OBSERVED" not in t.summary("cup_1: counter_2 in kitchen_1")
+   256	
+   257	
+   258	# ------------------------------------------------------------ manual audit of the smoke test, full-7
+   259	def test_target_matched_on_place_words_only():
+   260	    t = tracker([a("intention", "the vase", "the table in the bedroom please")])
+   261	    t.summary("vase_0: shelf_2 in hallway_1", step=3)
+   262	    assert "vase" in done_line(t.summary("vase_0: table_54 in bedroom_1", step=4))
+   263	
+   264	
+   265	def test_different_table_needs_a_new_place():
+   266	    t = FullBelief(mode="full")
+   267	    t.observe_descr("vase_0: table_38 in living_room_1", 1)
+   268	    t.parse = lambda s, x: [a("intention", "the vase", "a different table in the living room")]
+   269	    t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the vase to a different table."}])
+   270	    assert "vase" not in done_line(t.summary("vase_0: table_38 in living_room_1", step=10))
+   271	    assert "vase" in done_line(t.summary("vase_0: table_39 in living_room_1", step=20))
+   272	
+   273	
+   274	def test_target_without_place_words_is_no_place():
+   275	    t = tracker([a("intention", "the vase", "the rooms", "search")])
+   276	    assert "look for the vase" in done_line(t.summary("vase_0: table_54 in bedroom_1"))
+   277	
+   278	
+   279	def test_relative_all_blocks_on_unknown_match():
+   280	    t = FullBelief(mode="full")
+   281	    t.observe_descr("cup_1: table_38 in living_room_1\ncup_2: table_38 in living_room_1", 1)
+   282	    t.parse = lambda s, x: [a("intention", "all cups", "a different table in the living room")]
+   283	    t.ingest([{"step": 2, "source": "task giver", "content": "I'll move all cups to a different table."}])
+   284	    assert "cups" not in done_line(t.summary("cup_1: table_39 in living_room_1\ncup_2: unknown", step=9))
+   285	
+   286	
+   287	# ------------------------------------------------------------ full-8 (spot-check of the s4 smoke, Dec 4)
+   288	def test_first_seen_already_at_target_is_not_done():
+   289	    """Qwen full_t, episode 370: the partner said it would move the vase to the living room table; the robot first saw
+   290	    the vase on that table (where it had been all along) and the block said 'Already done'. Not evidence of a move."""
+   291	    t = tracker([a("intention", "vase", "living room table")])
+   292	    s = t.summary("vase_0: table_38 in living_room_1", step=3)
+   293	    assert "vase" not in done_line(s)
+   294	    assert "never seen moved there" in s and "vase -> living room table" in s
+   295	    assert "plans, not facts): none" in s  # not listed as pending either: the target holds, nobody is known to have acted
+   296	
+   297	
+   298	def test_seen_elsewhere_then_at_target_is_done():
+   299	    t = tracker([a("intention", "vase", "living room table")])
+   300	    t.summary("vase_0: table_38 in living_room_1", step=3)
+   301	    t.summary("vase_0: held by your partner", step=4)
+   302	    s = t.summary("vase_0: table_38 in living_room_1", step=5)
+   303	    assert "vase -> living room table" in done_line(s) and "never seen moved" not in s
+   304	
+   305	
+   306	def test_known_elsewhere_when_said_then_at_target_is_done():
+   307	    t = FullBelief(mode="full")
+   308	    t.observe_descr("vase_0: shelf_2 in hallway_1", 1)
+   309	    t.parse = lambda s_, x: [a("intention", "vase", "living room table")]
+   310	    t.ingest([{"step": 2, "source": "task giver", "content": "I'll move the vase."}])
+   311	    assert "vase -> living room table" in done_line(t.summary("vase_0: table_38 in living_room_1", step=3))
+   312	
+   313	
+   314	# ------------------------------------------------------------ full-9 (review 05, GPT 6.2 Sol)
+   315	def _said_with(where: str, obj: str, loc: str):
+   316	    t = FullBelief(mode="full")
+   317	    t.observe_descr(where, 1)
+   318	    t.parse = lambda s_, x: [a("intention", obj, loc)]
+   319	    t.ingest([{"step": 2, "source": "task giver", "content": "I'll do it."}])
+   320	    return t
+   321	
+   322	
+   323	def test_already_there_then_leaves_is_pending_then_returns_is_done():
+   324	    t = _said_with("vase_0: table_38 in living_room_1", "vase", "living room table")
+   325	    s = t.summary("vase_0: table_38 in living_room_1", step=3)
+   326	    assert "Already true when it was said" in s and "vase" not in done_line(s)
+   327	    s = t.summary("vase_0: held by your partner", step=4)
+   328	    assert "vase -> living room table" in s.split("plans, not facts):")[1].split("\n")[0]  # away: pending again
+   329	    s = t.summary("vase_0: table_38 in living_room_1", step=5)  # back on the very same row it had when said
+   330	    assert "vase -> living room table" in done_line(s)
+   331	
+   332	
+   333	def test_switch_between_two_matching_targets_is_not_a_move():
+   334	    t = _said_with("cup_1: table_5 in dining_room_1", "cup", "table")
+   335	    s = t.summary("cup_1: table_9 in living_room_1", step=3)
+   336	    assert "cup" not in done_line(s)
+   337	
+   338	
+   339	def test_both_one_already_there_one_moved_is_not_done():
+   340	    t = _said_with("cup_1: table_5 in dining_room_1\ncup_2: counter_2 in kitchen_1", "both cups", "table")
+   341	    s = t.summary("cup_1: table_5 in dining_room_1\ncup_2: table_5 in dining_room_1", step=3)
+   342	    assert "cups" not in done_line(s) and "never seen moved there" in s
+   343	
+   344	
+   345	def test_all_reopens_when_a_new_match_is_found_elsewhere():
+   346	    t = _said_with("cup_1: counter_2 in kitchen_1", "all cups", "table")
+   347	    assert "cups" in done_line(t.summary("cup_1: table_5 in dining_room_1", step=3))
+   348	    s = t.summary("cup_1: table_5 in dining_room_1\ncup_2: shelf_1 in kitchen_1", step=4)
+   349	    assert "cups" not in done_line(s)
+
+ succeeded in 1471ms:
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-6GLSfqME' (errno=Operation not permitted)
+2026-12-05 12:47:08.230 xcodebuild[69149:6365377]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-05 12:47:08.348 xcodebuild[69149:6365372] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-CKJscrQ5' (errno=Operation not permitted)
+2026-12-05 12:47:08.774 xcodebuild[69157:6365404]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-05 12:47:08.894 xcodebuild[69157:6365400] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+     1	"""Stage 2, v5: grounded partner commitments for PARTNR-Dialog (decision-time, not message-time).
+     2	
+     3	Diagnosis of v4 (adapter.SpeechActDialogue) on the 150 test episodes (see docs/partnr_dialog_v5.md):
+     4	in PARTNR-Dialog agents only talk during an opening negotiation, so the only speech acts are the division of
+     5	labour (partner intentions + requests to me). v4 typed each message once, when it arrived, and was silent
+     6	afterwards; the planner's later decisions (thousands of steps on) turn the partner's plan into a fact
+     7	("my partner said they would move the cushion -> Done[]") or into a guarantee (Wait[] until the replanning
+     8	budget runs out). v5 keeps the typed record but checks it against the agent's OWN world graph exactly when the
+     9	agent decides to stop or to keep waiting:
+    10	
+    11	  * parse: a message may carry several acts ("I'll move the cushion. Could you move the toy?" =
+    12	    intention(cushion) + request(toy)); repeated negotiation turns update entries instead of duplicating them;
+    13	  * ground: a partner commitment is `observed` once the agent's world graph shows the object at the stated
+    14	    place, otherwise `unverified` (with the object's last known location, or "not seen");
+    15	  * gate Done[]: if a partner commitment is unverified, return evidence-bearing feedback instead of stopping;
+    16	  * gate Wait[]: after WAIT_STREAK consecutive waits on an unverified partner plan, say a plan is not a
+    17	    guarantee. Each gate fires at most MAX_GATES times per episode, so it cannot by itself exhaust the budget.
+    18	
+    19	Standalone (python 3.9 + openai), imported inside LLawCo's Habitat env. Pure-python parts are unit-tested in
+    20	tests/test_commitments.py.
+    21	"""
+    22	
+    23	from __future__ import annotations
+    24	
+    25	import json
+    26	import os
+    27	import re
+    28	from dataclasses import dataclass, field
+    29	
+    30	try:  # same package when run from the repo; flat import when only this directory is on sys.path
+    31	    from .adapter import LABEL, PROTOCOL_FILLERS, same_entity
+    32	except ImportError:  # pragma: no cover
+    33	    from adapter import LABEL, PROTOCOL_FILLERS, same_entity  # type: ignore
+    34	
+    35	ACTS = ["report", "intention", "prediction", "request", "inference", "correction"]
+    36	KINDS = ["move", "search", "other"]
+    37	# words that never name a groundable object (vague references, rooms, furniture): such entries stay in the record
+    38	# shown to the planner but are never used as evidence for a gate
+    39	GENERIC = {"item", "items", "object", "objects", "thing", "things", "them", "it", "they", "these", "those", "all",
+    40	           "everything", "rest", "other", "others", "stuff", "task", "tasks", "finding", "findings", "confirmation",
+    41	           "target", "remaining", "area", "areas", "room", "rooms", "none", "unknown", "update", "help", "result"}
+    42	PLACES = {"bedroom", "bathroom", "kitchen", "living", "dining", "hallway", "entryway", "closet", "office", "laundry",
+    43	          "porch", "garage", "lobby", "toilet", "rec", "room", "table", "chair", "bed", "couch", "sofa", "counter",
+    44	          "cabinet", "shelf", "shelves", "chest", "drawer", "drawers", "stool", "bench", "desk", "fridge", "sink",
+    45	          "stand", "nightstand", "bedside", "wardrobe", "dresser", "floor", "tv", "unit", "ottoman", "armchair",
+    46	          "washer", "dryer", "dishwasher", "oven", "microwave", "bookshelf", "coffee", "side", "island"}
+    47	VERSION = "v5.2"  # v5.2: plural/category-aware object matching (refers_to)
+    48	WAIT_STREAK = 3
+    49	MAX_GATES = 2
+    50	
+    51	SYSTEM = """You analyze a message between two household robots that are dividing up a rearrangement task.
+    52	List every speech act in the message (a message can contain several). Use ONE entry per object: "the kettle and
+    53	the potato" is two entries. Act types: report (states as fact that something was done or holds now), intention
+    54	(the SPEAKER commits to doing it), prediction (forecasts a future state without committing), request (asks the
+    55	LISTENER to do it), inference (hedged guess), correction (revises the speaker's earlier message).
+    56	kind: "move" (pick up / bring / put an object somewhere), "search" (look for / find / explore / check), "other".
+    57	object: the movable household object the act is about (not a room or a piece of furniture); "none" if no object
+    58	is named. location: where the object should end up (furniture and/or room) for a move, otherwise the area to
+    59	search; "none" if not stated. Answer with JSON only."""
+    60	
+    61	SCHEMA = {"type": "object", "additionalProperties": False, "required": ["acts"],
+    62	          "properties": {"acts": {"type": "array", "items": {
+    63	              "type": "object", "additionalProperties": False, "required": ["act_type", "kind", "object", "location"],
+    64	              "properties": {"act_type": {"type": "string", "enum": ACTS}, "kind": {"type": "string", "enum": KINDS},
+    65	                             "object": {"type": "string"},
+    66	                             "location": {"type": "string"}}}}}}
+    67	
+    68	
+    69	@dataclass
+    70	class Commitment:
+    71	    step: int
+    72	    source: str
+    73	    text: str
+    74	    act: str
+    75	    object: str
+    76	    location: str
+    77	    status: str = "active"  # active | retracted
+    78	    kind: str = "move"
+    79	    seen_done: bool = False  # full-3: the robot once saw it done; kept even if the object later moves or is lost
+    80	    before: dict = field(default_factory=dict)  # full-5: where the robot last saw matching objects when this was said
+    81	    already: bool = False  # full-5: the target already held when it was said (not evidence that anyone acted)
+    82	    unmoved: bool = False  # full-8: at the target when first seen, never seen anywhere else after it was said
+    83	
+    84	
+    85	def parse_objects(descr: str) -> dict[str, str]:
+    86	    """LLawCo get_objects_descr text -> {object name: 'table_10 in living_room_1' | 'held by you' | ...}."""
+    87	    out = {}
+    88	    for line in str(descr).splitlines():
+    89	        if ":" in line:
+    90	            name, where = line.split(":", 1)
+    91	            out[name.strip()] = where.split(". States:")[0].strip()
+    92	    return out
+    93	
+    94	
+    95	def _norm(x: str) -> str:
+    96	    x = re.sub(r"_\d+\b", "", str(x).strip().lower()).replace("_", " ")
+    97	    return " ".join(re.sub(r"\b(the|a|an|on|in|of|to|onto|into|inside|top)\b", " ", x).split())
+    98	
+    99	
+   100	_NUM = {"one", "two", "three", "four", "five", "six", "both", "all", "some", "any", "other", "remaining", "each"}
+   101	
+   102	
+   103	def _sing(w: str) -> str:
+   104	    if len(w) > 3 and w.endswith("ies"):
+   105	        return w[:-3] + "y"
+   106	    if len(w) > 3 and w.endswith(("ches", "shes", "sses", "xes")):
+   107	        return w[:-2]
+   108	    return w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+   109	
+   110	
+   111	def phrase_words(phrase: str) -> list[str]:
+   112	    """'the two toy foods' -> ['toy', 'food']: content words, singular, no articles / quantifiers / digits."""
+   113	    return [_sing(w) for w in _norm(phrase).split() if w not in _NUM and not w.isdigit()]
+   114	
+   115	
+   116	def refers_to(instance: str, phrase: str) -> bool:
+   117	    """Does a simulator instance ('toy_food_1', 'toy_bee_2') fit a dialogue phrase ('the two toy foods', 'bees',
+   118	    'toys')? Every content word of the phrase must occur in the instance name, except that a lone category word
+   119	    may match the instance's first word ('toys' ~ toy_food_1)."""
+   120	    have = [_sing(w) for w in _norm(instance).split() if not w.isdigit()]
+   121	    want = phrase_words(phrase)
+   122	    if not want or not have:
+   123	        return False
+   124	    return all(w in have for w in want) or (len(want) == 1 and want[0] == have[0])
+   125	
+   126	
+   127	def split_objects(obj: str) -> list[str]:
+   128	    """'kettle, potato, and spatula' -> ['kettle', 'potato', 'spatula'] (the parser is asked for one object per act,
+   129	    but small planners still return lists)."""
+   130	    parts = [p.strip() for p in re.split(r",|\band\b|&|/|\bplus\b", str(obj)) if p.strip()]
+   131	    return parts or [str(obj)]
+   132	
+   133	
+   134	def groundable(obj: str, places: set[str] = frozenset()) -> bool:
+   135	    """A specific movable object (not a vague reference, a room or a piece of furniture)."""
+   136	    words = [w for w in _norm(obj).split() if not w.isdigit()]
+   137	    words = [w for w in words if w not in GENERIC]
+   138	    return bool(words) and not all(w in PLACES or w in places or w.rstrip("s") in PLACES for w in words)
+   139	
+   140	
+   141	def place_matches(where: str, location: str) -> bool:
+   142	    """Does an observed place ('chair_28 in living_room_1') satisfy a stated target ('living room chair')?
+   143	    Every content word of the target must appear in the observed furniture+room (plural-insensitive)."""
+   144	    if not location or _norm(location) in ("", "none"):
+   145	        return False
+   146	    have = set(_norm(where).replace("s ", " ").split()) | set(_norm(where).split())
+   147	    want = [w.rstrip("s") if len(w) > 3 else w for w in _norm(location).split()]
+   148	    have |= {w.rstrip("s") if len(w) > 3 else w for w in have}
+   149	    return bool(want) and all(w in have for w in want)
+   150	
+   151	
+   152	@dataclass
+   153	class CommitmentTracker:
+   154	    base_url: str = ""
+   155	    model: str = ""
+   156	    api_key: str = "EMPTY"
+   157	    mode: str = "v5"  # v5 (grounded speech acts) | v5gate (same gate, messages parsed silently: the planner sees
+   158	    #                   LLawCo's stock dialogue) | check (generic decision-time reminder, no speech acts)
+   159	    ledger: list = field(default_factory=list)
+   160	    gates: dict = field(default_factory=lambda: {"done": 0, "wait": 0})
+   161	    wait_streak: int = 0
+   162	    _client: object = None
+   163	    _last_block: str = ""
+   164	
+   165	    @classmethod
+   166	    def from_env(cls, mode: str = "v5") -> "CommitmentTracker":
+   167	        print(f"[p2f] commitments {VERSION} ({__file__}) mode={mode}")
+   168	        return cls(base_url=os.environ.get("P2F_BASE_URL", ""), model=os.environ.get("P2F_MODEL", ""),
+   169	                   api_key=os.environ.get("P2F_API_KEY", "EMPTY"), mode=mode)
+   170	
+   171	    # ---------------------------------------------------------------- parsing (message time)
+   172	    def _llm(self):
+   173	        if self._client is None:
+   174	            from openai import OpenAI
+   175	            self._client = OpenAI(base_url=self.base_url, api_key=self.api_key, timeout=120)
+   176	        return self._client
+   177	
+   178	    def parse(self, source: str, text: str) -> list[dict]:
+   179	        prev = [e.text for e in self.ledger if e.source == source][-3:]
+   180	        user = f"Earlier messages from {source}: {json.dumps(prev)}\nNew message from {source}: \"{text}\""
+   181	        kw = {} if os.getenv("P2F_NO_TEMPLATE_KWARGS") else \
+   182	            {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}
+   183	        try:
+   184	            r = self._llm().chat.completions.create(
+   185	                model=self.model, temperature=0, max_tokens=int(os.getenv("P2F_PARSE_MAX_TOKENS", "512")), seed=0,
+   186	                messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
+   187	                response_format={"type": "json_schema", "json_schema": {"name": "acts", "schema": SCHEMA,
+   188	                                                                        "strict": True}}, **kw)
+   189	            if getattr(r.choices[0], "finish_reason", None) == "length":
+   190	                print(f"[p2f] parse cut off: {text[:80]!r}", flush=True)
+   191	            acts = json.loads(r.choices[0].message.content)["acts"]
+   192	            if not isinstance(acts, list):
+   193	                raise ValueError(f"acts is {type(acts).__name__}")
+   194	        except Exception as e:  # never break the episode because of the annotator: keep the message, untyped
+   195	            print(f"[p2f] parse error {type(e).__name__}: {str(e)[:120]!r} for {text[:80]!r}", flush=True)
+   196	            acts = []
+   197	        kept = [a for a in acts if isinstance(a, dict) and a.get("act_type") in ACTS][:6]
+   198	        if not kept:
+   199	            print(f"[p2f] parse empty for {text[:80]!r}", flush=True)
+   200	        return kept
+   201	
+   202	    def add(self, step: int, source: str, text: str, acts: list[dict]) -> list[Commitment]:
+   203	        new = []
+   204	        for a in acts:
+   205	            loc, act, kind = str(a.get("location", "none")), a["act_type"], str(a.get("kind", "move"))
+   206	            for obj in split_objects(a.get("object", "none")):
+   207	                if act == "correction":  # retract the speaker's latest active entry about the same object
+   208	                    for e in reversed(self.ledger):
+   209	                        if e.source == source and e.status == "active" and same_entity(e.object, obj):
+   210	                            e.status = "retracted"
+   211	                            break
+   212	                    act = "intention"  # the corrected content is the speaker's current plan
+   213	                # same speaker, same object, EARLIER message: the newer statement replaces the older one (who does
+   214	                # what may change during the negotiation: "I'll take the cushion" -> "Could you take the cushion?").
+   215	                # Acts of the same message do not replace each other ("I'll search the living room for the toy,
+   216	                # you check the bedroom for it" is an intention and a request).
+   217	                for e in self.ledger:
+   218	                    if e.source == source and e.status == "active" and same_entity(e.object, obj) and \
+   219	                            not (e.step == step and e.text == text):
+   220	                        e.status = "retracted"
+   221	                c = Commitment(step, source, text, act, obj, loc, kind=kind if kind in KINDS else "move")
+   222	                if any(o.status == "active" and o.step == step and o.text == text and o.act == c.act and
+   223	                       same_entity(o.object, obj) for o in new):
+   224	                    continue  # the parser repeated itself
+   225	                self.ledger.append(c)
+   226	                new.append(c)
+   227	        return new
+   228	
+   229	    def render(self, events: list[dict]) -> str:
+   230	        """Message-time rendering: each message with its act(s); one compact commitments block when it changed."""
+   231	        if not events:
+   232	            return "Empty."
+   233	        lines = []
+   234	        for ev in events:
+   235	            content = str(ev["content"])
+   236	            if content.strip().strip('"').lower().rstrip(".") in PROTOCOL_FILLERS:
+   237	                lines.append(f"Step {ev['step']}, {ev['source']}:\"\"{content}\"\"")
+   238	                continue
+   239	            if self.mode not in ("v5", "v5gate"):
+   240	                lines.append(f"Step {ev['step']}, {ev['source']}:\"\"{content}\"\"")
+   241	                continue
+   242	            new = self.add(int(ev["step"]), str(ev["source"]), content, self.parse(str(ev["source"]), content))
+   243	            if self.mode == "v5gate":  # ledger only; the planner's dialogue text is unchanged
+   244	                lines.append(f"Step {ev['step']}, {ev['source']}:\"\"{content}\"\"")
+   245	                continue
+   246	            tags = "; ".join(f"{LABEL[c.act].split(' (')[0]}{' (search)' if c.kind == 'search' else ''}: {c.object}"
+   247	                         for c in new) or "untyped"
+   248	            lines.append(f"Step {ev['step']}, {ev['source']}:\"\"{content}\"\"  [speech acts: {tags}]")
+   249	        block = self.block()
+   250	        if block and block != self._last_block:
+   251	            lines.append(block)
+   252	            self._last_block = block
+   253	        return "\n".join(lines)
+   254	
+   255	    def partner_plans(self) -> list[Commitment]:
+   256	        return [e for e in self.ledger if e.status == "active" and e.act in ("intention", "prediction", "report")]
+   257	
+   258	    def requests(self) -> list[Commitment]:
+   259	        return [e for e in self.ledger if e.status == "active" and e.act == "request"]
+   260	
+   261	    @staticmethod
+   262	    def _show(e: Commitment) -> str:
+   263	        if e.kind == "search":
+   264	            return f"look for {e.object}" + (f" in {e.location}" if e.location.lower() != "none" else "")
+   265	        return e.object + (f" -> {e.location}" if e.location.lower() != "none" else "")
+   266	
+   267	    def block(self) -> str:
+   268	        if self.mode != "v5" or not self.ledger:
+   269	            return ""
+   270	        p = "; ".join(self._show(e) for e in self.partner_plans()) or "none"
+   271	        r = "; ".join(self._show(e) for e in self.requests()) or "none"
+   272	        return (f"Division of labour so far. Partner said THEY would do: {p} (plans, not facts: count them as done "
+   273	                f"only when you see the result). Partner asked YOU to do: {r}.")
+   274	
+   275	    # ---------------------------------------------------------------- grounding (decision time)
+   276	    def status(self, objects_descr: str, entries: list[Commitment] | None = None
+   277	               ) -> list[tuple[Commitment, bool, str]]:
+   278	        """For each groundable entry (default: partner plans): (commitment, observed_done, evidence).
+   279	        move with a destination -> done once the object is seen there; search, or no destination -> done once the
+   280	        object has been seen at all. Vague references, rooms and furniture are not groundable and are skipped."""
+   281	        objs = parse_objects(objects_descr)
+   282	        places = {w for where in objs.values() for w in _norm(where.split("held by")[0]).split()}
+   283	        out, seen_keys = [], set()
+   284	        for c in (self.partner_plans() if entries is None else entries):
+   285	            if not groundable(c.object, places - {w for n in objs for w in _norm(n).split()}):
+   286	                continue
+   287	            key = (_norm(c.object), c.act == "request")
+   288	            if key in seen_keys:
+   289	                continue
+   290	            seen_keys.add(key)
+   291	            seen = {n: w for n, w in objs.items() if refers_to(n, c.object)}
+   292	            if c.kind == "move" and c.location.lower() not in ("", "none"):
+   293	                done = any(place_matches(w, c.location) for w in seen.values())
+   294	            else:
+   295	                done = bool(seen)
+   296	            if seen:
+   297	                ev = "; ".join(f"{n} is {'held by' + w.split('held by')[1] if 'held by' in w else 'on ' + w}"
+   298	                               for n, w in list(seen.items())[:3])
+   299	            else:
+   300	                ev = f"you have not seen any {' '.join(phrase_words(c.object)) or c.object} yet"
+   301	            out.append((c, done, ev))
+   302	        return out
+   303	
+   304	    def on_decision(self, action: str, objects_descr: str) -> str | None:
+   305	        """action: the planner's chosen high-level action name ('Done', 'Wait', ...). Returns feedback that
+   306	        replaces the action (the planner replans), or None to let it run."""
+   307	        if action != "Wait":
+   308	            self.wait_streak = 0
+   309	        if action not in ("Done", "Wait"):
+   310	            return None
+   311	        if action == "Wait":
+   312	            self.wait_streak += 1
+   313	            if self.wait_streak < WAIT_STREAK or self.gates["wait"] >= MAX_GATES:
+   314	                return None
+   315	        kind = action.lower()
+   316	        if self.gates[kind] >= MAX_GATES:
+   317	            return None
+   318	        if self.mode == "check":  # control: same moments, generic text, no speech-act content
+   319	            self.gates[kind] += 1
+   320	            self.wait_streak = 0
+   321	            return GENERIC_TEXT[kind]
+   322	        pending = [(c, ev) for c, done, ev in self.status(objects_descr) if not done]
+   323	        owed = [(c, ev) for c, done, ev in self.status(objects_descr, self.requests()) if not done]
+   324	        if not pending and not owed:
+   325	            return None
+   326	        self.gates[kind] += 1
+   327	        self.wait_streak = 0
+   328	        items = "\n".join(f"- partner said: \"{c.text.strip()[:160]}\" -> {self._show(c)}: NOT observed done "
+   329	                          f"({ev})" for c, ev in pending[:3])
+   330	        todo = "\n".join(f"- partner asked YOU: \"{c.text.strip()[:160]}\" -> {self._show(c)}: NOT observed done "
+   331	                         f"({ev})" for c, ev in owed[:3])
+   332	        body = "\n".join(x for x in (items, todo) if x)
+   333	        if kind == "done":
+   334	            return ("Not finished yet. Your partner's plans are plans, not completed actions, and requests to you "
+   335	                    f"are yours to do. You have not observed these done:\n{body}\nGo and check, or do it yourself; "
+   336	                    "call Done only when you have seen every part of the task completed.")
+   337	        return (f"You have waited {WAIT_STREAK}+ turns, but you have not observed these carried out:\n{body}\n"
+   338	                "A plan is not a guarantee. Do not keep waiting: go and check, or do it yourself.")
+   339	
+   340	
+   341	GENERIC_TEXT = {
+   342	    "done": "Before finishing: make sure every part of the task has actually been completed. Your partner's "
+   343	            "messages may be plans or unverified claims, not completed actions.",
+   344	    "wait": "You have been waiting for several turns. Your partner's messages may be plans, not guarantees; "
+   345	            "consider whether you should act yourself.",
+   346	}
+
+exec
+/bin/zsh -lc "rg -n -C 5 'observe_descr|\\.ingest\\(|\\.summary\\(|step_id \\+=' scripts/stage2/patch_llawco.py; rg -n -C 4 'def parse_objects|def place_matches|class Commitment' src/p2f/partnr/commitments.py; ls -d .venv*; git status --short" in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+exec
+/bin/zsh -lc "git show 196eb31:src/p2f/partnr/full_belief.py 2>/dev/null | nl -ba | sed -n '275,410p'" in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ succeeded in 1369ms:
+   275	    def searched_not_found(self, c: Commitment) -> int | None:
+   276	        """Step at which the robot explored the searched room after the request without finding the object."""
+   277	        if c.kind != "search" or not has_place(c.location):
+   278	            return None
+   279	        if any(m["where"] and place_ok(m["where"], c.location) for n, m in self.memory.items() if matches(n, c.object)):
+   280	            return None  # something matching was seen there: not a negative result
+   281	        for room, s in self.explored.items():
+   282	            if s >= c.step and place_ok(room, c.location):
+   283	                return s
+   284	        return None
+   285	
+   286	    @staticmethod
+   287	    def _what(c: Commitment) -> str:
+   288	        loc = "" if c.location.lower() in ("", "none") else c.location
+   289	        return f"look for {c.object}" + (f" in {loc}" if loc else "") if c.kind == "search" else \
+   290	            c.object + (f" -> {loc}" if loc else "")
+   291	
+   292	    def summary(self, objects_descr: str, step: int | None = None) -> str:
+   293	        """The block shown at one decision. Empty until the partner has said something about an object."""
+   294	        if step is not None:
+   295	            self.step = int(step)
+   296	        objs = parse_objects(objects_descr)
+   297	        self.observe(objs, self.step)
+   298	        objs = self.view(objs)
+   299	        if self.mode == "evu":
+   300	            return EVU
+   301	        if self.mode == "state":  # Stage 2 oracle ladder: the caller passes the TRUE object list; no messages, labels, advice
+   302	            return "Where every object is right now (true state, for diagnosis):\n" + \
+   303	                "\n".join(f"- {n}: {w}" for n, w in sorted(objs.items()) if n not in self.memory or known(w)) if objs else ""
+   304	        if not self.ledger and not self.messages:
+   305	            return ""
+   306	        places = {w for where in objs.values() for w in _norm(where.split("held by")[0]).split()} - \
+   307	                 {w for n in objs for w in _norm(n).split()}
+   308	        active = [c for c in self.ledger if c.status == "active"]
+   309	        named = [c for c in active if groundable(c.object, places)]
+   310	        lines = ["Memory of your own observations (they may be out of date):"]
+   311	        shown = {n: w for n, w in objs.items() if any(matches(n, c.object) for c in named)}
+   312	        def mem(n, w):
+   313	            m = self.memory.get(n, {})
+   314	            if known(w):
+   315	                if self.oracle:
+   316	                    return f"- {n}: {w}, TRUE location (oracle)"
+   317	                return f"- {n}: {w}, OBSERVED by you" + (f" (seen at step {m['first']})" if m.get("first") is not None else "")
+   318	            if m.get("where"):
+   319	                return f"- {n}: last seen by you at {m['where']} (step {m['first']}); where it is now is unknown"
+   320	            return f"- {n}: location unknown (not observed)"
+   321	        lines += [mem(n, w) for n, w in sorted(shown.items())] or ["- none of the objects in the messages"]
+   322	        if self.mode == "advice":
+   323	            lines.append("Partner statements:")
+   324	            lines += [f"- step {s}: \"{t.strip()}\"" for s, _, t, _ in self.messages[-6:]] or ["- none"]
+   325	            return "\n".join(lines + [ADVICE_ONLY])
+   326	        active = named  # like the simulator, only specific objects are tracked; 'none', rooms and 'items' are not
+   327	        for c in active:  # once seen done, a commitment stays done (the object may move later: shown above),
+   328	            if c.seen_done and wanted(c.object) != "all":  # except 'all': a newly found match elsewhere reopens it
+   329	                continue
+   330	            c.already = c.unmoved = False  # full-9: recomputed at every block (an object can leave and come back)
+   331	            if not self.observed_done(c, objs):
+   332	                c.seen_done = False
+   333	                continue
+   334	            if c.kind == "move" and not (RELATIVE & set(str(c.location).lower().split())):
+   335	                if self.observed_done(c, self._mask_unmoved(c, objs)):
+   336	                    c.seen_done = True  # enough matching objects seen OFF the target first, and now on it
+   337	                else:
+   338	                    at = [n for n, w in objs.items() if matches(n, c.object) and known(w) and place_ok(w, c.location)]
+   339	                    if at and all(c.before.get(n) and place_ok(c.before[n], c.location) for n in at):
+   340	                        c.already = True  # every one was already there when it was said; none seen to leave
+   341	                    else:
+   342	                        c.unmoved = True  # at the target, but not (all) seen moved there since it was said
+   343	            else:
+   344	                now = {n: w for n, w in objs.items() if matches(n, c.object) and known(w)}
+   345	                if c.before and all(c.before.get(n) == w for n, w in now.items()):
+   346	                    c.already = True  # nothing changed since it was said: the target already held
+   347	                else:
+   348	                    c.seen_done = True
+   349	        done = {id(c): c.seen_done for c in active}
+   350	
+   351	        searched = {id(c): self.searched_not_found(c) for c in active if not done[id(c)]}
+   352	        searched = {k: v for k, v in searched.items() if v is not None}
+   353	
+   354	        def pick(*acts):
+   355	            return [c for c in active if c.act in acts and not done[id(c)] and id(c) not in searched and not c.already
+   356	                    and not c.unmoved]
+   357	        seen_done = [c for c in active if done[id(c)]]
+   358	        if seen_done:
+   359	            lines.append("Already done (you saw it): " + "; ".join(self._what(c) for c in seen_done))
+   360	        al = [c for c in active if c.already and not c.seen_done]
+   361	        if al:
+   362	            lines.append("Already true when it was said (not evidence that anyone acted): " + "; ".join(self._what(c) for c in al))
+   363	        um = [c for c in active if c.unmoved and not c.seen_done and not c.already]
+   364	        if um:
+   365	            lines.append("Seen at the target, but never seen moved there (it may have been there all along; not evidence "
+   366	                         "that anyone acted): " + "; ".join(self._what(c) for c in um))
+   367	        nf = [c for c in active if id(c) in searched]
+   368	        if nf:
+   369	            lines.append("Searched, not found (you explored there after it was said): " +
+   370	                         "; ".join(f"{self._what(c)} (step {searched[id(c)]})" for c in nf))
+   371	        plans = pick("intention", "prediction")
+   372	        lines.append("Partner plans NOT yet seen done (these are plans, not facts): " +
+   373	                     ("; ".join(self._what(c) for c in plans) or "none"))
+   374	        if plans:
+   375	            lines.append("  (" + ADVICE[0].upper() + ADVICE[1:] + ")")
+   376	        lines.append("Requests to you, not seen done: " + ("; ".join(self._what(c) for c in pick("request")) or "none"))
+   377	        claims = pick("report", "inference", "correction")
+   378	        if claims:
+   379	            lines.append("Partner claims you have not seen yourself (worth checking before you call Done): " +
+   380	                         "; ".join(f"{self._what(c)} ({'guess' if c.act == 'inference' else c.act})" for c in claims))
+   381	        return "Belief state (your best estimate; partner plans are NOT facts)\n" + "\n".join(lines)
+
+ succeeded in 1371ms:
+300-             f'''        _mode = _os.getenv("P2F_SPEECH_ACTS", "0")
+301-        if _mode in ("full", "advice", "evu"):  {MARK}: full
+302-            events = []
+303-            while len(self.speech_events_history) > 0:
+304-                events.append(self.speech_events_history.pop(0))
+305:            return self._p2f_full_state(_mode).ingest(events)
+306-'''),
+307-            ("            del self._p2f\n",
+308-             f"            del self._p2f\n        if hasattr(self, \"_p2f_full\"):  {MARK}: full reset\n"
+309-             "            del self._p2f_full\n"),
+310-            ('''        self.planner_prompt_to_save = planner_prompt
+--
+333-        try:
+334-            descr = get_objects_descr(world_graph[uid], uid, include_room_name=True)
+335-        except Exception as e:  # noqa: BLE001  (counted in the logs; the block is still shown)
+336-            print(f"[p2f] full objects error: {{e!r}}")
+337-            descr = ""
+338:        block = self._p2f_full_state(mode).summary(descr)
+339-        if not block:
+340-            return prompt
+341-        print(f"[p2f] full block step={{self.step_id}} uid={{uid}} chars={{len(block)}}")
+342-        tag = self.planner_config.llm.assistant_tag
+343-        head = prompt[: len(prompt) - len(tag)] if tag and prompt.endswith(tag) else prompt
+--
+382-        try:
+383-            descr = get_objects_descr(world_graph[uid], uid, include_room_name=True)
+384-        except Exception as e:  # noqa: BLE001
+385-            print(f"[p2f] full objects error: {e!r}")
+386-            descr = ""
+387:        block = self._p2f_full_state(mode).summary(descr, self.step_id)
+388-        if not block:
+389-            return ""
+390-        print(f"[p2f] talk block step={self.step_id} uid={uid} chars={len(block)}")
+391-        return "\\n" + block + "\\n"
+392-
+--
+439-             f"            self.replanning_count += 1\n            if self.is_done:  {tag} stop reason\n"
+440-             "                print(f\"[p2f] stop uid={self._agents[0].uid} step={self.step_id} "
+441-             "done={self.check_if_agent_done(llm_response)} cap={self.replanning_count - 1 == self.planner_config.replanning_threshold}\")\n", 1),
+442-            ("    def get_talk_input(self, prompt):\n", S0_TALK.replace("MARK:", f"{MARK}:") +
+443-             "    def get_talk_input(self, prompt):\n", 1),
+444:            ("        block = self._p2f_full_state(mode).summary(descr)\n",
+445:             "        block = self._p2f_full_state(mode).summary(descr, self.step_id)\n", 1),
+446-            ("        print(f\"[p2f] full block step={self.step_id} uid={uid} chars={len(block)}\")\n",
+447-             "        print(f\"[p2f] full block step={self.step_id} uid={uid} chars={len(block)}\")\n"
+448-             f"        if _os.getenv('P2F_LOG_BLOCKS') == '1':  {tag} audit: the whole block\n"
+449-             "            print('[p2f] BLOCK BEGIN\\n' + block + '\\n[p2f] BLOCK END')\n", 1),
+450-            ("            if sep_token not in decoded or len(decoded.split(sep_token)) != 2:\n                return speech_events\n",
+--
+542-    tag = f"{MARK}: s0b"
+543-    p = root / "habitat_llm/planner/roco_planner_comm.py"
+544-    s = p.read_text()
+545-    if tag not in s:
+546-        edits = [
+547:            ("            return self._p2f_full_state(_mode).ingest(events)\n",
+548-             f"            try:  {tag} read the map at message time\n"
+549-             "                _u = self._agents[0].uid\n"
+550:             "                self._p2f_full_state(_mode).observe_descr(self._p2f_descr(self.env_interface.world_graph, _u), self.step_id)\n"
+551-             "            except Exception as _e:  # noqa: BLE001\n"
+552-             "                print(f\"[p2f] map at message time unavailable: {_e!r}\")\n"
+553:             "            return self._p2f_full_state(_mode).ingest(events)\n", 1),
+554-            ("            self._p2f_full = FullBelief.from_env(mode)\n",
+555-             "            self._p2f_full = FullBelief.from_env(mode)\n"
+556-             f"            self._p2f_full.oracle = _os.getenv(\"P2F_ORACLE\") == \"state\"  {tag}\n", 1),
+557-            ("            g = full if full is not None else g\n",
+558-             "            if full is None:  " + tag + " no silent fallback to the private map\n"
+66-                             "location": {"type": "string"}}}}}}
+67-
+68-
+69-@dataclass
+70:class Commitment:
+71-    step: int
+72-    source: str
+73-    text: str
+74-    act: str
+--
+81-    already: bool = False  # full-5: the target already held when it was said (not evidence that anyone acted)
+82-    unmoved: bool = False  # full-8: at the target when first seen, never seen anywhere else after it was said
+83-
+84-
+85:def parse_objects(descr: str) -> dict[str, str]:
+86-    """LLawCo get_objects_descr text -> {object name: 'table_10 in living_room_1' | 'held by you' | ...}."""
+87-    out = {}
+88-    for line in str(descr).splitlines():
+89-        if ":" in line:
+--
+137-    words = [w for w in words if w not in GENERIC]
+138-    return bool(words) and not all(w in PLACES or w in places or w.rstrip("s") in PLACES for w in words)
+139-
+140-
+141:def place_matches(where: str, location: str) -> bool:
+142-    """Does an observed place ('chair_28 in living_room_1') satisfy a stated target ('living room chair')?
+143-    Every content word of the target must appear in the observed furniture+room (plural-insensitive)."""
+144-    if not location or _norm(location) in ("", "none"):
+145-        return False
+--
+149-    return bool(want) and all(w in have for w in want)
+150-
+151-
+152-@dataclass
+153:class CommitmentTracker:
+154-    base_url: str = ""
+155-    model: str = ""
+156-    api_key: str = "EMPTY"
+157-    mode: str = "v5"  # v5 (grounded speech acts) | v5gate (same gate, messages parsed silently: the planner sees
+.venv
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-HzkCz3NM' (errno=Operation not permitted)
+2026-12-05 12:47:14.042 xcodebuild[69175:6365492]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-05 12:47:14.151 xcodebuild[69175:6365489] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-bSzd4WaJ' (errno=Operation not permitted)
+2026-12-05 12:47:14.555 xcodebuild[69178:6365506]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-05 12:47:14.664 xcodebuild[69178:6365505] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+ M scripts/stage2/s0_check.py
+ M scripts/stage2/s0_oracle_check.py
+ M tests/test_s0_check.py
+?? P2F_Research_Deep_Dive_and_Roadmap.pdf
+?? docs/roadmap/reviews/build_06_raw.txt
+?? docs/roadmap/reviews/prompt_06.md
+?? docs/roadmap/reviews/review_06_raw.txt
+?? scripts/stage2/think_check.py
+?? tests/test_think_check.py
+
+exec
+/bin/zsh -lc "sed -n '1,155p' src/p2f/partnr/commitments.py; sed -n '630,745p' scripts/stage2/patch_llawco.py; rg -n 'all.*reopen|once.*done|evidence|pilot.*valid|full-9' docs/handoff/08_ROADMAP_EXECUTION.md docs/roadmap -g '"'!**/*raw*'"' -g '"'!**/prompt_06.md'"' | head -60" in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ succeeded in 0ms:
+"""Stage 2, v5: grounded partner commitments for PARTNR-Dialog (decision-time, not message-time).
+
+Diagnosis of v4 (adapter.SpeechActDialogue) on the 150 test episodes (see docs/partnr_dialog_v5.md):
+in PARTNR-Dialog agents only talk during an opening negotiation, so the only speech acts are the division of
+labour (partner intentions + requests to me). v4 typed each message once, when it arrived, and was silent
+afterwards; the planner's later decisions (thousands of steps on) turn the partner's plan into a fact
+("my partner said they would move the cushion -> Done[]") or into a guarantee (Wait[] until the replanning
+budget runs out). v5 keeps the typed record but checks it against the agent's OWN world graph exactly when the
+agent decides to stop or to keep waiting:
+
+  * parse: a message may carry several acts ("I'll move the cushion. Could you move the toy?" =
+    intention(cushion) + request(toy)); repeated negotiation turns update entries instead of duplicating them;
+  * ground: a partner commitment is `observed` once the agent's world graph shows the object at the stated
+    place, otherwise `unverified` (with the object's last known location, or "not seen");
+  * gate Done[]: if a partner commitment is unverified, return evidence-bearing feedback instead of stopping;
+  * gate Wait[]: after WAIT_STREAK consecutive waits on an unverified partner plan, say a plan is not a
+    guarantee. Each gate fires at most MAX_GATES times per episode, so it cannot by itself exhaust the budget.
+
+Standalone (python 3.9 + openai), imported inside LLawCo's Habitat env. Pure-python parts are unit-tested in
+tests/test_commitments.py.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass, field
+
+try:  # same package when run from the repo; flat import when only this directory is on sys.path
+    from .adapter import LABEL, PROTOCOL_FILLERS, same_entity
+except ImportError:  # pragma: no cover
+    from adapter import LABEL, PROTOCOL_FILLERS, same_entity  # type: ignore
+
+ACTS = ["report", "intention", "prediction", "request", "inference", "correction"]
+KINDS = ["move", "search", "other"]
+# words that never name a groundable object (vague references, rooms, furniture): such entries stay in the record
+# shown to the planner but are never used as evidence for a gate
+GENERIC = {"item", "items", "object", "objects", "thing", "things", "them", "it", "they", "these", "those", "all",
+           "everything", "rest", "other", "others", "stuff", "task", "tasks", "finding", "findings", "confirmation",
+           "target", "remaining", "area", "areas", "room", "rooms", "none", "unknown", "update", "help", "result"}
+PLACES = {"bedroom", "bathroom", "kitchen", "living", "dining", "hallway", "entryway", "closet", "office", "laundry",
+          "porch", "garage", "lobby", "toilet", "rec", "room", "table", "chair", "bed", "couch", "sofa", "counter",
+          "cabinet", "shelf", "shelves", "chest", "drawer", "drawers", "stool", "bench", "desk", "fridge", "sink",
+          "stand", "nightstand", "bedside", "wardrobe", "dresser", "floor", "tv", "unit", "ottoman", "armchair",
+          "washer", "dryer", "dishwasher", "oven", "microwave", "bookshelf", "coffee", "side", "island"}
+VERSION = "v5.2"  # v5.2: plural/category-aware object matching (refers_to)
+WAIT_STREAK = 3
+MAX_GATES = 2
+
+SYSTEM = """You analyze a message between two household robots that are dividing up a rearrangement task.
+List every speech act in the message (a message can contain several). Use ONE entry per object: "the kettle and
+the potato" is two entries. Act types: report (states as fact that something was done or holds now), intention
+(the SPEAKER commits to doing it), prediction (forecasts a future state without committing), request (asks the
+LISTENER to do it), inference (hedged guess), correction (revises the speaker's earlier message).
+kind: "move" (pick up / bring / put an object somewhere), "search" (look for / find / explore / check), "other".
+object: the movable household object the act is about (not a room or a piece of furniture); "none" if no object
+is named. location: where the object should end up (furniture and/or room) for a move, otherwise the area to
+search; "none" if not stated. Answer with JSON only."""
+
+SCHEMA = {"type": "object", "additionalProperties": False, "required": ["acts"],
+          "properties": {"acts": {"type": "array", "items": {
+              "type": "object", "additionalProperties": False, "required": ["act_type", "kind", "object", "location"],
+              "properties": {"act_type": {"type": "string", "enum": ACTS}, "kind": {"type": "string", "enum": KINDS},
+                             "object": {"type": "string"},
+                             "location": {"type": "string"}}}}}}
+
+
+@dataclass
+class Commitment:
+    step: int
+    source: str
+    text: str
+    act: str
+    object: str
+    location: str
+    status: str = "active"  # active | retracted
+    kind: str = "move"
+    seen_done: bool = False  # full-3: the robot once saw it done; kept even if the object later moves or is lost
+    before: dict = field(default_factory=dict)  # full-5: where the robot last saw matching objects when this was said
+    already: bool = False  # full-5: the target already held when it was said (not evidence that anyone acted)
+    unmoved: bool = False  # full-8: at the target when first seen, never seen anywhere else after it was said
+
+
+def parse_objects(descr: str) -> dict[str, str]:
+    """LLawCo get_objects_descr text -> {object name: 'table_10 in living_room_1' | 'held by you' | ...}."""
+    out = {}
+    for line in str(descr).splitlines():
+        if ":" in line:
+            name, where = line.split(":", 1)
+            out[name.strip()] = where.split(". States:")[0].strip()
+    return out
+
+
+def _norm(x: str) -> str:
+    x = re.sub(r"_\d+\b", "", str(x).strip().lower()).replace("_", " ")
+    return " ".join(re.sub(r"\b(the|a|an|on|in|of|to|onto|into|inside|top)\b", " ", x).split())
+
+
+_NUM = {"one", "two", "three", "four", "five", "six", "both", "all", "some", "any", "other", "remaining", "each"}
+
+
+def _sing(w: str) -> str:
+    if len(w) > 3 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 3 and w.endswith(("ches", "shes", "sses", "xes")):
+        return w[:-2]
+    return w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+
+
+def phrase_words(phrase: str) -> list[str]:
+    """'the two toy foods' -> ['toy', 'food']: content words, singular, no articles / quantifiers / digits."""
+    return [_sing(w) for w in _norm(phrase).split() if w not in _NUM and not w.isdigit()]
+
+
+def refers_to(instance: str, phrase: str) -> bool:
+    """Does a simulator instance ('toy_food_1', 'toy_bee_2') fit a dialogue phrase ('the two toy foods', 'bees',
+    'toys')? Every content word of the phrase must occur in the instance name, except that a lone category word
+    may match the instance's first word ('toys' ~ toy_food_1)."""
+    have = [_sing(w) for w in _norm(instance).split() if not w.isdigit()]
+    want = phrase_words(phrase)
+    if not want or not have:
+        return False
+    return all(w in have for w in want) or (len(want) == 1 and want[0] == have[0])
+
+
+def split_objects(obj: str) -> list[str]:
+    """'kettle, potato, and spatula' -> ['kettle', 'potato', 'spatula'] (the parser is asked for one object per act,
+    but small planners still return lists)."""
+    parts = [p.strip() for p in re.split(r",|\band\b|&|/|\bplus\b", str(obj)) if p.strip()]
+    return parts or [str(obj)]
+
+
+def groundable(obj: str, places: set[str] = frozenset()) -> bool:
+    """A specific movable object (not a vague reference, a room or a piece of furniture)."""
+    words = [w for w in _norm(obj).split() if not w.isdigit()]
+    words = [w for w in words if w not in GENERIC]
+    return bool(words) and not all(w in PLACES or w in places or w.rstrip("s") in PLACES for w in words)
+
+
+def place_matches(where: str, location: str) -> bool:
+    """Does an observed place ('chair_28 in living_room_1') satisfy a stated target ('living room chair')?
+    Every content word of the target must appear in the observed furniture+room (plural-insensitive)."""
+    if not location or _norm(location) in ("", "none"):
+        return False
+    have = set(_norm(where).replace("s ", " ").split()) | set(_norm(where).split())
+    want = [w.rstrip("s") if len(w) > 3 else w for w in _norm(location).split()]
+    have |= {w.rstrip("s") if len(w) > 3 else w for w in have}
+    return bool(want) and all(w in have for w in want)
+
+
+@dataclass
+class CommitmentTracker:
+    base_url: str = ""
+    model: str = ""
+    print("patched", p)
+
+
+def patch_s0e(root: Path) -> None:
+    """Review 03: an oracle failure (missing true graph) must fail the episode, not be swallowed by the summary hooks'
+    'objects error' handlers (which fall back to an empty object list)."""
+    tag = f"{MARK}: s0e"
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if tag in s:
+        return
+    s, n = re.subn(r"(\n( +)except Exception as (_?e):[^\n]*\n)(\2    print\(f\"\[p2f\] (?:full objects error|map at message time))",
+                  lambda m: f"{m[1]}{m[2]}    if _os.getenv('P2F_ORACLE'):  {tag}\n{m[2]}        raise\n{m[4]}", s)
+    assert n == 3, f"update patch_s0e: {n} handlers"
+    p.write_text(s)
+    print("patched", p, n)
+
+
+def patch_s0f(root: Path) -> None:
+    """Smoke on the pilot copy (Dec 4), two bugs:
+    1. Stale speech re-delivered. When no robot produces a motion (e.g. both Pick[...] fail at once), the runner does
+       not step the simulator and hands the planners the SAME observation again, with its speech events; the partner then
+       read one message 4 times (Qwen full_t_o, episode 370). Each batch of events now gets a serial number when it is
+       attached; a planner skips a batch it has already read (logged '[p2f] stale speech events skipped').
+    2. Thinking text leaked into actions/messages. Gemma 4 marks reasoning with <|channel>thought ... <channel|>, which
+       the server deletes (skip_special_tokens), so the whole reasoning was taken as the answer. Qwen's template opens
+       <think> in the prompt, so a Qwen answer with no '</think>' is unclosed reasoning. Thinking mode now keeps special
+       tokens, removes the Gemma channel, and treats an unclosed channel or (Qwen) a missing '</think>' as unclosed
+       reasoning: empty answer, logged. Thinking off is unchanged."""
+    tag = f"{MARK}: s0f"
+    p = root / "habitat_llm/agent/env/environment_interface.py"
+    s = p.read_text()
+    if tag not in s:
+        old = "            batch[\"events\"] = _ev\n            self._p2f_events = []\n"
+        assert s.count(old) == 1, "update patch_s0f (env)"
+        s = s.replace(old, old + f"            self._p2f_ev_serial = getattr(self, \"_p2f_ev_serial\", 0) + 1  {tag}\n")
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if tag not in s:
+        old = "        if \"events\" not in observations:\n            return speech_events\n"
+        assert s.count(old) == 1, "update patch_s0f (planner)"
+        s = s.replace(old, old +
+                      f"        _ser = getattr(self.env_interface, \"_p2f_ev_serial\", None)  {tag} each batch is read once\n"
+                      "        if _ser is not None and _ser == getattr(self, \"_p2f_ev_seen\", None):\n"
+                      "            print(f\"[p2f] stale speech events skipped step={observations['step']} uid={self.agents[0].uid}\")\n"
+                      "            return speech_events\n"
+                      "        self._p2f_ev_seen = _ser\n")
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/llm/openai_chat.py"
+    s = p.read_text()
+    if tag not in s:
+        edits = [
+            ('                {"chat_template_kwargs": {"enable_thinking": os.getenv("P2F_THINKING") == "1"}}))\n',
+             '                {"chat_template_kwargs": {"enable_thinking": os.getenv("P2F_THINKING") == "1"}}) | (\n'
+             f'                {{"skip_special_tokens": False}} if os.getenv("P2F_THINKING") == "1" else {{}}))  {tag}\n'),
+            ("            text_response = _re.sub(r'<think>.*?</think>', '', _raw, flags=_re.S)\n",
+             "            text_response = _re.sub(r'<think>.*?</think>', '', _raw, flags=_re.S)\n"
+             f"            text_response = _re.sub(r'<\\|channel>.*?<channel\\|>', '', text_response, flags=_re.S)  {tag} Gemma 4\n"
+             "            text_response = _re.sub(r'(<\\|im_end\\|>|<\\|endoftext\\|>|<turn\\|>|<eos>|<end_of_turn>)\\s*$', '', text_response)\n"
+             "            _qwen_open = 'qwen' in os.getenv('P2F_MODEL', '').lower() and '</think>' not in _raw\n"),
+            ("            if '<think>' in text_response:  # >>> p2f patch: s0b unclosed reasoning: no answer\n",
+             f"            if '<think>' in text_response or '<|channel>' in text_response or _qwen_open:  {tag} unclosed: no answer\n"),
+        ]
+        for old, new in edits:
+            assert s.count(old) == 1, f"update patch_s0f (openai_chat): {old[:60]!r} x{s.count(old)}"
+            s = s.replace(old, new)
+        p.write_text(s)
+        print("patched", p)
+
+
+ORACLE_HINT = ("Note (true-state information): an object you have not found yet is not in your own map, and Pick fails "
+               "on it. First Navigate to (or Explore) the furniture or room where it is, then Pick it.")
+
+
+def patch_s0g(root: Path) -> None:
+    """Review 04:
+    1. speech: the batch serial travels WITH the batch (observations['events_serial']); pending speech is cleared on
+       reset; '<|SEP|>' splits once (a body containing it is no longer dropped, in the talk skill and the reader); every
+       event is logged when the simulator emits it ('[p2f] speech sent ... sha= text=') and when a planner reads it
+       ('[p2f] speech read uid= ... sha= step='), so the checker compares exact payloads, not trace text;
+    2. a talk turn whose answer was dropped (empty) emits NO speech: logged '[p2f] talk turn skipped', the robot Waits;
+    3. thinking: an answer cut off by the token limit (even after the reasoning closed) and a Gemma answer that starts
+       with the bare 'thought' label are dropped like unclosed reasoning (logged with the reason);
+    4. oracle runs (P2F_ORACLE=state): the true rows used for the block are logged right before it ('[p2f] TRUTH BEGIN')
+       for the oracle check, and the action-time block ends with ORACLE_HINT (review 04 option B: reach an object
+       before Pick)."""
+    tag = f"{MARK}: s0g"
+    p = root / "habitat_llm/agent/env/environment_interface.py"
+    s = p.read_text()
+    if tag not in s:
+        edits = [
+            ("                _speech.append(f\"{_a['source']}<|SEP|>{_a['content']}\")\n",
+             "                _speech.append(f\"{_a['source']}<|SEP|>{_a['content']}\")\n"
+             f"                import hashlib as _hl  {tag} exact payload log\n"
+             "                print(f\"[p2f] speech sent from={_a['source']} sha={_hl.sha1(str(_a['content']).encode()).hexdigest()[:12]} \"\n"
+             "                      f\"text={str(_a['content'])!r}\")\n"),
+            ("            self._p2f_ev_serial = getattr(self, \"_p2f_ev_serial\", 0) + 1  # >>> p2f patch: s0f\n",
+             "            self._p2f_ev_serial = getattr(self, \"_p2f_ev_serial\", 0) + 1  # >>> p2f patch: s0f\n"
+             f"            batch[\"events_serial\"] = torch.tensor([self._p2f_ev_serial], dtype=torch.int64)  {tag}\n"),
+            ("        if not move_to_next_episode:\n            # We set this variable to reset the environment but stay in the same episode\n",
+             f"        self._p2f_events = []  {tag} no speech crosses an episode boundary\n"
+             "        if not move_to_next_episode:\n            # We set this variable to reset the environment but stay in the same episode\n"),
+        ]
+        for old, new in edits:
+            assert s.count(old) == 1, f"update patch_s0g (env): {old[:60]!r} x{s.count(old)}"
+            s = s.replace(old, new)
+        p.write_text(s)
+        print("patched", p)
+    p = root / "habitat_llm/tools/general/talk_skill.py"
+    s = p.read_text()
+    if tag not in s:
+        old = ("        if TALK_SEP_TOKEN not in input_query or len(input_query.split(TALK_SEP_TOKEN)) != 2:\n"
+               "            return None, f\"SEP token {TALK_SEP_TOKEN} is required in query!\"\n"
+docs/roadmap/reviews/build_06.md:2:The pilots are now RUNNING on frozen copies (`repo_s6`/`LLawCo_s6` on dl23: tracker full-9, commit 196eb31; the LLawCo
+docs/roadmap/reviews/prompt_05.md:13:Tasks: (1) For each review-04 point: fixed / partly / not, with evidence (you may run tests or local probes; do not edit
+docs/roadmap/reviews/prompt_05.md:17:robot, pass or be mis-classified? (4) Stage 0 exit and the thinking format gate on the s5 evidence: met or not, and
+docs/roadmap/pilot_plan.md:7:- Code: `repo_s6` + checkout `LLawCo_s6` (commit 196eb31: belief tracker full-9, LLawCo patches s0-s0g as checked on
+docs/roadmap/reviews/prompt_01.md:7:   (refers_to in commitments.py), plural/quantity handling, place ids, the replacement rule, persistence, negative evidence.
+docs/roadmap/stage0_audit.md:1:# Stage 0 exit evidence (Dec 4, 2026)
+docs/roadmap/stage0_audit.md:90:s4 evidence (`smoke/s4_*.txt`): delivery exact OK on all four runs (Qwen off: 206 events sent, 206 read, 36 read by a
+docs/roadmap/llawco_s0/roco_planner_comm.py:525:        self._p2f_note_results(responses)  # >>> p2f patch: s0 negative evidence
+docs/roadmap/llawco_s0/roco_planner_comm.py:667:    def _p2f_note_results(self, responses):  # >>> p2f patch: s0 negative evidence
+docs/roadmap/reviews/review_01.md:15:3. **High — Completion and negative evidence can come from the wrong observation.** Replaying an unchanged pre-plan graph row stamped it as newly observed and completed the plan. Removing that row entirely hid its remembered location. Exploring `kitchen_1` produced “not found” for a search in `kitchen_2`, and finding one of two cups still produced “not found.” `full_belief.py:107–114,170–176,185–230`
+docs/roadmap/reviews/prompt_04.md:23:which a message can be delivered twice or lost, or reasoning reach an action or a message? (2) From the s3 evidence: is
+docs/roadmap/reviews/review_04.md:5:- **Stale delivery is fixed in the normal loop.** Both planners see the same batch, and each reads its serial once even when the runner skips `env.step`. Remaining paths can lose or leak speech across episode boundaries. A literal `<|SEP|>` in the body drops the event, a receiver that is already done never drains its queue into the prompts, and an exception after enqueueing can carry pending speech across reset. Put the serial on the batch itself, clear pending speech on reset, and split the sender delimiter once. [LLawCo runner](https://github.com/merlresearch/llawco/blob/main/LLawCo_partnr/habitat_llm/evaluation/evaluation_runner.py#L554-L590)
+docs/roadmap/reviews/prompt_03.md:6:- Stage 0 exit evidence: `docs/roadmap/stage0_audit.md` and the delivery checker outputs `docs/roadmap/smoke/s0_check_*.txt`
+docs/roadmap/reviews/prompt_03.md:9:Tasks: (1) For each review-02 point: fixed / partly / not, with evidence (snippets with `PYTHONPATH=src .venv/bin/python`;
+docs/roadmap/reviews/review_00.md:22:- **Stage 0 needs persistent, timestamped physical beliefs and explicit negative observations.** Remembering that a commitment once looked complete covers only one transition. The roadmap also requires evidence provenance and time, and a way to distinguish a surveyed empty location from an unseen or currently unknown one. Add the roadmap’s manual trajectory inspection to the exit gate. `roadmap.txt:753–763,790–791`
+docs/roadmap/reviews/review_00.md:31:| Negotiation hook | Wrong prompt or graph, repeated blocks, or unequal decoding. Capture actual talk requests for both roles across all four arms. Check private evidence, one block where intended, unchanged listening, and matched generation settings. |
+docs/roadmap/reviews/review_00.md:34:| Unknown and negative evidence | Stale map text becomes fresh evidence, or a missing row becomes absence. Replay direct sighting, occlusion, and a verified empty target in sequence. Assert source, time, and belief after each event. |
+docs/roadmap/reviews/prompt_02.md:7:Tasks: (1) For each bug you listed in review_01, say fixed / partly / not fixed, with evidence (run small snippets with
+docs/roadmap/reviews/review_05.md:16:- **False completion:** The mask accepts any change from the baseline row. A switch between two tables that both satisfy “table” counts as completion even though the stated destination already held. Held-to-target evidence also cannot establish who did the work. In `full_t_o`, the true graph is sampled at receipt and replans. A move already reflected at receipt, or an off-and-back between samples, can be missed. Keep move evidence, destination satisfaction, and actor attribution distinct. [Tracker](<src/p2f/partnr/full_belief.py:256>)
+docs/handoff/08_ROADMAP_EXECUTION.md:24:  by `patch_llawco.py --s0` (queue read once, talk hook, negative evidence, logs); the running Dec 3 jobs are untouched.
+docs/handoff/08_ROADMAP_EXECUTION.md:80:  - Before: tracker full-9 (`done` needs the object seen off the target first, a second matching table is not a move;
+docs/handoff/08_ROADMAP_EXECUTION.md:81:    `already` recomputed, so leave-and-return works; `all` reopens on a new match). 104 tests pass. Commit 196eb31.
+docs/handoff/08_ROADMAP_EXECUTION.md:89:  GPUs 6/7), Pilot A on (8 arms, GPUs 4/5). Every arm confirmed loading full-9 from repo_s6.
+docs/roadmap/reviews/review_02.md:13:| 3. Observation and negative evidence | **Partly fixed** | Dropped objects retain their last location. The wrong-room and partial-find fixtures pass. An unchanged row still advances the sighting timestamp, and a stale row first read after a plan can complete it. LLawCo’s `unknown in an unknown room` was labeled `OBSERVED` and completed a search in my probe. A successful `Explore` still stands in for coverage. `full_belief.py:104–105,147–154,195–220,261–267` |
+docs/roadmap/roadmap.txt:49:Speech-act-aware, evidence-grounded collaborative planning                                                  1 / 24
+docs/roadmap/roadmap.txt:78: Timestamped evidence                           Yes                              Message timestamps, but limited
+docs/roadmap/roadmap.txt:112:Speech-act-aware, evidence-grounded collaborative planning                                                             2 / 24
+docs/roadmap/roadmap.txt:167:Speech-act-aware, evidence-grounded collaborative planning                                                          3 / 24
+docs/roadmap/roadmap.txt:221:Speech-act-aware, evidence-grounded collaborative planning                                                          4 / 24
+docs/roadmap/roadmap.txt:281:Speech-act-aware, evidence-grounded collaborative planning                                                        5 / 24
+docs/roadmap/roadmap.txt:341:Speech-act-aware, evidence-grounded collaborative planning                                                      6 / 24
+docs/roadmap/roadmap.txt:403:Speech-act-aware, evidence-grounded collaborative planning                                                        7 / 24
+docs/roadmap/roadmap.txt:470:Speech-act-aware, evidence-grounded collaborative planning                                                                    8 / 24
+docs/roadmap/roadmap.txt:503:commitments, request evidence, verify physical state or take over another agent’s responsibility.
+docs/roadmap/roadmap.txt:507:with language-model-based embodied agents and the experimental evidence we produce. [8]
+docs/roadmap/roadmap.txt:521:Speech-act-aware, evidence-grounded collaborative planning                                                                        9 / 24
+docs/roadmap/roadmap.txt:537:                                             2. Entity and evidence grounding — Rebuild
+docs/roadmap/roadmap.txt:580:Speech-act-aware, evidence-grounded collaborative planning                                                                       10 / 24
+docs/roadmap/roadmap.txt:597:         "completion_evidence": null
+docs/roadmap/roadmap.txt:627:                                                             Progress evidence
+docs/roadmap/roadmap.txt:631:                                            ↙ Failure evidence       Completion evidence ↘
+docs/roadmap/roadmap.txt:637:  Lifecycle transitions require appropriate evidence. Missing evidence alone does not establish failure.
+docs/roadmap/roadmap.txt:648:Speech-act-aware, evidence-grounded collaborative planning                                                       11 / 24
+docs/roadmap/roadmap.txt:703:Speech-act-aware, evidence-grounded collaborative planning                                                                            12 / 24
+docs/roadmap/roadmap.txt:714: Contradictory evidence                                      Private observation history
+docs/roadmap/roadmap.txt:761: Record explicit negative evidence                           Observation adapter
+docs/roadmap/roadmap.txt:768:Speech-act-aware, evidence-grounded collaborative planning                                                   13 / 24
+docs/roadmap/roadmap.txt:828:The resulting taxonomy should distinguish language misunderstanding, entity grounding, stale evidence, incorrect
+docs/roadmap/roadmap.txt:836:Speech-act-aware, evidence-grounded collaborative planning                                                     14 / 24
+docs/roadmap/roadmap.txt:841:Exit criterion: A human-validated failure taxonomy and enough evidence to identify which bottlenecks are most
+docs/roadmap/roadmap.txt:899:Speech-act-aware, evidence-grounded collaborative planning                                                                 15 / 24
+docs/roadmap/roadmap.txt:961:Speech-act-aware, evidence-grounded collaborative planning                                                   16 / 24
+docs/roadmap/roadmap.txt:1027:Speech-act-aware, evidence-grounded collaborative planning                                                          17 / 24
+docs/roadmap/roadmap.txt:1053:  │   ├── evidence.py
+docs/roadmap/roadmap.txt:1082:independently implement the meaning of speech acts or evidence.
+docs/roadmap/roadmap.txt:1089:Speech-act-aware, evidence-grounded collaborative planning                                                    18 / 24
+docs/roadmap/roadmap.txt:1134:We need evidence at four levels.
+docs/roadmap/roadmap.txt:1153:Speech-act-aware, evidence-grounded collaborative planning                                                      19 / 24
+docs/roadmap/roadmap.txt:1158:A convincing conference paper would establish a chain of evidence:
+docs/roadmap/roadmap.txt:1167:Right now, our strongest evidence supports the first two stages in controlled environments. We need
+
+exec
+/bin/zsh -lc 'PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src .venv/bin/python -m pytest -p no:cacheprovider -q tests/test_roadmap_bugs.py' in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ exited 1 in 0ms:
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/pytest/__main__.py", line 9, in <module>
+    raise SystemExit(_console_main())
+                     ^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/_pytest/config/__init__.py", line 286, in _console_main
+    code = _main(prog=_get_prog_name(sys.argv))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/_pytest/config/__init__.py", line 253, in _main
+    config = _prepareconfig(new_args, plugins, prog=prog)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/_pytest/config/__init__.py", line 443, in _prepareconfig
+    config: Config = pluginmanager.hook.pytest_cmdline_parse(
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/pluggy/_caller.py", line 197, in __call__
+    return self._hookexec(
+           ^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/pluggy/_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/pluggy/_execution.py", line 195, in _multicall
+    raise exception
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/pluggy/_execution.py", line 167, in _multicall
+    teardown.throw(exception)
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/_pytest/helpconfig.py", line 126, in pytest_cmdline_parse
+    config = yield
+             ^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/pluggy/_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/_pytest/config/__init__.py", line 1397, in pytest_cmdline_parse
+    self.parse(args)
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/_pytest/config/__init__.py", line 1791, in parse
+    self.hook.pytest_load_initial_conftests(
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/pluggy/_caller.py", line 197, in __call__
+    return self._hookexec(
+           ^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/pluggy/_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/pluggy/_execution.py", line 195, in _multicall
+    raise exception
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/pluggy/_execution.py", line 167, in _multicall
+    teardown.throw(exception)
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/_pytest/warnings.py", line 114, in pytest_load_initial_conftests
+    return (yield)
+            ^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/pluggy/_execution.py", line 141, in _multicall
+    next(function_gen)  # first yield
+    ^^^^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/_pytest/capture.py", line 170, in pytest_load_initial_conftests
+    capman.start_global_capturing()
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/_pytest/capture.py", line 779, in start_global_capturing
+    self._global_capturing = _get_multicapture(self._method)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/_pytest/capture.py", line 720, in _get_multicapture
+    return MultiCapture(in_=FDCapture(0), out=FDCapture(1), err=FDCapture(2))
+                                              ^^^^^^^^^^^^
+  File "/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project/.venv/lib/python3.12/site-packages/_pytest/capture.py", line 493, in __init__
+    TemporaryFile(buffering=0),
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/.local/share/uv/python/cpython-3.12.14-macos-aarch64-none/lib/python3.12/tempfile.py", line 631, in TemporaryFile
+    prefix, suffix, dir, output_type = _sanitize_params(prefix, suffix, dir)
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/.local/share/uv/python/cpython-3.12.14-macos-aarch64-none/lib/python3.12/tempfile.py", line 126, in _sanitize_params
+    dir = gettempdir()
+          ^^^^^^^^^^^^
+  File "/Users/rajdeep/.local/share/uv/python/cpython-3.12.14-macos-aarch64-none/lib/python3.12/tempfile.py", line 315, in gettempdir
+    return _os.fsdecode(_gettempdir())
+                        ^^^^^^^^^^^^^
+  File "/Users/rajdeep/.local/share/uv/python/cpython-3.12.14-macos-aarch64-none/lib/python3.12/tempfile.py", line 308, in _gettempdir
+    tempdir = _get_default_tempdir()
+              ^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rajdeep/.local/share/uv/python/cpython-3.12.14-macos-aarch64-none/lib/python3.12/tempfile.py", line 223, in _get_default_tempdir
+    raise FileNotFoundError(_errno.ENOENT,
+FileNotFoundError: [Errno 2] No usable temporary directory found in ['/var/folders/k0/jnr29hhn7cn2csd_lksgmwd00000gn/T/', '/tmp', '/var/tmp', '/usr/tmp', '/Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project']
+
+exec
+/bin/zsh -lc "cat docs/roadmap/pilot_plan.md; rg -n -C 3 'get_speech_events|step_id|\\[.step.\\]' docs/roadmap/llawco_s0/roco_planner_comm.py | head -160; rg -n 'already true|never seen moved|moves.*stays|search' docs/roadmap/reviews/build_06.md" in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ exited 1 in 0ms:
+# Pilot plan for roadmap Stages 2 and 3 (written Dec 4, 2026, before any pilot result)
+
+These are **development pilots**: they decide what to build and test next. They are not the paper's test. The final test
+(303 untouched episodes in 6 unseen scenes) runs only after the method and its plan are frozen.
+
+## Setup shared by both pilots
+- Code: `repo_s6` + checkout `LLawCo_s6` (commit 196eb31: belief tracker full-9, LLawCo patches s0-s0g as checked on
+  `LLawCo_s5`, oracle option B hint; answer cap 1024 for every condition). Started Dec 5, 11:00, dl23 GPUs 4-7, out
+  `stage2/pilot_s6_off` and `stage2/pilot_s6_on`, logs `logs/pilot_s6_*.log`.
+- Started without a reviewer "go" (review 05 held; see `08_ROADMAP_EXECUTION.md`): the delivery and oracle code is the
+  code checked in s5; the open checker gaps are closed after the fact on the pilot logs; the thinking-on gate (<5%
+  cut-offs, no reasoning parsed) is applied per arm on the pilot's own 60 episodes before anything is scored.
+- Episodes: `p2f_dev` positions 2-31 (30 frozen episode ids, in 3 scenes: 11, 11 and 8; positions 0-1 were the smoke
+  test). Same episodes in every condition. Results are also shown per scene.
+- Models: Qwen3.5-9B and Gemma-4-12B. Two runs of every condition (vLLM is not batch-invariant).
+- Conditions use the talk hook (`_t`): the method's block is also shown while negotiating.
+- Machines: dl23 GPUs 4-7 (dl21 not used after noon Dec 4).
+
+## Pilot A (Stage 3): thinking on vs off
+Conditions: plain history (`raw`), full method (`full_t`), advice without labels (`advice_t`), EVU (`evu_t`); thinking off
+and thinking on (`P2F_THINKING=1`: sampling 0.6/0.95, +6,000 tokens, reasoning stripped before the action is parsed).
+2 models x 4 conditions x 2 thinking settings x 2 runs x 30 episodes = 960 episodes.
+Questions, in order:
+1. Does thinking change how the full method compares with plain history (full - raw, thinking on vs off)?
+2. full - advice and full - EVU, both thinking settings.
+Before scoring: thinking runs must show no reasoning text in the parsed actions and a cut-off rate under 5% of calls.
+Known confound: thinking also changes sampling (0.6/0.95 vs greedy), the token limit and the server stop sequence; we
+report it as one **decoding-configuration** change, not as "thinking" alone. The planned test is the interaction
+(full - raw with thinking on) minus (full - raw with thinking off), paired by episode (`analyze_pilot.py interaction`).
+Before the thinking pilot: a 2-episode format check per model and condition (legal actions, no reasoning text parsed as
+an action, unclosed reasoning, stop behaviour, cut-off rate by call type).
+
+## Pilot B (Stage 2): oracle ladder (thinking off)
+Conditions: `raw`, `full_t` (shared with Pilot A), `full_t_o` (full method, block built from the TRUE world graph),
+`state_o` (only the true locations of all objects; stock dialogue; no labels, no advice).
+2 models x 2 new conditions x 2 runs x 30 episodes = 240 more episodes.
+Reading (fixed now):
+- `state_o` >> raw: accurate state information helps this planner; the bottleneck is belief accuracy.
+- `state_o` ~ raw: even perfect location information does not help; the bottleneck is how the planner acts.
+- `full_t_o` vs `full_t`: how much our tracker's errors cost the method.
+- `full_t_o` vs `state_o`: whether partner-commitment information adds anything over the true state.
+`state_o` fails loudly if the true graph is missing (no silent fallback). `full_t_o` swaps the graph inside the current
+method (still model-parsed acts and heuristic matching, only matched objects shown), so `full_t_o` vs `state_o` also
+differs in advice and coverage; we do not attribute that difference to commitments alone. Both robots get the oracle.
+Not yet in the ladder: human-validated speech acts (needs people), oracle entity grounding, oracle commitment status, and
+the commitment-aware policy (Stage 5).
+
+## Numbers
+Success (two runs averaged per episode), progress, termination reasons (`episode_log.py`), loops of 10+ identical actions,
+delivered messages, cut-offs, parse errors. Paired differences with 95% bootstrap ranges over episodes within model.
+30 episodes in 3 scenes is small: there is no reliable detection threshold, intervals are exploratory, and every claim
+made from the pilots is labeled "pilot". Runs with no metrics block (crash, timeout, never started) are counted as
+infrastructure failures, separately from task failures. Nothing from the pilots enters the final test.
+33-        self.planner_prompt_to_save = ""
+34-        self.dialogue_history = ""
+35-        self.talk_counter = 0
+36:        self.step_id = 0
+37-
+38-    def reset(self):
+39-        """
+--
+53-        self.message_prompt_to_save = ""
+54-        self.planner_prompt_to_save = ""
+55-        self.dialogue_history = ""
+56:        self.step_id = 0
+57-        self.talk_counter = 0
+58-        self.speech_events_history = []
+59-        if hasattr(self, "_p2f"):  # >>> p2f patch: per-episode ledger reset
+--
+65-            del self._p2f_v5
+66-        self._p2f_oracle_logged = False  # >>> p2f patch: oracle reset
+67-
+68:    def _is_talk_turn(self, step_id: int) -> bool:
+69-        """
+70-        Determine if it's this agent's turn to talk.
+71-        Discussion order: relative step 0, 2, 4 -> agent 0 talks; relative step 1, 3, 5 -> agent 1 talks
+72-        Each agent talks 3 times in 6 steps (3 rounds).
+73-        """
+74:        return step_id + int(self.agents[0].uid) in [2, 4, 6]
+75-
+76:    def _is_listening_turn(self, step_id: int) -> bool:
+77-        """
+78-        Determine if it's this agent's turn to listen.
+79-        Discussion order: relative step 0, 2, 4 -> agent 0 talks; relative step 1, 3, 5 -> agent 1 talks
+80-        Each agent talks listening times in 6 steps (3 rounds).
+81-        """
+82:        return step_id - int(self.agents[0].uid) in [1, 3, 5]
+83-
+84-    def parse_speech(self, observations, sep_token="<|SEP|>"):
+85-        speech_events = []
+--
+88-        _ser = observations.get("events_serial", None) if hasattr(observations, "get") else None  # >>> p2f patch: s0g (was # >>> p2f patch: s0f)
+89-        _ser = int(_ser.reshape(-1)[0]) if _ser is not None else getattr(self.env_interface, "_p2f_ev_serial", None)
+90-        if _ser is not None and _ser == getattr(self, "_p2f_ev_seen", None):
+91:            print(f"[p2f] stale speech events skipped step={observations['step']} uid={self.agents[0].uid}")
+92-            return speech_events
+93-        self._p2f_ev_seen = _ser
+94-        for speech in observations["events"]:
+--
+106-                continue
+107-            import hashlib as _hl  # >>> p2f patch: s0g exact payload log
+108-            print(f"[p2f] speech read uid={self.agents[0].uid} from={agent_name} "
+109:                  f"sha={_hl.sha1(content.encode()).hexdigest()[:12]} step={observations['step']}")
+110-            if str(agent_uid) == "1":
+111-                agent_name = "task giver"
+112-            else:
+113-                agent_name = "task receiver"
+114:            self.speech_events_history.append({"step": observations["step"], "source": agent_name, "content": content})
+115-        return None
+116-
+117-    def prepare_prompt(self, input_instruction: str, world_graph: "WorldGraph", **kwargs) -> Tuple[str, Dict[str, Any]]:
+--
+226-            params["tool_descriptions"] = self.agents[0].tool_descriptions
+227-        if "{dialogue_history}" in self.message_prompt:
+228-            params["dialogue_history"] = self.dialogue_history
+229:        if "{step_id}" in self.message_prompt:
+230:            params["step_id"] = self.step_placeholder
+231-        if "{agent_descriptions}" in self.message_prompt:
+232-            params["agent_descriptions"] = self.agent_descriptions
+233-        if "{tool_list}" in self.message_prompt:
+--
+280-                events.append(self.speech_events_history.pop(0))
+281-            try:  # >>> p2f patch: s0b read the map at message time
+282-                _u = self._agents[0].uid
+283:                self._p2f_full_state(_mode).observe_descr(self._p2f_descr(self.env_interface.world_graph, _u), self.step_id)
+284-            except Exception as _e:  # noqa: BLE001
+285-                if _os.getenv('P2F_ORACLE'):  # >>> p2f patch: s0e
+286-                    raise
+--
+308-            if _mode == "prompt":  # prompt-only control: stock rendering + one fixed reminder
+309-                if not events:
+310-                    return "Empty."
+311:                return "\n".join(f"Step {e['step']}, {e['source']}:\"\"{e['content']}\"\"" for e in events) \
+312-                    + "\n" + REMINDER
+313-            if not hasattr(self, "_p2f"):
+314-                self._p2f = SpeechActDialogue.from_env()
+--
+317-        while len(self.speech_events_history) > 0:
+318-            dialogue_history = self.speech_events_history.pop(0)
+319-            dialogue_descriptions.append(
+320:                f"Step {dialogue_history['step']}, {dialogue_history['source']}:\"\"{dialogue_history['content']}\"\""
+321-            )
+322-        if len(dialogue_descriptions) == 0:
+323-            return "Empty."
+--
+336-        import re as _re
+337-        import sys as _sys
+338-        mode = _os.getenv("P2F_SPEECH_ACTS", "0")
+339:        if mode not in ("v5", "check", "oracle", "v5gate") or self._is_talk_turn(self.step_id) or self._is_listening_turn(self.step_id):
+340-            return None
+341-        if '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s5/src' not in _sys.path:
+342-            _sys.path.insert(0, '/mnt/brain5/scratch/rajdeepm/cse595_project/repo_s5/src')
+--
+362-            descr = ""
+363-        fb = self._p2f_v5.on_decision(action, descr)
+364-        if fb:
+365:            print(f"[p2f] gate {mode} {action} at step {self.step_id}: {fb[:200]!r}")
+366-        return fb
+367-
+368-    def get_next_action(
+--
+373-        verbose: bool = False,
+374-    ) -> Tuple[Dict[int, Any], Dict[str, Any], bool]:
+375-        planner_info: Dict[str, Union[Any, str]] = {}
+376:        self.step_id = int(observations["step"])
+377-        self.parse_speech(observations)
+378-        self.current_error_buffer = ""
+379-        # Early return if planner is already done
+--
+439-                self.talk_counter += 1
+440-                prompt_addition = f"""{llm_response.replace('Talk[]', f'Talk[{self.message_content}]')}\n{self.stopword}{self.planner_config.llm.eot_tag}"""
+441-                prompt_message_addition = (
+442:                    f"""Step {str(self.step_id)}: {llm_response.replace('Talk[]', f'Talk[{self.message_content}]')}\n"""
+443-                )
+444-            else:
+445-                prompt_addition = f"""{llm_response}\n{self.stopword}{self.planner_config.llm.eot_tag}"""
+446:                prompt_message_addition = f"""Step {str(self.step_id)}: {llm_response}\n"""
+447-            self.curr_prompt += prompt_addition
+448-            self.curr_message_prompt += prompt_message_addition
+449-            self.trace += prompt_addition
+--
+461-            # the first required plan
+462-            self.replanning_count += 1
+463-            if self.is_done:  # >>> p2f patch: s0 stop reason
+464:                print(f"[p2f] stop uid={self._agents[0].uid} step={self.step_id} done={self.check_if_agent_done(llm_response) and not locals().get('_p2f_fb')} cap={self.replanning_count - 1 == self.planner_config.replanning_threshold}")
+465-
+466-            # Early return if stop is required
+467-            if self.is_done:
+--
+550-        """
+551-        Replan a high level action using the LLM/VLM
+552-        """
+553:        if self._is_talk_turn(self.step_id):
+554-            message_prompt = self.curr_message_prompt + self._p2f_talk_block(world_graph) + self.message_prompt_post  # >>> p2f patch: s0 talk hook
+555:            message_prompt = message_prompt.replace(self.step_placeholder, str(self.step_id))
+556-            self.message_prompt_to_save = message_prompt
+557-            self.message_content = self.get_talk_input(message_prompt)["llm_response"]
+558-            planner_prompt = self.curr_prompt.replace(self.message_placeholder, self.message_content)
+559-            if not str(self.message_content).strip():  # >>> p2f patch: s0g dropped answer: no speech
+560:                print(f"[p2f] talk turn skipped (empty answer) step={self.step_id} uid={self._agents[0].uid}")
+561-                return {"llm_response": "Thought: I have no message to send.\nWait[]"}
+562-            return {"llm_response": f"Thought: I need to talk.\nTalk[]"}
+563:        elif self._is_listening_turn(self.step_id):
+564-            self.message_content = "I am listening."
+565-            planner_prompt = self.curr_prompt.replace(self.message_placeholder, "")
+566-            return {"llm_response": f"Thought: I need to talk.\nTalk[]"}
+--
+616-                raise
+617-            print(f"[p2f] full objects error: {e!r}")
+618-            descr = ""
+619:        block = self._p2f_full_state(mode).summary(descr, self.step_id)
+620-        if not block:
+621-            return prompt
+
+exec
+/bin/zsh -lc 'PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src .venv/bin/python -m pytest -s -p no:cacheprovider -q tests/test_roadmap_bugs.py' in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ succeeded in 0ms:
+[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "both cushions", "bedroom", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "the cushions", "bedroom", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "cushion_2", "cabinet", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["request", "search", "bees", "kitchen", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["request", "search", "bees", "none", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll move the cup to the table."
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+[p2f] ingest step=4 src=task giver text='I might have seen the cup on the counter.'
+[p2f] acts [["inference", "move", "cup", "counter", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll move the cup to the table."
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+[p2f] ingest step=4 src=task giver text='Sorry, I meant the shelf.'
+[p2f] acts [["correction", "move", "cup", "shelf", "active"]]
+[p2f] ingest step=2 src=task giver text="I'll move the cup to the table."
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+[p2f] ingest step=4 src=task giver text='Actually, could you move the cup?'
+[p2f] acts [["request", "move", "cup", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "all cups", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["request", "search", "both cups", "none", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "cushion", "cabinet_2", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll move the cup to the table."
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+[p2f] ingest step=4 src=task giver text="I'll look for the cup in the kitchen."
+[p2f] acts [["intention", "search", "cup", "kitchen", "active"]]
+[p2f] ingest step=6 src=task giver text='Could you move the cup to the table instead?'
+[p2f] acts [["request", "move", "cup", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["request", "search", "bees", "kitchen", "active"]]
+[p2f] ingest step=80 src=task giver text='x'
+[p2f] acts [["request", "search", "bees", "kitchen", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["request", "search", "phone", "living room", "active"]]
+[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "mug", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["request", "search", "all cups", "none", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "cushion", "cabinet_2 in kitchen_9", "active"]]
+.[p2f] ingest step=6 src=task giver text='Could you move the cup?'
+[p2f] acts [["request", "move", "cup", "table", "active"]]
+[p2f] ingest step=4 src=task giver text="I'll move the cup."
+[p2f] acts [["intention", "move", "cup", "table", "retracted"]]
+[p2f] ingest step=2 src=task giver text="I'll move the cup to the table."
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+[p2f] ingest step=4 src=task giver text='Sorry, cup_1 goes to the shelf.'
+[p2f] acts [["correction", "move", "cup_1", "shelf", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll move the cup to the table."
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["request", "search", "bees", "kitchen_2", "active"]]
+[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["request", "search", "both cups", "kitchen", "active"]]
+.[p2f] parse empty for 'hello'
+..[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["request", "search", "cup", "none", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll move the cup to the table."
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+.[p2f] ingest step=6 src=task giver text='Could you move the cup?'
+[p2f] acts [["request", "move", "cup", "table", "active"]]
+[p2f] ingest step=4 src=task giver text="I'll move the cup."
+[p2f] acts [["intention", "move", "cup", "table", "retracted"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "the vase", "the table in the bedroom please", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll move the vase to a different table."
+[p2f] acts [["intention", "move", "the vase", "a different table in the living room", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "search", "the vase", "the rooms", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll move all cups to a different table."
+[p2f] acts [["intention", "move", "all cups", "a different table in the living room", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "vase", "living room table", "active"]]
+.[p2f] ingest step=2 src=task giver text='x'
+[p2f] acts [["intention", "move", "vase", "living room table", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll move the vase."
+[p2f] acts [["intention", "move", "vase", "living room table", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll do it."
+[p2f] acts [["intention", "move", "vase", "living room table", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll do it."
+[p2f] acts [["intention", "move", "cup", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll do it."
+[p2f] acts [["intention", "move", "both cups", "table", "active"]]
+.[p2f] ingest step=2 src=task giver text="I'll do it."
+[p2f] acts [["intention", "move", "all cups", "table", "active"]]
+.
+40 passed in 0.01s
+
+exec
+/bin/zsh -lc 'git diff --quiet 196eb31 -- src/p2f/partnr/full_belief.py src/p2f/partnr/commitments.py tests/test_roadmap_bugs.py 2>/dev/null' in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ succeeded in 1289ms:
+exec
+/bin/zsh -lc "rg -n 'def get_objects_descr|unknown room|in an unknown room|held by' docs/roadmap/llawco_s0 scripts/stage2/patch_llawco.py | head -75; rg -n 'in an unknown room' docs/roadmap/smoke | head -15; cat docs/roadmap/reviews/build_06.md" in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ succeeded in 0ms:
+Build task (you may edit files; do not commit). Context: your review `docs/roadmap/reviews/review_05.md`.
+The pilots are now RUNNING on frozen copies (`repo_s6`/`LLawCo_s6` on dl23: tracker full-9, commit 196eb31; the LLawCo
+patches are unchanged from LLawCo_s5). So nothing may change the LLawCo patches (`scripts/stage2/patch_llawco.py`) or
+`src/`. Your job: make the CHECKERS sound, so they can be run after the fact on the pilot logs, which contain exactly the
+log lines the s5 smoke logs contain (`[p2f] speech sent/read`, `delivered`, `stop`, `ingest`, `TRUTH`/`BLOCK`, thinking
+drop lines, saved prompts and traces).
+Edit only: `scripts/stage2/s0_check.py`, `scripts/stage2/s0_oracle_check.py`, a new `scripts/stage2/think_check.py`,
+and tests under `tests/` (use `.venv/bin/python -m pytest -q`; all tests must pass).
+1. Delivery (`exact()`): fix every gap you listed in review 05 that the existing logs allow fixing: pair each send with its
+   read by order and step (not just sha), so a duplicate read of an identical message cannot hide a lost one; an active
+   receiver with no later `delivered` marker but a later plan of any kind must still read it; a stopped receiver's
+   missing read is reported (counted, not failed) and a post-stop read that appears in any later prompt fails; match the
+   exact `Step s, role:""text""` line count in EVERY saved prompt of the receiver after the read, not only the last talk
+   prompt, and flag the same text at any other step; tracker ingest compares the full text if the log line has it, else
+   say in output that only 60 chars are compared. If something cannot be checked from the logs, print it as UNCHECKED.
+2. Oracle: scope pending checks to one episode; a duplicate object row with different locations fails; a block with no
+   paired TRUTH fails; the comma-suffix match only accepts the exact `", TRUE location (oracle)"` suffix; a Place result
+   must match the target or the location the simulator reports for that object next (no blanket "floor_"/"held by").
+3. `think_check.py <results dir>`: per model x arm, from run.log files: thinking calls, answer cut-offs and drops by
+   reason and by call type (action vs talk), and a leak scan of every logged answer/action/message for reasoning text
+   (Gemma without channel markers, e.g. 'thought\r\n', planning prose before 'Thought:', 'Thinking Process', '<think>',
+   '<|channel>'); report rates against the 5% gate per arm. Print offending examples.
+Keep it simple and readable; short docstrings. At the end print a summary of what changed and what remains unchecked.
+
+exec
+/bin/zsh -lc "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src .venv/bin/python -c '
+import contextlib, io, subprocess, sys, types
+from p2f.partnr import full_belief as new
+name = '\\''p2f.partnr.full_belief_8'\\''
+old = sys.modules[name] = types.ModuleType(name)
+source = subprocess.check_output(['\\''git'\\'','\\''show'\\'','\\''e02c46d:src/p2f/partnr/full_belief.py'\\''], stderr=subprocess.DEVNULL)
+exec(compile(source, name, '\\''exec'\\''), old.__dict__)
+T = '\\''cup_1: table_5 in kitchen_1'\\''
+U = '\\''cup_1: table_5 in an unknown room'\\''
+S = '\\''cup_1: shelf_1 in kitchen_1'\\''
+C = '\\''cup_1: counter_2 in hallway_1'\\''
+def check(label, kind, obj, loc, before, rows):
+    print(label)
+    for module in [old, new]:
+        for oracle in [False, True]:
+            tr = module.FullBelief(mode='\\''full'\\'', oracle=oracle)
+            tr.observe_descr(before, 1)
+            tr.parse = lambda *_: [dict(act_type='\\''intention'\\'', kind=kind, object=obj, location=loc)]
+            with contextlib.redirect_stdout(io.StringIO()):
+                tr.ingest([dict(step=2,source='\\''task giver'\\'',content=\"I'\\''ll take care of the cup.\")])
+            labels = []
+            for step, row in rows:
+                s = tr.summary(row, step=step)
+                c = tr.ledger[0]
+                labels.append('\\''done'\\'' if '\\''Already done'\\'' in s else '\\''already'\\'' if c.already else '\\''unverified-at-target'\\'' if c.unmoved else '\\''pending'\\'')
+            print(module.VERSION, '\\''oracle'\\'' if oracle else '\\''private'\\'', *labels, sep='\\'' | '\\'')
+check('\\''Search: irrelevant instance first appears, then target cup leaves'\\'', '\\''search'\\'', '\\''cup'\\'', '\\''kitchen'\\'', T, [(3,T),(4,T+'\\''\\ncup_2: shelf_3 in hallway_1'\\''),(5,C)])
+check('\\''Move: temporarily unknown room, same table'\\'', '\\''move'\\'', '\\''cup'\\'', '\\''kitchen table'\\'', T, [(3,T),(4,U),(5,T),(6,C)])
+check('\\''Move: receiver moves cup away/back while partner idle'\\'', '\\''move'\\'', '\\''cup'\\'', '\\''table'\\'', T, [(3,T),(4,'\\''cup_1: held by you'\\''),(5,T)])
+check('\\''All: existing cup becomes unknown, then new cup discovered off target'\\'', '\\''move'\\'', '\\''all cups'\\'', '\\''table'\\'', C, [(3,T),(4,'\\''cup_1: unknown'\\''),(5,T+'\\''\\ncup_2: shelf_1 in kitchen_1'\\'')])
+check('\\''Both: both already there, one moves away and back'\\'', '\\''move'\\'', '\\''both cups'\\'', '\\''table'\\'', T+'\\''\\ncup_2: table_5 in kitchen_1'\\'', [(3,T+'\\''\\ncup_2: table_5 in kitchen_1'\\''),(4,T+'\\''\\ncup_2: held by your partner'\\''),(5,T+'\\''\\ncup_2: table_5 in kitchen_1'\\'')])
+'" in /Users/rajdeep/Documents/Bhutu University of Michigan - Ann Arbor Grad/Fall 2026/CSE 595 - Natural Language Processing/Project
+ succeeded in 1297ms:
+Search: irrelevant instance first appears, then target cup leaves
+full-8 | private | already | already | already
+full-8 | oracle | already | already | already
+full-9 | private | already | done | done
+full-9 | oracle | already | done | done
+Move: temporarily unknown room, same table
+full-8 | private | already | already | already | already
+full-8 | oracle | already | already | already | already
+full-9 | private | already | pending | done | done
+full-9 | oracle | already | pending | done | done
+Move: receiver moves cup away/back while partner idle
+full-8 | private | already | already | already
+full-8 | oracle | already | already | already
+full-9 | private | already | pending | done
+full-9 | oracle | already | pending | done
+All: existing cup becomes unknown, then new cup discovered off target
+full-8 | private | done | done | done
+full-8 | oracle | done | done | done
+full-9 | private | done | pending | pending
+full-9 | oracle | done | pending | pending
+Both: both already there, one moves away and back
+full-8 | private | already | already | already
+full-8 | oracle | already | already | already
+full-9 | private | already | pending | already
+full-9 | oracle | already | pending | already
+
+codex
+**Fixes.** Full-9 passes all six cases and all 40 tracker tests. Leaving restores pending, returning to the exact baseline row records completion, and switching between matching tables preserves “already true.” “Both” shows the destination satisfied with completion unverified. “All” reopens when a new cup is found elsewhere, and also when a previously placed cup’s location becomes unknown.
+
+**New bugs.** Two false completions reproduced against full-8. Both suppress the pending entry.
+
+- **Move.** A cup is already on `table_5 in kitchen_1` when the partner promises to move it to the kitchen table. The map briefly says `table_5 in an unknown room`, then restores the original row. Full-9 says “Already done” even though the cup never moved.
+- **Search.** The partner says “I’ll look for a cup in the kitchen” while `cup_1` is already visible there. The receiver then sees `cup_2` in the hallway, with `cup_1` unchanged. Full-9 says “Already done” based on the unrelated sighting, in both tracker modes.
+
+**Verdict.** Stop `full_t` and `full_t_o` as development comparisons. Both can turn an unfulfilled plan into “Already done.”
+hook: Stop
+hook: Stop Completed
+tokens used
+70,062
+**Fixes.** Full-9 passes all six cases and all 40 tracker tests. Leaving restores pending, returning to the exact baseline row records completion, and switching between matching tables preserves “already true.” “Both” shows the destination satisfied with completion unverified. “All” reopens when a new cup is found elsewhere, and also when a previously placed cup’s location becomes unknown.
+
+**New bugs.** Two false completions reproduced against full-8. Both suppress the pending entry.
+
+- **Move.** A cup is already on `table_5 in kitchen_1` when the partner promises to move it to the kitchen table. The map briefly says `table_5 in an unknown room`, then restores the original row. Full-9 says “Already done” even though the cup never moved.
+- **Search.** The partner says “I’ll look for a cup in the kitchen” while `cup_1` is already visible there. The receiver then sees `cup_2` in the hallway, with `cup_1` unchanged. Full-9 says “Already done” based on the unrelated sighting, in both tracker modes.
+
+**Verdict.** Stop `full_t` and `full_t_o` as development comparisons. Both can turn an unfulfilled plan into “Already done.”

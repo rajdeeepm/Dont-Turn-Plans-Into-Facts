@@ -292,7 +292,7 @@ def test_first_seen_already_at_target_is_not_done():
     s = t.summary("vase_0: table_38 in living_room_1", step=3)
     assert "vase" not in done_line(s)
     assert "never seen moved there" in s and "vase -> living room table" in s
-    assert "plans, not facts): none" in s  # not listed as pending either: the target holds, nobody is known to have acted
+    assert "vase -> living room table" in s.split("plans, not facts):")[1].split("\n")[0]  # full-11: still pending
 
 
 def test_seen_elsewhere_then_at_target_is_done():
@@ -389,3 +389,26 @@ def test_relative_move_needs_a_different_spot_not_a_different_row_text():
     t = _said_with("cup_1: table_5 in an unknown room", "cup", "a different table")
     assert "cup" not in done_line(t.summary("cup_1: table_5 in kitchen_1", step=3))
     assert "cup" in done_line(t.summary("cup_1: table_9 in dining_room_1", step=4))
+
+
+# ------------------------------------------------------------ full-11 (review 07, GPT 6.2 Sol)
+def test_all_is_undone_when_a_new_match_turns_up_already_at_the_target():
+    t = _said_with("cup_1: shelf_1 in hallway_1", "all cups", "kitchen table")
+    t.summary("cup_1: held by your partner", step=3)
+    assert "cups" in done_line(t.summary("cup_1: table_5 in kitchen_1", step=4))
+    s = t.summary("cup_1: table_5 in kitchen_1\ncup_2: table_5 in kitchen_1", step=5)  # cup_2 never seen moved
+    assert "cups" not in done_line(s)
+
+
+def test_hyphenated_room_in_target_is_kept():
+    t = _said_with("cup_1: shelf_1 in hallway_1", "cup", "dining-room table")
+    t.summary("cup_1: held by your partner", step=3)
+    assert "cup" not in done_line(t.summary("cup_1: table_5 in kitchen_1", step=4))
+    assert "cup" in done_line(t.summary("cup_1: table_9 in dining_room_1", step=5))
+
+
+def test_other_match_already_at_target_keeps_the_plan_pending():
+    t = _said_with("cup_1: shelf_1 in hallway_1", "the cup", "kitchen table")
+    s = t.summary("cup_1: shelf_1 in hallway_1\ncup_2: table_5 in kitchen_1", step=3)
+    assert "cup" not in done_line(s)
+    assert "the cup -> kitchen table" in s.split("plans, not facts):")[1].split("\n")[0]

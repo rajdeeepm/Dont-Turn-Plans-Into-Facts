@@ -25,7 +25,7 @@ except ImportError:  # pragma: no cover
     from commitments import (PLACES, Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects,  # type: ignore
                              phrase_words, place_matches, refers_to, split_objects)
 
-VERSION = "full-10"  # full-2: acts that name no specific object are not listed (they can never be seen done)
+VERSION = "full-11"  # full-2: acts that name no specific object are not listed (they can never be seen done)
 # full-3 (roadmap Dec 3, section 2.1): instance ids kept; quantities; a search with a place needs the object there;
 #   "unknown" is not labelled observed; only a correction or a newer plan/request replaces a plan (a guess does not);
 #   a commitment once seen done stays done, and where the object is now is shown separately.
@@ -129,7 +129,7 @@ def known(where: str) -> bool:
 def place_words(location: str) -> str:
     """Keep only words that can name a place: furniture/room vocabulary, ids, and words of the observed place itself."""
     _P = PLACES
-    keep = [w for w in str(location).lower().replace(",", " ").split()
+    keep = [w for w in str(location).lower().replace(",", " ").replace("-", " ").split()  # full-11: 'dining-room'
             if _ID.fullmatch(w) or w.rstrip("s") in _P or w in _P or w.rstrip("s") in ("room", "area")]
     return " ".join(keep)
 
@@ -338,7 +338,8 @@ class FullBelief(CommitmentTracker):
         for c in active:  # once seen done, a commitment stays done (the object may move later: shown above),
             if c.seen_done and wanted(c.object) != "all":  # except 'all': a newly found match elsewhere reopens it
                 continue
-            c.already = c.unmoved = False  # full-9: recomputed at every block (an object can leave and come back)
+            c.already = c.unmoved = c.seen_done = False  # full-9: recomputed at every block (an object can leave and
+            # come back); full-11: 'all' too ('done' must hold again with every match, newly found ones included)
             if not self.observed_done(c, objs):
                 c.seen_done = False
                 continue
@@ -366,8 +367,8 @@ class FullBelief(CommitmentTracker):
         searched = {k: v for k, v in searched.items() if v is not None}
 
         def pick(*acts):
-            return [c for c in active if c.act in acts and not done[id(c)] and id(c) not in searched and not c.already
-                    and not c.unmoved]
+            return [c for c in active if c.act in acts and not done[id(c)] and id(c) not in searched and not c.already]
+            # full-11: 'seen at the target, never seen moved there' stays pending too: nobody is seen to have done it
         seen_done = [c for c in active if done[id(c)]]
         if seen_done:
             lines.append("Already done (you saw it): " + "; ".join(self._what(c) for c in seen_done))
