@@ -42,6 +42,11 @@ read-only); its reviews are saved in `docs/roadmap/reviews/`.
   objects the robot has not found). Fixes in `patch_s0f`; new copy `repo_s3`/`LLawCo_s3`; both checks re-running.
   Details: `docs/roadmap/stage0_audit.md`. Pilots still on hold.
 
+- Dec 4, evening: s3 checks passed (thinking leaks gone, cut-offs <5%). Review 04 (GPT 6.2 Sol) still held all
+  pilots: exact payload checks, delivery edge cases, dropped answers, oracle option B. Done in `patch_s0g` + exact
+  checkers; s4 checks pass. Manual spot-check found the tracker marking a plan done when the object had simply always
+  been at the target: fixed in full-8. Final checks on `repo_s5`/`LLawCo_s5` running; then review 05.
+
 ## Stage 0: trustworthy infrastructure (in progress)
 Every fix applies to **every condition**, including plain history, so earlier numbers are not comparable to new ones.
 1. Message delivery: read the queue once per step and give the same events to the action prompt, the talk prompt and the

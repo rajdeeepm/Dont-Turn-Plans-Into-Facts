@@ -68,3 +68,37 @@ Read the blocks of every full / full_t / full_t_o episode of the smoke test:
     (model behaviour under thinking, not leaked reasoning); it contains a blank line, and dialogue lines split at blank
     lines, so it is matched by prefix. Tests added (95 pass). The final checker still fails the s2 runs for the s2 bugs.
 - Known for the pilots: empty messages after a dropped answer, and EVU notes sent as messages, are counted per arm.
+
+## Review 04 fixes and the `repo_s4`/`LLawCo_s4` checks (Dec 4, 18:42-19:47; checkers finalized 22:00)
+Review 04 (`reviews/review_04.md`) held all pilots. Fixed in `patch_s0g` + checkers:
+- Speech: the batch serial travels with the batch; pending speech is cleared on reset; `<|SEP|>` splits once (talk skill
+  and reader); every event is logged when the simulator emits it and when a planner reads it, with a hash and the full
+  text. A talk turn whose answer was dropped emits no speech (logged, the robot Waits).
+- Thinking: an answer cut off by the token limit, even after the reasoning closed, and a Gemma answer starting with the
+  bare "thought" label, are dropped (logged with the reason).
+- Oracle arms: option B (review 04): the action-time block ends with a note to reach an object before Pick; the true
+  rows behind each block are logged (`[p2f] TRUTH`).
+- Delivery check, exact mode: every emitted event is read once by the other robot (same hash), and its exact text is in
+  the receiver's action trace and talk prompt (and tracker, method arms). Reads by a robot that had already stopped
+  (Done or a cap) are counted separately: they reach no prompt by design.
+- Oracle check, exact mode: every object row of every block equals the true-graph row logged with it; in `state_o` every
+  true object must be listed; Pick/Place checks use each action's own result.
+- Launchers always set `P2F_THINKING` (0/1) explicitly. Re-running `patch_llawco.py --s0` is a no-op (verified by diff;
+  an earlier version re-applied two patches whose marker lines later patches had rewritten, which would have skipped all
+  speech: caught before any run).
+
+s4 evidence (`smoke/s4_*.txt`): delivery exact OK on all four runs (Qwen off: 206 events sent, 206 read, 36 read by a
+robot that had stopped; Gemma off 173/173; Qwen on 94/94, 1 late; Gemma on 96/96). Oracle exact OK (2,149 block rows,
+0 mismatches). Format: thinking off 1 cut-off in ~1,700 steps; thinking on 0 leaks, cut-offs 0-4.4% per arm (all
+"cut off" drops), 3 talk turns skipped. Option B: Qwen `state_o` Pick on unseen objects 14 -> 1; Qwen `full_t_o` 75 -> 45
+(42 of them one robot in one episode, repeating Pick[vase_0] despite the note): a known limit, not tuned further.
+
+**Spot-check of full-7 transitions (s4, `full_t`):** Gemma episode 369 correct for named objects (plans stay "plans, not
+facts" until each object is seen on the bedroom table, one by one). Collective references ("I will move the objects")
+create no entry for the partner (known limit, like room-level division of labour). **Error found in Qwen episode 370:**
+the partner said it would move the vase, candle and bowl to "the living room table"; the robot first saw them on that
+table, where they had been all along, and the block said "Already done (you saw it)": a plan turned into a fact by the
+tracker itself. **full-8:** a move counts as done only if the object was seen somewhere else first (when it was said,
+or held / elsewhere afterwards); otherwise "Seen at the target, but never seen moved there (it may have been there all
+along)". 3 new tests; 7 older tests now record an off-target sighting first (100 tests pass). New copy
+`repo_s5`/`LLawCo_s5` (commit e02c46d); all four checks re-running.
