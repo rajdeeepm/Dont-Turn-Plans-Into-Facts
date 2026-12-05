@@ -74,3 +74,16 @@ differ; label failure causes. Human validation of the labels is a team task.
 ## Stage 2: oracle ladder, Stage 3: thinking-on pilot, Stages 4-5
 As in the roadmap. Stage 3 starts with a format check of thinking-mode answers, and separates thinking from the sampling
 and token-limit changes where the server allows it. Pilot: 30 development episodes x 2 models x 4 conditions x 2 runs.
+- **Dec 5, 10:53: review 05 = hold all pilots** (`reviews/review_05.md`). Decision (to stop the fix-and-check loop, with
+  the user's go-ahead for execution): fix what changes the method's behaviour before the pilots, check the rest after the
+  fact on the pilot logs.
+  - Before: tracker full-9 (`done` needs the object seen off the target first, a second matching table is not a move;
+    `already` recomputed, so leave-and-return works; `all` reopens on a new match). 104 tests pass. Commit 196eb31.
+  - After (logs already hold what is needed): delivery/oracle checker gaps and a per-arm thinking-format check
+    (`reviews/build_06.md`, being built by GPT 6.2 Sol). An arm that fails the thinking gate on the pilot data is
+    reported as failing, not scored.
+  - Known limits, reported: actor attribution (a move seen done does not say who did it); `full_t_o` samples the true graph
+    only at message/replan time; repeated Pick on unseen objects in oracle arms.
+- **Dec 5, 11:00: pilots started** on `repo_s6`/`LLawCo_s6` (only `full_belief.py` differs from `repo_s5`; LLawCo_s6 =
+  LLawCo_s5 with the p2f path changed, verified by diff), dl23 GPUs 4-7: Pilot A off + Pilot B (12 arms incl. run 2,
+  GPUs 6/7), Pilot A on (8 arms, GPUs 4/5). Every arm confirmed loading full-9 from repo_s6.
