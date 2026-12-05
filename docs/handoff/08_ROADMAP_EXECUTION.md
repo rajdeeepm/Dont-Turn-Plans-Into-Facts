@@ -87,3 +87,13 @@ and token-limit changes where the server allows it. Pilot: 30 development episod
 - **Dec 5, 11:00: pilots started** on `repo_s6`/`LLawCo_s6` (only `full_belief.py` differs from `repo_s5`; LLawCo_s6 =
   LLawCo_s5 with the p2f path changed, verified by diff), dl23 GPUs 4-7: Pilot A off + Pilot B (12 arms incl. run 2,
   GPUs 6/7), Pilot A on (8 arms, GPUs 4/5). Every arm confirmed loading full-9 from repo_s6.
+- **Dec 5, ~12:40: s6 pilots stopped** (user's call) after review 06 found two tracker false completions in full-9;
+  partial outputs kept as `stage2/ABORTED_pilot_s6_*`, never used. full-10 (review 06 cases) -> review 07 found three more
+  real ones (`all` latched; 'dining-room' dropped; another match at the target dropped an open plan) -> full-11.
+  Review 08 (gate: a block may not show a world state the robot has not seen, nor silently drop a plan whose target is
+  not true): **GO**. Known limits (agreed): stale-baseline timing/attribution; 'searched, not found' leaves pending on its
+  own line; a search satisfied by a move within the room; kind=other ("I'll tell you when ...").
+- **Dec 5, 13:02: pilots restarted** on `repo_s7`/`LLawCo_s7` (commit de70cfb, full-11; only `full_belief.py` differs
+  from repo_s6, checksums match the commit; LLawCo_s7 = LLawCo_s6 with the p2f path changed), all 20 arms, fresh
+  folders `stage2/pilot_s7_{off,on}`. Verified: all four manifests pin de70cfb + LLawCo_s7; thinking 0/1 as planned
+  (Qwen thinking top_k 20, presence 1.5); every arm loads full-11 from repo_s7.

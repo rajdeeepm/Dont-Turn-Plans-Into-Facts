@@ -4,10 +4,10 @@ These are **development pilots**: they decide what to build and test next. They 
 (303 untouched episodes in 6 unseen scenes) runs only after the method and its plan are frozen.
 
 ## Setup shared by both pilots
-- Code: `repo_s6` + checkout `LLawCo_s6` (commit 196eb31: belief tracker full-9, LLawCo patches s0-s0g as checked on
-  `LLawCo_s5`, oracle option B hint; answer cap 1024 for every condition). Started Dec 5, 11:00, dl23 GPUs 4-7, out
-  `stage2/pilot_s6_off` and `stage2/pilot_s6_on`, logs `logs/pilot_s6_*.log`.
-- Started without a reviewer "go" (review 05 held; see `08_ROADMAP_EXECUTION.md`): the delivery and oracle code is the
+- Code: `repo_s7` + checkout `LLawCo_s7` (commit de70cfb: belief tracker full-11, LLawCo patches s0-s0g as checked on
+  `LLawCo_s5`, oracle option B hint; answer cap 1024 for every condition). Started Dec 5, 13:02, dl23 GPUs 4-7, out
+  `stage2/pilot_s7_off` and `stage2/pilot_s7_on`, logs `logs/pilot_s7_*.log`.
+- Reviewer GO on the tracker (review 08). Review 05 held on checker gaps: the delivery and oracle code is the
   code checked in s5; the open checker gaps are closed after the fact on the pilot logs; the thinking-on gate (<5%
   cut-offs, no reasoning parsed) is applied per arm on the pilot's own 60 episodes before anything is scored.
 - Episodes: `p2f_dev` positions 2-31 (30 frozen episode ids, in 3 scenes: 11, 11 and 8; positions 0-1 were the smoke
