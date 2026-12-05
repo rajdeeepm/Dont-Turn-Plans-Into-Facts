@@ -1,0 +1,22 @@
+## qwen35_9b
+advice_t: ordinary arm, blocks with true-state text: 0
+evu_t: ordinary arm, blocks with true-state text: 0
+full: ordinary arm, blocks with true-state text: 0
+full_t: ordinary arm, blocks with true-state text: 0
+full_t_o: oracle arm, block rows checked against the true graph: 96, mismatches 0
+full_t_o: oracle arm, simulator moves checked against the next block: 12, mismatches 0
+raw: ordinary arm, blocks with true-state text: 0
+state_o: oracle arm, block rows checked against the true graph: 955, mismatches 0
+state_o: oracle arm, simulator moves checked against the next block: 14, mismatches 0
+ORACLE OK
+## gemma4_12b
+advice_t: ordinary arm, blocks with true-state text: 0
+evu_t: ordinary arm, blocks with true-state text: 0
+full: ordinary arm, blocks with true-state text: 0
+full_t: ordinary arm, blocks with true-state text: 0
+full_t_o: oracle arm, block rows checked against the true graph: 102, mismatches 0
+full_t_o: oracle arm, simulator moves checked against the next block: 13, mismatches 0
+raw: ordinary arm, blocks with true-state text: 0
+state_o: oracle arm, block rows checked against the true graph: 590, mismatches 0
+state_o: oracle arm, simulator moves checked against the next block: 20, mismatches 0
+ORACLE OK

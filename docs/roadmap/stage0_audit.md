@@ -102,3 +102,21 @@ tracker itself. **full-8:** a move counts as done only if the object was seen so
 or held / elsewhere afterwards); otherwise "Seen at the target, but never seen moved there (it may have been there all
 along)". 3 new tests; 7 older tests now record an off-target sighting first (100 tests pass). New copy
 `repo_s5`/`LLawCo_s5` (commit e02c46d); all four checks re-running.
+
+## Final checks on `repo_s5`/`LLawCo_s5` (commit e02c46d, full-8; Dec 4, 21:47-22:59)
+Same four runs as s4 (2 dev episodes, ids 369/370; thinking off: 7 arms; thinking on: raw, full_t, advice_t, evu_t).
+Evidence: `smoke/s5_*.txt`.
+- **Delivery, exact mode: OK on all four runs.** Qwen off: 175 events sent, 175 read (1 by a robot that had stopped);
+  Gemma off 170/170; Qwen on 93/93; Gemma on 94/94. No duplicate, lost, altered or stale message; tracker ingests match.
+- **Oracle, exact mode: OK.** 1,743 block rows checked against the true graph logged with them (Qwen: 955 `state_o` +
+  96 `full_t_o`; Gemma: 590 + 102), 0 mismatches; 46 simulator Pick/Place moves checked against the next block, 0
+  mismatches; no true-state text in any ordinary arm.
+- **Format, thinking off:** 1 cut-off in 1,733 planner steps (Qwen `advice_t`); 0 leaks, 0 unparsed, 0 tracebacks.
+- **Format, thinking on:** 0 leaked reasoning, 0 bare-label drops, 0 tracebacks, 0 stale skips. Cut-offs (all dropped
+  with reason "cut off") per thinking call: Qwen raw 0/86, advice_t 0/72, evu_t 2/68 (2.9%), full_t 3/79 (3.8%);
+  Gemma raw 0/86, full_t 2/60 (3.3%), advice_t 3/73 (4.1%), **evu_t 5/95 (5.3%, just above the 5% gate)**. Unparsed
+  actions: Gemma evu_t 8, advice_t 6, Qwen full_t 2, evu_t 2 (the planner's normal "can not be parsed, try again"
+  retry). Talk turns skipped after a dropped answer: 6.
+- **full-8 in use:** Qwen `full_t` blocks carry 60 "Seen at the target, but never seen moved there" lines, all from
+  the episode-370 case that full-7 got wrong (vase, candle, bowl first seen on the living-room table, where they had
+  been all along): the tracker no longer calls these "Already done". Gemma and the other arms: 0 such lines.
