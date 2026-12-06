@@ -11,7 +11,8 @@ Three episodes read in full (thinking off, Qwen3.5-9B):
 | 373, `state_o` (both runs fail) | `Place[candle_holder_0, on, shelves_24, next_to, None]` x41 | every result: "Incorrect syntax ... Spatial_constraint was valid, but reference_object was none"; the robot resends the same malformed action; its partner sends the same request x36 | malformed action not repaired from the error text |
 | 373, `full_t` | `Navigate[bedroom_2]` x34 / `Navigate[table_53]` x33 | each succeeds; the robots keep going to the same place | no-progress navigation loop |
 
-Reading: the losses are action-level loops (waiting on a partner's plan, not repairing a malformed action, repeated
-navigation), not wrong beliefs about where objects are. This matches the oracle result (`state_o` also loses) and the
+Reading (tentative, review 09): the lost runs we read end in action-level loops (waiting on a partner's plan, not
+repairing a malformed action, repeated navigation) rather than in wrong beliefs about where objects are. This does NOT
+establish the bottleneck: the oracle arms also add prompt length, salient rows and the approach hint. This matches the oracle result (`state_o` also loses) and the
 thinking-on result (loops in `full_t`: 55% off, 5% on). Three episodes are examples, not a rate: a loop classifier over
 all lost runs is the next step if this goes in the paper.

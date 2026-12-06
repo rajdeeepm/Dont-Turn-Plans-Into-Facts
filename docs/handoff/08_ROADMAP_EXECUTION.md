@@ -119,3 +119,12 @@ and token-limit changes where the server allows it. Pilot: 30 development episod
     interaction +21.7 [+10.0, +35.0]; advice_t +16.7 [+3.3, +31.7]; evu_t +15.0 [+3.3, +30.0]. 10-repeat loops in full_t:
     55% off, 5% on. With thinking on, no arm differs clearly from plain history. Reported as one decoding-configuration
     change (sampling, token limit and stop rules change with thinking), PILOT, 30 dev episodes.
+- **Dec 6: review 09** (`reviews/review_09.md`) on the pilots: readings mostly supported, with corrections now adopted:
+  the Qwen OFF penalty is real in all scenes and both repeats, but the oracle result does NOT establish that the
+  bottleneck is action selection (prompt length, salient rows and the approach hint are confounded); say the ON
+  interaction means the OFF penalty "was no longer evident" under the ON configuration; Qwen `evu_t` ON fails the format
+  gate (visible EVU text in 4 tool calls and 2 messages) and Gemma ON fails the cut-off gate: both kept as diagnostics,
+  not scored. Full vs advice: -1.7 [-13.3, +10.0] OFF, +3.3 [-3.3, +11.7] ON (no label claim). To audit: 34 graph-update
+  skips in Qwen `state_o` episode 409 (without it: -17.2). Next, in order: (1) first-divergence audit of paired Qwen
+  trajectories (no GPU); (2) Stage 4 oracle test: true vs layout-matched masked rows x approach hint on/off + fresh plain
+  (Qwen OFF, 300 runs, ~6 GPU-h); (3) Stage 5 typed vs untyped under the same cost-aware policy (360 runs).
