@@ -107,3 +107,15 @@ and token-limit changes where the server allows it. Pilot: 30 development episod
   lines flag a placed object whose TRUE location is not the Place target (floor, or a neighbouring table, e.g. a vase
   placed on chair_10 that the true graph puts on table_21): the simulator's ground truth, shown correctly; the strict
   checker counts it. Outputs in `roadmap/pilots/`.
+- **Dec 5: Pilot A on finished** (23:24 Qwen, 23:46 Gemma; 0 infrastructure failures). Delivery check OK, both models.
+  Tables + on/off interaction: `roadmap/pilots/pilot_on_tables.md`; thinking gate: `roadmap/pilots/think_on.txt`.
+  - **Thinking gate.** Qwen: cut-offs 1.4-3.7% per arm (pass). Gemma: 4.5-11.5%, over 5% in 7 of 8 arms (FAIL: its
+    reasoning loops, e.g. "Wait, I'll just wait." repeated, until the token cap) -> Gemma thinking-on arms are reported
+    as failing the gate, not scored. Leak scan: 668 of 680 hits are false positives (the simulator's "WARNING: cannot
+    get None in graph ..." state line before "Thought:", and the planner's "can not be parsed" retry text); the other 12
+    are all Qwen `evu_t`/`evu2_t` (the EVU prompt's own "Thought: ESTIMATE ..." text in tools or messages, a known
+    limit of that arm). No reasoning-channel leak in any arm.
+  - **Qwen (passes the gate):** thinking removes the harm. full_t - raw: off -20.0 [-31.7, -10.0], on +1.7 [-5.0, +8.3],
+    interaction +21.7 [+10.0, +35.0]; advice_t +16.7 [+3.3, +31.7]; evu_t +15.0 [+3.3, +30.0]. 10-repeat loops in full_t:
+    55% off, 5% on. With thinking on, no arm differs clearly from plain history. Reported as one decoding-configuration
+    change (sampling, token limit and stop rules change with thinking), PILOT, 30 dev episodes.
