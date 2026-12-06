@@ -1,40 +1,28 @@
-"""Roadmap Stage 0 exit check on a smoke run (not scored; reads no success numbers).
-
-    python3 s0_check.py <out dir>/<model> <conditions, comma-separated> <expected episode ids, comma-separated>
-
-Fails unless, for every condition and every expected episode:
-  * the run log and both agents' traces exist, the episode has a metrics block, and the planner imported p2f code from
-    repo_s0 (method conditions);
-  * every message an agent sent (its Talk[...] at step s, minus "I am listening.") appears EXACTLY ONCE as
-    'Step s+1, <sender role>:' (the receiver reads it on its next step) in the receiver's action trace, and exactly once
-    in the receiver's last saved talk prompt (prompts/<uid>/episode_<ep>_0/<step>-prompts_message-<uid>.txt) if it arrived
-    by the receiver's last talk turn (later messages cannot be in any talk prompt); unparsed Talk actions are not messages;
-  * method conditions with a tracker (full, advice): the number of '[p2f] ingest' lines equals the number of such
-    messages (each message reaches the tracker once); evu/state/raw: zero.
-Prints the Stage 0 counters per episode (episode_log.py).
-"""
+"""Check Stage 0 delivery: s0_check.py <model dir> <arms,CSV> <episodes,CSV>."""
 import ast
-import collections
+from collections import Counter, defaultdict
+from dataclasses import dataclass
 import json
 import re
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from episode_log import ANSI, episodes, facts  # noqa: E402
+from episode_log import episodes, facts  # noqa: E402
 
 FILLER = {"i am listening", "i'm listening"}
 ROLE = {"0": "task receiver", "1": "task giver"}
 
 
-def talks(trace: str) -> list:
+def talks(trace: str, include_fillers: bool = False) -> list:
     """(step, text) of this agent's own non-filler Talk[...] actions."""
     out = []
     for m in re.finditer(r"Talk\[((?:(?!Assigned!|\nTalk\[).)*?)\]\s*\nAssigned!Result: Success, your message has been delivered!"
                          r"(?:(?!Talk\[).)*?Current step is (\d+)",  # one Talk, its own result (review 04)
                          trace, re.S):  # only messages the simulator confirms as sent (not an unparsed Talk)
         raw = m[1].strip().strip('"')  # raw text: blank lines inside a message matter for same()
-        if " ".join(raw.split()).lower().rstrip(".") not in FILLER:  # an EMPTY message (answer dropped) is still sent
+        if include_fillers or " ".join(raw.split()).lower().rstrip(".") not in FILLER:  # an EMPTY message (answer dropped) is still sent
             out.append((int(m[2]), raw))
     return out
 
@@ -61,58 +49,211 @@ def same(received: str, sent: str) -> bool:
     return received == t or ("\n\n" in sent and len(received) >= 40 and t.startswith(received))
 
 
+SEND = re.compile(r"\[p2f\] speech sent from=agent_([01]) sha=(\w+) text=(.*)$")
+READ = re.compile(r"\[p2f\] speech read uid=([01]) from=(agent_[01]|task giver|task receiver) sha=(\w+) step=(\d+)")
+PLAN = re.compile(r"\[p2f\] (?:(?:delivered|full block|talk block) step=(\d+) uid=([01])"
+                  r"|stop uid=([01]) step=(\d+)|talk turn skipped .*? step=(\d+) uid=([01]))"
+                  r"|Now Executing: \{([01]):")
+INGEST = re.compile(r"\[p2f\] ingest step=(\d+) src=(.*?) text=(.*)$")
+SIM_STEP = re.compile(r"\bSim Step (?:\d+(?:\.\d+)?|unknown)\s*$")
+TALK_STEPS = {"0": (2, 4, 6), "1": (1, 3, 5)}
+
+
+@dataclass(frozen=True)
+class Prompt:
+    saved: int
+    built: int
+    name: str
+    text: str
+    dated: bool = True
+
+
+class Send(NamedTuple):
+    line: int
+    batch: int
+    uid: str
+    sha: str
+    body: str
+
+
+class Read(NamedTuple):
+    line: int
+    batch: int
+    uid: str
+    role: str
+    sha: str
+    step: int
+
+
+def saved_prompts(res: Path, uid: str, ep: str) -> list[Prompt]:
+    """Read numbered snapshots and the final copies of each prompt."""
+    root = res / "prompts" / uid
+    name = f"episode_{ep}_0"
+    prompts = []
+    for kind in ("prompts", "prompts_message"):
+        copies = []
+        for path in (root / name).glob(f"*-{kind}-{uid}.txt"):
+            saved = int(path.name.split("-")[0])
+            built = (saved if saved > 6 else 0) if kind == "prompts" else max(
+                (step for step in TALK_STEPS[uid] if step <= saved), default=0)
+            with path.open(errors="replace", newline="") as f:
+                copies.append(Prompt(saved, built, path.name, f.read()))
+        prompts.extend(sorted(copies, key=lambda p: p.saved))
+        path = root / f"{kind}-{name}-{uid}.txt"
+        if path.is_file():
+            latest = max(copies, key=lambda p: p.saved, default=None)
+            with path.open(errors="replace", newline="") as f:
+                body = f.read()
+            prompts.append(Prompt(latest.saved if latest else 0, latest.built if latest else 0,
+                                  path.name, body, dated=bool(latest and latest.text == body)))
+    return prompts
+
+
+def _check_dialogue(text, name, pattern, expected, forbidden, fails, optional=None):
+    actual = Counter((int(m[1]), m[2], m[3]) for m in pattern.finditer(text))
+    # An undated final copy may come from an empty answer that skipped numbered saving.
+    for row, limit in (optional or {}).items():
+        if 0 < actual[row] <= limit:
+            del actual[row]
+    for row, count in expected.items():
+        if actual[row] != count:
+            step, role, body = row
+            fails.append(f"{name} x{actual[row]}, expected {count} at step {step}, {role}: {body[:80]!r}")
+    for step, role, body in actual.keys() - expected.keys():
+        reason = "post-stop speech" if (step, role, body) in forbidden else "unexpected dialogue line"
+        fails.append(f"{name}: {reason} at step {step}, {role}: {body[:80]!r}")
+
+
 def exact(lines: list, tr: dict, tp: dict, base: str, tag: str) -> list:
-    """Exact payload check (patch_s0g logs). Every speech event the simulator emitted ('[p2f] speech sent') is read
-    once by the OTHER robot ('[p2f] speech read', same sha), unless that robot never planned again after it; each read
-    shows up exactly once, character for character ('Step s, <role>:""<text>""'), in the receiver's action trace and,
-    if s <= the receiver's last scheduled talk turn, in its last talk prompt; tracker arms (full, advice) ingest each
-    non-filler read once, at that step, from that sender; a read with no matching send fails."""
-    fails, sent, reads, plans, stop = [], [], [], {"0": [], "1": []}, {}
-    for i, l in enumerate(lines):
-        l = l[l.find("[p2f] "):] if "[p2f] " in l else l  # another print may have left the line open
-        if m := re.match(r"\[p2f\] speech sent from=agent_(\d+) sha=(\w+) text=(.*)$", l):
-            sent.append((i, m[1], m[2], ast.literal_eval(m[3])))
-        elif m := re.match(r"\[p2f\] speech read uid=(\d+) from=(.+?) sha=(\w+) step=(\d+)", l):
-            frm_ = re.fullmatch(r"agent_(\d+)", m[2])  # the planner logs the sender before naming its role
-            reads.append((i, m[1], ROLE[frm_[1]] if frm_ else m[2], m[3], int(m[4])))
-        elif m := re.match(r"\[p2f\] delivered step=\d+ uid=(\d+)", l):
-            plans[m[1]].append(i)
-        elif m := re.match(r"\[p2f\] stop uid=(\d+)", l):
-            stop.setdefault(m[1], i)
-    text_of = {sha: t for _, _, sha, t in sent}
-    used, late = set(), set()
-    for i, frm, sha, t in sent:
-        to = "1" if frm == "0" else "0"
-        hit = [r for r in reads if r[1] == to and r[2] == ROLE[frm] and r[3] == sha and r[0] > i and r[0] not in used]
-        if hit:
-            used.add(hit[0][0])
-        elif any(j > i for j in plans[to]):
-            fails.append(f"{tag} {frm}->{to}: sent but never read: {t[:60]!r}")
-    for i, uid, role, sha, step in reads:
-        if i not in used:
-            fails.append(f"{tag} uid {uid} step {step}: read with no matching send (duplicate or stale): sha {sha}")
+    """Pair ordered batches and check receiver traces, saved prompts and ingests."""
+    sent, reads, plans, stop, ingests = [], [], defaultdict(list), {}, []
+    delivered = set()
+    fails, unchecked = [], set()
+    batch = 0
+    for i, line in enumerate(lines):
+        if SIM_STEP.search(line):
+            batch += 1  # a send is printed before this fence, its reads after
+        elif m := SEND.search(line):
+            sent.append(Send(i, batch + 1, m[1], m[2], ast.literal_eval(m[3])))
+        elif m := READ.search(line):
+            role = ROLE[m[2][-1]] if m[2].startswith("agent_") else m[2]
+            reads.append(Read(i, batch, m[1], role, m[3], int(m[4])))
+            if (m[1], int(m[4])) in delivered and m[1] not in stop:
+                fails.append(f"{tag} uid {m[1]} step {m[4]}: speech read after delivery at the same step")
+        elif m := INGEST.search(line):
+            ingests.append((i, int(m[1]), m[2], ast.literal_eval(m[3])))
+        elif m := PLAN.search(line):
+            uid = m[2] or m[3] or m[6] or m[7]
+            step = m[1] or m[4] or m[5]
+            plans[uid].append((i, batch, int(step) if step else None))
+            if "[p2f] delivered " in line:
+                delivered.add((uid, int(step)))
+            if m[3]:
+                stop.setdefault(uid, i)
+    if not sent and not reads:
+        unchecked.add("no speech send or read markers in this episode")
+    if not batch and (sent or reads):
+        unchecked.add("simulator batch boundaries are unavailable; pairing uses the sender trace and receiver plan order")
+
+    def next_plan(uid, i):
+        return next((p for p in plans[uid] if p[0] > i and p[0] <= stop.get(uid, len(lines))), None)
+
+    expected_ingests = []
+    stopped_missing = late_reads = 0
+    for uid, sender in (("0", "1"), ("1", "0")):
+        role = ROLE[sender]
+        sends = [s for s in sent if s.uid == sender]
+        received = [r for r in reads if r.uid == uid]
+        send_batches, read_batches = defaultdict(list), defaultdict(list)
+        trace_sends = talks(tr[sender], include_fillers=True)
+        trace_steps = {}
+        if len(trace_sends) == len(sends) and all(norm(t) == norm(s.body) for (_, t), s in zip(trace_sends, sends)):
+            trace_steps = {s.line: step + 1 for (step, _), s in zip(trace_sends, sends)}
+        for send in sends:
+            plan = next_plan(uid, send.line)
+            key = send.batch if batch else trace_steps.get(send.line, plan[2] if plan else None)
+            send_batches[key].append(send)
+        for read in received:
+            read_batches[read.batch if batch else read.step].append(read)
+        # With no step evidence, an ordered read before the next send can still be checked for payload.
+        if None in send_batches:
+            for send in send_batches.pop(None):
+                end = next((s.line for s in sends if s.line > send.line), len(lines))
+                read = next((r for r in received if send.line < r.line < end), None)
+                send_batches[read.step if read else None].append(send)
+
+        active, forbidden = [], set()
+        for key in send_batches.keys() | read_batches.keys():
+            batch_sends, batch_reads = send_batches[key], read_batches[key]
+            steps = {trace_steps[s.line] for s in batch_sends if s.line in trace_steps}
+            if batch:
+                steps.update(r.step for r in reads if r.batch == key)
+                for read in batch_reads:
+                    plan = next_plan(uid, read.line)
+                    if plan and plan[1] == key and plan[2] is not None:
+                        steps.add(plan[2])
+            if len(steps) > 1:
+                fails.append(f"{tag} uid {uid}: conflicting steps in speech batch {key}: {sorted(steps)}")
+            for offset, send in enumerate(batch_sends):
+                body = send.body
+                if offset >= len(batch_reads):
+                    step = trace_steps.get(send.line)
+                    later_prompt = step is not None and any(p.built >= step for p in tp[uid])
+                    if next_plan(uid, send.line) or (later_prompt and uid not in stop):
+                        fails.append(f"{tag} {sender}->{uid}: sent but never read: {body[:80]!r}")
+                    elif uid in stop:
+                        stopped_missing += 1
+                    else:
+                        unchecked.add(f"uid {uid} has a missing read with no later plan or stop: {body[:80]!r}")
+                    continue
+                read = batch_reads[offset]
+                if send.line >= read.line or (read.role, read.sha) != (role, send.sha):
+                    fails.append(f"{tag} uid {uid} step {read.step}: read with no matching send in order: {body[:80]!r}")
+                    continue
+                row = (read.step, role, body)
+                if read.line > stop.get(uid, len(lines)):
+                    late_reads += 1
+                    forbidden.add(row)
+                else:
+                    active.append(row)
+                    if base in ("full", "advice") and body.strip().strip('"').lower().rstrip(".") not in FILLER:
+                        expected_ingests.append((read.line, *row))
+            for _, _, _, _, sha, step in batch_reads[len(batch_sends):]:
+                fails.append(f"{tag} uid {uid} step {step}: read with no matching send (duplicate or stale): sha {sha}")
+
+        bodies = {s.body for s in sends}
+        if not bodies:
             continue
-        if uid in stop and i > stop[uid]:  # the receiver had already stopped (Done or a cap): it never plans again,
-            late.add(i)                    # so the message reaches no prompt and no tracker; counted, not a fault
-            continue
-        t = text_of[sha]
-        line = f'Step {step}, {role}:""{t}""'
-        a = tr[uid].count(line)
-        last = {"0": 6, "1": 5}[uid]
-        b = (tp[uid].read_text(errors="replace").count(line) if tp[uid] else 0) if step <= last else 1
-        if a != 1 or b != 1:
-            fails.append(f"{tag} uid {uid} step {step}: exact text in action trace x{a}, talk prompt x{b}: {t[:60]!r}")
-        if base in ("full", "advice") and t.strip().strip('"').lower().rstrip(".") not in FILLER:
-            k = sum(1 for l in lines if f"[p2f] ingest step={step} src={role} text=" in l
-                    and ast.literal_eval(l.split(" text=", 1)[1]) == t[:60])
-            if k != 1:
-                fails.append(f"{tag} uid {uid} step {step}: tracker ingested it x{k}: {t[:60]!r}")
-    n_ing = sum(1 for l in lines if "[p2f] ingest step=" in l)
-    exp = sum(1 for i, uid, role, sha, step in reads if i in used and i not in late and text_of[sha].strip().strip('"').lower().rstrip(".")
-              not in FILLER) if base in ("full", "advice") else 0
-    if n_ing != exp:
-        fails.append(f"{tag}: tracker ingested {n_ing} messages in total, expected {exp}")
-    print(f"  {tag}: exact check, {len(sent)} events sent, {len(reads)} read, {len(late)} read by a stopped robot")
+        alternatives = "|".join(re.escape(t) for t in sorted(bodies, key=lambda t: (-len(t), t)))
+        pattern = re.compile(r'^Step (\d+), (task giver|task receiver):""(' + alternatives + r')""$', re.M)
+        name = f"{tag} uid {uid}"
+        _check_dialogue(tr[uid], name + " action trace", pattern, Counter(active), forbidden, fails)
+        if active:
+            last_read = max(s for s, _, _ in active)
+            if not any(p.dated and p.built >= last_read for p in tp[uid]):
+                unchecked.add(f"uid {uid} has no dated request built at or after its last read")
+        for p in tp[uid]:
+            want = Counter(row for row in active if row[0] <= p.built)
+            optional = None
+            if not p.dated and p.text:
+                unchecked.add(f"uid {uid} {p.name} has no matching numbered copy to date it")
+                optional = Counter(active) - want
+            _check_dialogue(p.text, f"{name} {p.name}", pattern, want, forbidden, fails, optional)
+
+    prefix_checks = 0
+    if len(ingests) != len(expected_ingests):
+        fails.append(f"{tag}: tracker ingested {len(ingests)} messages, expected {len(expected_ingests)}")
+    for (i, step, role, body), (j, got_step, got_role, got) in zip(sorted(expected_ingests), ingests):
+        prefix = len(body) > 60 and len(got) == 60
+        prefix_checks += prefix
+        if j <= i or (got_step, got_role, got) != (step, role, body[:60] if prefix else body):
+            fails.append(f"{tag} step {step} {role}: tracker ingested {got!r}, expected {body[:80]!r}")
+    if prefix_checks:
+        unchecked.add(f"tracker text after character 60 for {prefix_checks} ingests (only 60 chars are compared)")
+    print(f"  {tag}: exact check, {len(sent)} sent, {len(reads)} read, "
+          f"{stopped_missing} missing reads and {late_reads} reads by stopped robots")
+    for info in sorted(unchecked):
+        print(f"  {tag}: UNCHECKED {info}")
     return fails
 
 
@@ -125,67 +266,43 @@ def main() -> None:
         if not logs:
             fails.append(f"{cond}: no run.log")
             continue
-        text = "".join(ANSI.sub("", l.read_text(errors="replace")) for l in logs)
-        imported = sorted(set(re.findall(r"\[p2f\] full_belief (\S+) mode=\S+ file=(\S+)", text)))
-        print(f"== {cond}: belief code {imported or 'not loaded'}")
+        eps = defaultdict(list)
+        imported = set()
+        for log in logs:
+            text = log.read_text(errors="replace")
+            imported.update(re.findall(r"\[p2f\] full_belief (\S+) mode=\S+ file=(\S+)", text))
+            for ep in episodes(text):
+                eps[str(ep["episode"])].append((ep, log.parent))
+        print(f"== {cond}: belief code {sorted(imported) or 'not loaded'}")
         if base in ("full", "advice", "evu", "state") and not all("/repo_s" in f for _, f in imported or [("", "")]):
-            fails.append(f"{cond}: p2f code not from repo_s*: {imported}")
-        eps = {str(e["episode"]): e for e in episodes(text)}
+            fails.append(f"{cond}: p2f code not from repo_s*: {sorted(imported)}")
         for ep in want:
-            if ep not in eps or "task_state_success" not in facts(eps[ep]):
-                fails.append(f"{cond} ep {ep}: no metrics block")
+            tag = f"{cond} ep {ep}"
+            if len(eps[ep]) != 1 or "task_state_success" not in facts(eps[ep][0][0]):
+                fails.append(f"{tag}: expected exactly one episode with metrics")
                 continue
-            res = next((d for l in logs for d in l.parent.glob("results/*.json.gz")
-                        if (d / "traces/0" / f"trace-episode_{ep}_0-0.txt").exists()), None)
-            if res is None:
-                fails.append(f"{cond} ep {ep}: traces missing")
+            episode, chunk = eps[ep][0]
+            res = next((d for d in (chunk / "results").glob("*.json.gz")
+                        if (d / "traces/0" / f"trace-episode_{ep}_0-0.txt").is_file()), None)
+            paths = {u: res / "traces" / u / f"trace-episode_{ep}_0-{u}.txt" for u in ROLE} if res else {}
+            if not paths or not all(p.is_file() for p in paths.values()):
+                fails.append(f"{tag}: traces missing")
                 continue
-            tr = {u: (res / "traces" / u / f"trace-episode_{ep}_0-{u}.txt").read_text(errors="replace") for u in "01"}
-            tp = {u: max((res / "prompts" / u / f"episode_{ep}_0").glob(f"*-prompts_message-{u}.txt"),
-                         key=lambda f: int(f.name.split("-")[0]), default=None) for u in "01"}
-            if any(l.startswith("[p2f] speech sent") for l in eps[ep]["lines"]):  # patch_s0g runs: exact payloads
-                fails += exact(eps[ep]["lines"], tr, tp, base, f"{cond} ep {ep}")
-                fx = facts(eps[ep])
-                print("  counters", json.dumps({k: fx[k] for k in fx if k not in ("task_state_success", "task_percent_complete", "lines")}))
-                continue
-            n_msgs = 0
-            for sender, recv in (("0", "1"), ("1", "0")):
-                sent = talks(tr[sender])
-                n_msgs += len(sent)
-                last = {"0": 6, "1": 5}[recv]  # last scheduled talk turn (LLawCo: agent 0 at 2/4/6, agent 1 at 1/3/5);
-                # a Talk the planner chooses later is sent as an action and never builds a talk prompt
-                talk_text = tp[recv].read_text(errors="replace") if tp[recv] else ""
-                ents_a, ents_t = entries(tr[recv]), entries(talk_text)
-                if not talk_text:
-                    fails.append(f"{cond} ep {ep}: no saved talk prompt for agent {recv}")
-                for s, t in sent:
-                    a = count_msg(ents_a, s + 1, ROLE[sender], t)
-                    b = count_msg(ents_t, s + 1, ROLE[sender], t) if s + 1 <= last else 1  # read before its last talk turn
-                    if base in ("full", "advice"):  # this exact message reached the tracker once
-                        ing = [(int(m[1]), m[2], norm(ast.literal_eval(m[3])))
-                               for m in re.finditer(r"\[p2f\] ingest step=(\d+) src=(.*?) text=(.*)", "\n".join(eps[ep]["lines"]))]
-                        k = sum(1 for st, src, x in ing if st == s + 1 and src == ROLE[sender] and norm(t).startswith(x[:40]))
-                        if k != 1:
-                            fails.append(f"{cond} ep {ep} {sender}->{recv} step {s}: tracker ingested it x{k}: {t[:60]}")
-                    if a != 1 or b != 1:
-                        fails.append(f"{cond} ep {ep} {sender}->{recv} step {s}: action prompt x{a}, talk prompt x{b}: {t[:60]}")
-                # no re-delivery at ANY later step (a stale observation re-sent old speech, smoke s2): every copy of a
-                # sender's text in the receiver's trace must match one sent message
-                got = collections.Counter(b for _, r, b in ents_a if r == ROLE[sender] and b.strip(" .") not in FILLER)
-                for body in got:
-                    n_sent = sum(1 for _, t in sent if same(body, t))
-                    if got[body] != n_sent:
-                        fails.append(f"{cond} ep {ep} {sender}->{recv}: text received x{got[body]}, sent x{n_sent}: {body[:60]}")
-                print(f"  ep {ep} {sender}->{recv}: {len(sent)} messages checked")
-            ing = len(re.findall(r"\[p2f\] ingest step=", "\n".join(eps[ep]["lines"])))
-            exp = n_msgs if base in ("full", "advice") else 0
-            if ing != exp:  # nothing extra (no duplicates, no messages that were never sent)
-                fails.append(f"{cond} ep {ep}: tracker ingested {ing} messages in total, expected {exp}")
-            fx = facts(eps[ep])
-            print("  counters", json.dumps({k: fx[k] for k in fx if k not in ("task_state_success", "task_percent_complete", "lines")}))
-    print("\n".join(["FAILURES:"] + fails) if fails else "")
+            tr = {}
+            for uid, path in paths.items():
+                with path.open(errors="replace", newline="") as f:
+                    tr[uid] = f.read()
+            tp = {uid: saved_prompts(res, uid, ep) for uid in ROLE}
+            if not any(SEND.search(line) for line in episode["lines"]) and any(talks(t, include_fillers=True) for t in tr.values()):
+                fails.append(f"{tag}: confirmed Talk in trace but no speech send logs")
+            fails.extend(exact(episode["lines"], tr, tp, base, tag))
+            fx = facts(episode)
+            print("  counters", json.dumps({k: v for k, v in fx.items() if k not in ("task_state_success", "task_percent_complete")}))
+    print("UNCHECKED: speech event IDs and request bodies at the API are absent from the logs; prompt checks use saved snapshots.")
+    if fails:
+        print("\n".join(["FAILURES:"] + fails))
     print("DELIVERY", "OK" if not fails else f"FAILED ({len(fails)})")
-    sys.exit(1 if fails else 0)
+    sys.exit(bool(fails))
 
 
 if __name__ == "__main__":
