@@ -97,3 +97,13 @@ and token-limit changes where the server allows it. Pilot: 30 development episod
   from repo_s6, checksums match the commit; LLawCo_s7 = LLawCo_s6 with the p2f path changed), all 20 arms, fresh
   folders `stage2/pilot_s7_{off,on}`. Verified: all four manifests pin de70cfb + LLawCo_s7; thinking 0/1 as planned
   (Qwen thinking top_k 20, presence 1.5); every arm loads full-11 from repo_s7.
+- **Dec 5: Pilot A off + Pilot B finished** (19:47 Gemma, 20:30 Qwen; 0 infrastructure failures of 60 runs per arm).
+  Tables: `roadmap/pilots/pilot_off_tables.md` (PILOT, 30 dev episodes, 3 scenes). Qwen: every added block hurts,
+  including true locations only (`state_o` -18.3 [-30.0, -6.7]; `full_t` -20.0 [-31.7, -10.0]); 10-repeat loops 28% ->
+  50%. Gemma: no clear difference in any arm (+1.7 to +3.3). Reading fixed in `pilot_plan.md`: on robots the bottleneck
+  is how the planner acts, not belief accuracy (Qwen); to be checked by reading episodes.
+- After-the-fact checks on these logs (GPT-built checkers, commit 5edd769): **delivery OK** for every arm and episode,
+  both models. Oracle: every block row equals the true-graph row logged with it (0 row mismatches); 26 move-check
+  lines flag a placed object whose TRUE location is not the Place target (floor, or a neighbouring table, e.g. a vase
+  placed on chair_10 that the true graph puts on table_21): the simulator's ground truth, shown correctly; the strict
+  checker counts it. Outputs in `roadmap/pilots/`.

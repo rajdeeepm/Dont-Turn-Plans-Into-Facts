@@ -1,0 +1,92 @@
+advice2_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+advice_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+evu2_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+evu_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+full2_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 371: UNCHECKED toy_construction_set_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 371: UNCHECKED laptop_stand_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 371: UNCHECKED android_figure_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 371: UNCHECKED agent 0 Place toy_construction_set_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 371: UNCHECKED agent 1 Place laptop_stand_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 371: UNCHECKED agent 0 Place android_figure_2: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED vase_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED candle_holder_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED toy_construction_set_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED vase_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED vase_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED candle_holder_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED candle_holder_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED toy_construction_set_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED toy_construction_set_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place vase_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place candle_holder_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place toy_construction_set_2: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0026-0028/run.log ep 407: UNCHECKED laptop_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0026-0028/run.log ep 407: UNCHECKED laptop_cover_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0026-0028/run.log ep 407: UNCHECKED agent 0 Pick laptop_stand_2: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0026-0028/run.log ep 407: UNCHECKED file_sorter_3: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0026-0028/run.log ep 407: UNCHECKED laptop_stand_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0026-0028/run.log ep 407: UNCHECKED laptop_stand_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0026-0028/run.log ep 407: UNCHECKED agent 0 Place laptop_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0026-0028/run.log ep 407: UNCHECKED agent 1 Place laptop_cover_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0026-0028/run.log ep 407: UNCHECKED agent 1 Place laptop_stand_2: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full2_t_o/0026-0028/run.log ep 407: UNCHECKED agent 1 Place file_sorter_3: no subsequent oracle block row in this episode
+full2_t_o: 2122 oracle rows and 123 simulator moves checked, 0 mismatches
+full_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 371: UNCHECKED toy_construction_set_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 371: UNCHECKED laptop_stand_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 371: UNCHECKED android_figure_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 371: UNCHECKED agent 0 Place toy_construction_set_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 371: UNCHECKED agent 1 Place laptop_stand_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 371: UNCHECKED agent 0 Place android_figure_2: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED vase_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED candle_holder_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED toy_construction_set_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED vase_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED vase_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED candle_holder_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED candle_holder_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED toy_construction_set_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED toy_construction_set_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place vase_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place candle_holder_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place toy_construction_set_2: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0012-0014/run.log ep 381: MISMATCH after agent 1 Place toy_fire_truck_0, expected ['floor_closet_1']: block says 'floor_entryway_1 in entryway_1, TRUE location (oracle)'
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0016-0018/run.log ep 396: UNCHECKED agent 0 Place statue_2: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0024-0026/run.log ep 405: MISMATCH after agent 1 Place phone_stand_1, expected ['table_15']: block says 'floor_living_room_1 in living_room_1, TRUE location (oracle)'
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0024-0026/run.log ep 405: MISMATCH after agent 1 Place phone_stand_1, expected ['table_15']: block says 'floor_living_room_1 in living_room_1, TRUE location (oracle)'
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0026-0028/run.log ep 407: UNCHECKED agent 0 Place laptop_0: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0026-0028/run.log ep 407: UNCHECKED laptop_stand_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0026-0028/run.log ep 407: UNCHECKED file_sorter_3: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0026-0028/run.log ep 407: UNCHECKED agent 0 Pick laptop_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0026-0028/run.log ep 407: UNCHECKED agent 1 Place laptop_stand_2: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0026-0028/run.log ep 407: UNCHECKED agent 0 Pick laptop_cover_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0026-0028/run.log ep 407: UNCHECKED agent 1 Place file_sorter_3: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0028-0030/run.log ep 408: UNCHECKED agent 0 Pick pencil_case_1: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0028-0030/run.log ep 408: UNCHECKED agent 0 Pick shoe_0: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0030-0032/run.log ep 410: UNCHECKED agent 0 Pick pitcher_0: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/full_t_o/0030-0032/run.log ep 410: UNCHECKED agent 0 Pick ladle_1: no result before the next oracle record
+full_t_o: 2377 oracle rows and 136 simulator moves checked, 3 mismatches
+raw: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+raw2: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+  stage2/pilot_s7_off/qwen35_9b/state2_o/0014-0016/run.log ep 395: UNCHECKED agent 1 Place spoon_0: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/state2_o/0016-0018/run.log ep 397: MISMATCH after agent 1 Place lamp_1, expected ['shelves_26']: block says 'floor_living_room_1 in living_room_1'
+  stage2/pilot_s7_off/qwen35_9b/state2_o/0028-0030/run.log ep 408: UNCHECKED agent 0 Pick pencil_case_1: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/state2_o/0030-0032/run.log ep 410: UNCHECKED agent 0 Pick pitcher_0: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/state2_o/0030-0032/run.log ep 410: UNCHECKED agent 0 Pick ladle_1: no result before the next oracle record
+state2_o: 5104 oracle rows and 146 simulator moves checked, 1 mismatches
+  stage2/pilot_s7_off/qwen35_9b/state_o/0018-0020/run.log ep 398: UNCHECKED agent 0 Place candle_0: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/state_o/0022-0024/run.log ep 402: UNCHECKED agent 0 Place folder_1: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/state_o/0022-0024/run.log ep 402: UNCHECKED agent 0 Pick folder_1: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/state_o/0024-0026/run.log ep 405: MISMATCH after agent 0 Place phone_stand_1, expected ['table_14']: block says 'floor_living_room_1 in living_room_1'
+  stage2/pilot_s7_off/qwen35_9b/state_o/0026-0028/run.log ep 407: MISMATCH after agent 1 Place file_sorter_3, expected ['table_21']: block says 'floor_dining_room_1 in dining_room_1'
+  stage2/pilot_s7_off/qwen35_9b/state_o/0028-0030/run.log ep 408: UNCHECKED agent 0 Pick pencil_case_1: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/state_o/0028-0030/run.log ep 408: UNCHECKED agent 0 Pick shoe_0: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/state_o/0030-0032/run.log ep 410: UNCHECKED agent 0 Pick pitcher_0: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/state_o/0030-0032/run.log ep 410: UNCHECKED agent 0 Pick ladle_1: no result before the next oracle record
+  stage2/pilot_s7_off/qwen35_9b/state_o/0030-0032/run.log ep 410: MISMATCH after agent 1 Place pitcher_0, expected ['table_16']: block says 'floor_bedroom_1 in bedroom_1'
+  stage2/pilot_s7_off/qwen35_9b/state_o/0030-0032/run.log ep 410: MISMATCH after agent 0 Place pitcher_0, expected ['table_16']: block says 'floor_bedroom_1 in bedroom_1'
+state_o: 5773 oracle rows and 148 simulator moves checked, 4 mismatches
+UNCHECKED: independent simulator state and holder identity where the log lacks them; oracle talk blocks are not dumped by the frozen logger.
+ORACLE FAILED
+exit 1

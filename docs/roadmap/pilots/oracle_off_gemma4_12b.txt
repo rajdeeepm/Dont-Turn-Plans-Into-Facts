@@ -1,0 +1,73 @@
+advice2_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+advice_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+evu2_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+evu_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+full2_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0002-0004/run.log ep 371: UNCHECKED laptop_stand_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0002-0004/run.log ep 371: UNCHECKED agent 1 Place toy_construction_set_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0002-0004/run.log ep 371: UNCHECKED agent 1 Place laptop_stand_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED vase_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED candle_holder_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED toy_construction_set_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place vase_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place candle_holder_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place toy_construction_set_2: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0004-0006/run.log ep 373: UNCHECKED candle_holder_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0004-0006/run.log ep 373: UNCHECKED agent 1 Place candle_holder_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0006-0008/run.log ep 376: UNCHECKED helmet_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0006-0008/run.log ep 376: UNCHECKED agent 1 Place helmet_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0016-0018/run.log ep 396: UNCHECKED baseballbat_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0016-0018/run.log ep 396: UNCHECKED agent 1 Place baseballbat_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0022-0024/run.log ep 402: MISMATCH after agent 1 Place folder_1, expected ['shelves_26']: block says 'floor_living_room_1 in living_room_1, TRUE location (oracle)'
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1, TRUE location (oracle)'
+  stage2/pilot_s7_off/gemma4_12b/full2_t_o/0026-0028/run.log ep 407: MISMATCH after agent 0 Place laptop_stand_2, expected ['table_21']: block says 'floor_dining_room_1 in dining_room_1, TRUE location (oracle)'
+full2_t_o: 1581 oracle rows and 160 simulator moves checked, 3 mismatches
+full_t: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0002-0004/run.log ep 371: UNCHECKED laptop_stand_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0002-0004/run.log ep 371: UNCHECKED agent 1 Place toy_construction_set_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0002-0004/run.log ep 371: UNCHECKED agent 1 Place laptop_stand_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0002-0004/run.log ep 372: UNCHECKED vase_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0002-0004/run.log ep 372: UNCHECKED candle_holder_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0002-0004/run.log ep 372: UNCHECKED toy_construction_set_2: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place vase_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place candle_holder_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0002-0004/run.log ep 372: UNCHECKED agent 1 Place toy_construction_set_2: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0004-0006/run.log ep 373: UNCHECKED candle_holder_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0004-0006/run.log ep 373: UNCHECKED agent 1 Place candle_holder_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0006-0008/run.log ep 376: MISMATCH after agent 0 Place helmet_0, expected ['chair_13']: block says 'floor_living_room_1 in living_room_1, TRUE location (oracle)'
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0012-0014/run.log ep 381: UNCHECKED toy_fire_truck_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0014-0016/run.log ep 394: UNCHECKED laptop_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0014-0016/run.log ep 394: UNCHECKED agent 1 Place handbag_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0014-0016/run.log ep 394: UNCHECKED agent 1 Place laptop_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0016-0018/run.log ep 396: UNCHECKED baseballbat_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0016-0018/run.log ep 396: UNCHECKED agent 0 Place baseballbat_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0020-0022/run.log ep 400: UNCHECKED baseballbat_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0020-0022/run.log ep 400: UNCHECKED agent 1 Place baseballbat_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0022-0024/run.log ep 402: MISMATCH after agent 1 Place folder_1, expected ['shelves_26']: block says 'floor_living_room_1 in living_room_1, TRUE location (oracle)'
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1, TRUE location (oracle)'
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0024-0026/run.log ep 404: MISMATCH after agent 0 Place candle_holder_1, expected ['chair_10']: block says 'table_21 in dining_room_1, TRUE location (oracle)'
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0026-0028/run.log ep 407: UNCHECKED agent 1 Place laptop_cover_1: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0026-0028/run.log ep 407: MISMATCH after agent 0 Place laptop_stand_2, expected ['table_21']: block says 'floor_dining_room_1 in dining_room_1, TRUE location (oracle)'
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0028-0030/run.log ep 409: UNCHECKED kettle_0: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0028-0030/run.log ep 409: UNCHECKED jug_1: another successful move before an oracle block showed the object
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0028-0030/run.log ep 409: UNCHECKED agent 1 Place kettle_0: no subsequent oracle block row in this episode
+  stage2/pilot_s7_off/gemma4_12b/full_t_o/0028-0030/run.log ep 409: UNCHECKED agent 1 Place jug_1: no subsequent oracle block row in this episode
+full_t_o: 1672 oracle rows and 159 simulator moves checked, 5 mismatches
+raw: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+raw2: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+  stage2/pilot_s7_off/gemma4_12b/state2_o/0002-0004/run.log ep 372: UNCHECKED agent 0 Place candle_holder_1: no result before the next oracle record
+  stage2/pilot_s7_off/gemma4_12b/state2_o/0004-0006/run.log ep 373: MISMATCH after agent 0 Place candle_holder_0, expected ['shelves_24']: block says 'floor_kitchen_1 in kitchen_1'
+  stage2/pilot_s7_off/gemma4_12b/state2_o/0016-0018/run.log ep 396: MISMATCH after agent 0 Place baseballbat_1, expected ['table_10']: block says 'floor_living_room_1 in living_room_1'
+  stage2/pilot_s7_off/gemma4_12b/state2_o/0016-0018/run.log ep 396: MISMATCH after agent 0 Place baseballbat_1, expected ['table_10']: block says 'floor_living_room_1 in living_room_1'
+  stage2/pilot_s7_off/gemma4_12b/state2_o/0020-0022/run.log ep 401: MISMATCH after agent 1 Place vase_2, expected ['shelves_15']: block says 'floor_laundryroom_1 in laundryroom_1'
+  stage2/pilot_s7_off/gemma4_12b/state2_o/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+state2_o: 3574 oracle rows and 173 simulator moves checked, 5 mismatches
+  stage2/pilot_s7_off/gemma4_12b/state_o/0002-0004/run.log ep 372: MISMATCH after agent 1 Place vase_0, expected ['table_51']: block says 'floor_bedroom_4 in bedroom_4'
+  stage2/pilot_s7_off/gemma4_12b/state_o/0004-0006/run.log ep 373: MISMATCH after agent 0 Place candle_holder_0, expected ['shelves_24']: block says 'floor_kitchen_1 in kitchen_1'
+  stage2/pilot_s7_off/gemma4_12b/state_o/0016-0018/run.log ep 396: MISMATCH after agent 0 Place helmet_0, expected ['table_10']: block says 'floor_living_room_1 in living_room_1'
+  stage2/pilot_s7_off/gemma4_12b/state_o/0024-0026/run.log ep 404: MISMATCH after agent 0 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s7_off/gemma4_12b/state_o/0024-0026/run.log ep 404: MISMATCH after agent 0 Place candle_holder_1, expected ['chair_10']: block says 'table_21 in dining_room_1'
+state_o: 4155 oracle rows and 196 simulator moves checked, 5 mismatches
+UNCHECKED: independent simulator state and holder identity where the log lacks them; oracle talk blocks are not dumped by the frozen logger.
+ORACLE FAILED
+exit 1
