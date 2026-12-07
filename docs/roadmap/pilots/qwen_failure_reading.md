@@ -16,3 +16,22 @@ repairing a malformed action, repeated navigation) rather than in wrong beliefs 
 establish the bottleneck: the oracle arms also add prompt length, salient rows and the approach hint. This matches the oracle result (`state_o` also loses) and the
 thinking-on result (loops in `full_t`: 55% off, 5% on). Three episodes are examples, not a rate: a loop classifier over
 all lost runs is the next step if this goes in the paper.
+
+## Loop audit over ALL runs (`loop_kinds.txt`, `scripts/stage2/loop_kinds.py`; Dec 7)
+Failed Qwen runs, thinking OFF, both repeats pooled (60 runs per arm), by the longest identical-action streak:
+
+| arm | failed | failing action | repeat of a successful action | wait | talk | no 10+ streak |
+|---|---|---|---|---|---|---|
+| raw | 6 | 0 | 0 | 4 | 0 | 2 |
+| full_t | 18 | 4 | 6 | 5 | 0 | 3 |
+| advice_t | 17 | 8 | 4 | 2 | 0 | 3 |
+| evu_t | 14 | 7 | 2 | 5 | 0 | 0 |
+| full_t_o | 16 | 6 | 4 | 5 | 0 | 1 |
+| state_o | 17 | 7 | 3 | 0 | 2 | 5 |
+
+The extra failures that added blocks cause are mostly **failing-action loops** (resending an action that errors: 0 with
+plain history, 4-8 with any block) and **repeats of a successful action** (0 vs 2-6), not more waiting on a partner's
+plan (wait: 4 with plain history, 0-5 with blocks). Thinking ON: almost no failed run has a 10+ streak (Qwen: 2 waits in
+31 failed runs). Gemma OFF: few failures in every arm, mostly waits or no streak. Reading (tentative): with any extra
+block, Qwen without thinking stops adapting to error messages and progress; this points to a length/salience effect,
+which step 2 (true vs layout-matched masked rows, hint on/off) tests directly.

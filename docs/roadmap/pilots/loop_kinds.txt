@@ -1,0 +1,35 @@
+## Qwen thinking off
+raw: failed 4 -> no loop 2, wait 2 | successful runs with a 10+ streak: 6
+raw2: failed 2 -> wait 2 | successful runs with a 10+ streak: 7
+full_t: failed 8 -> no loop 2, repeat of a successful action 3, wait 3 | successful runs with a 10+ streak: 10
+full2_t: failed 10 -> failing action 4, no loop 1, repeat of a successful action 3, wait 2 | successful runs with a 10+ streak: 8
+advice_t: failed 11 -> failing action 6, no loop 2, repeat of a successful action 3 | successful runs with a 10+ streak: 8
+advice2_t: failed 6 -> failing action 2, no loop 1, repeat of a successful action 1, wait 2 | successful runs with a 10+ streak: 8
+evu_t: failed 9 -> failing action 4, repeat of a successful action 2, wait 3 | successful runs with a 10+ streak: 9
+evu2_t: failed 5 -> failing action 3, wait 2 | successful runs with a 10+ streak: 10
+full_t_o: failed 10 -> failing action 2, repeat of a successful action 3, wait 5 | successful runs with a 10+ streak: 4
+full2_t_o: failed 6 -> failing action 4, no loop 1, repeat of a successful action 1 | successful runs with a 10+ streak: 4
+state_o: failed 9 -> failing action 5, no loop 2, repeat of a successful action 2 | successful runs with a 10+ streak: 3
+state2_o: failed 8 -> failing action 2, no loop 3, repeat of a successful action 1, talk 2 | successful runs with a 10+ streak: 3
+## Qwen thinking on
+raw: failed 5 -> no loop 5 | successful runs with a 10+ streak: 1
+raw2: failed 3 -> no loop 2, wait 1 | successful runs with a 10+ streak: 5
+full_t: failed 3 -> no loop 2, wait 1 | successful runs with a 10+ streak: 1
+full2_t: failed 4 -> no loop 4 | successful runs with a 10+ streak: 1
+advice_t: failed 5 -> no loop 5 | successful runs with a 10+ streak: 0
+advice2_t: failed 4 -> no loop 4 | successful runs with a 10+ streak: 0
+evu_t: failed 4 -> no loop 4 | successful runs with a 10+ streak: 0
+evu2_t: failed 3 -> no loop 3 | successful runs with a 10+ streak: 0
+## Gemma thinking off
+raw: failed 5 -> no loop 2, wait 3 | successful runs with a 10+ streak: 5
+raw2: failed 3 -> no loop 1, wait 2 | successful runs with a 10+ streak: 7
+full_t: failed 4 -> failing action 1, no loop 2, wait 1 | successful runs with a 10+ streak: 5
+full2_t: failed 3 -> no loop 2, wait 1 | successful runs with a 10+ streak: 8
+advice_t: failed 3 -> no loop 3 | successful runs with a 10+ streak: 3
+advice2_t: failed 3 -> failing action 1, no loop 2 | successful runs with a 10+ streak: 3
+evu_t: failed 3 -> no loop 2, wait 1 | successful runs with a 10+ streak: 10
+evu2_t: failed 4 -> no loop 1, wait 3 | successful runs with a 10+ streak: 7
+full_t_o: failed 3 -> no loop 1, repeat of a successful action 1, wait 1 | successful runs with a 10+ streak: 6
+full2_t_o: failed 3 -> no loop 2, wait 1 | successful runs with a 10+ streak: 5
+state_o: failed 3 -> failing action 1, repeat of a successful action 1, wait 1 | successful runs with a 10+ streak: 0
+state2_o: failed 3 -> no loop 2, wait 1 | successful runs with a 10+ streak: 0
