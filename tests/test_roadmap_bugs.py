@@ -412,3 +412,27 @@ def test_other_match_already_at_target_keeps_the_plan_pending():
     s = t.summary("cup_1: shelf_1 in hallway_1\ncup_2: table_5 in kitchen_1", step=3)
     assert "cup" not in done_line(s)
     assert "the cup -> kitchen table" in s.split("plans, not facts):")[1].split("\n")[0]
+
+
+# ------------------------------------------------------------ Stage 4 oracle test (review 09)
+def test_masked_state_block_keeps_rows_and_layout_but_hides_locations(monkeypatch):
+    objs = "vase_0: table_21 in dining_room_1\ncup_1: held by agent_1"
+    true = FullBelief(mode="state").summary(objs, step=1)
+    monkeypatch.setenv("P2F_ORACLE_MASK", "1")
+    masked = FullBelief(mode="state").summary(objs, step=1)
+    assert "table_21" not in masked and "dining_room" not in masked and "held by" not in masked
+    assert [l.split(":")[0] for l in true.splitlines()[1:]] == [l.split(":")[0] for l in masked.splitlines()[1:]]
+    assert "- vase_0: withheld withheld withheld" in masked and "- cup_1: withheld withheld withheld" in masked
+    assert len(true.splitlines()) == len(masked.splitlines())
+
+
+def test_runner_parses_stage4_arm_names():
+    import importlib.util, pathlib
+    spec = importlib.util.spec_from_file_location("rpd", pathlib.Path(__file__).parents[1] / "scripts/stage2/run_partnr_dialog.py")
+    src = spec.loader.get_source("rpd")
+    ns = {}
+    exec(src[src.index("def flags"):src.index("def episode_ids")], ns)
+    assert ns["flags"]("state3_o_m_n") == ("state3", {"_o", "_m", "_n"})
+    assert ns["flags"]("state4_o") == ("state4", {"_o"})
+    assert ns["flags"]("raw3") == ("raw3", set())
+    assert ns["flags"]("full2_t_o") == ("full2", {"_t", "_o"})

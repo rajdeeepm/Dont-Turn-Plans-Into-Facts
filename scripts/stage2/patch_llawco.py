@@ -810,6 +810,22 @@ def patch_s0g(root: Path) -> None:
         print("patched", p)
 
 
+def patch_s0h(root: Path) -> None:
+    """Stage 4 oracle test (review 09): P2F_ORACLE_HINT=0 leaves ORACLE_HINT off the oracle block (default: on, as in
+    s0g). The TRUTH log is unchanged. Only the one s0g line that appends the hint changes."""
+    tag = f"{MARK}: s0h"
+    p = root / "habitat_llm/planner/roco_planner_comm.py"
+    s = p.read_text()
+    if tag in s:
+        return
+    old = f"            block = block + '\\n' + {ORACLE_HINT!r}\n"
+    new = (f"            if _os.getenv('P2F_ORACLE_HINT', '1') != '0':  {tag} hint switch\n"
+           f"                block = block + '\\n' + {ORACLE_HINT!r}\n")
+    assert s.count(old) == 1, f"update patch_s0h: hint line x{s.count(old)}"
+    p.write_text(s.replace(old, new))
+    print("patched", p)
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--s0":  # Stage 0 extras on an already patched SEPARATE checkout
         patch_s0(Path(sys.argv[2]), sys.argv[3])
@@ -820,6 +836,7 @@ if __name__ == "__main__":
         patch_s0e(Path(sys.argv[2]))
         patch_s0f(Path(sys.argv[2]))
         patch_s0g(Path(sys.argv[2]))
+        patch_s0h(Path(sys.argv[2]))
         sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)

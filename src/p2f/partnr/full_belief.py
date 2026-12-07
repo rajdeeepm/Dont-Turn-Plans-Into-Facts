@@ -13,6 +13,7 @@ Python 3.9; only needs `openai` (through commitments.CommitmentTracker.parse).
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 
@@ -25,7 +26,7 @@ except ImportError:  # pragma: no cover
     from commitments import (PLACES, Commitment, CommitmentTracker, _norm, _sing, groundable, parse_objects,  # type: ignore
                              phrase_words, place_matches, refers_to, split_objects)
 
-VERSION = "full-11"  # full-2: acts that name no specific object are not listed (they can never be seen done)
+VERSION = "full-11m"  # full-2: acts that name no specific object are not listed (they can never be seen done)
 # full-3 (roadmap Dec 3, section 2.1): instance ids kept; quantities; a search with a place needs the object there;
 #   "unknown" is not labelled observed; only a correction or a newer plan/request replaces a plan (a guess does not);
 #   a commitment once seen done stays done, and where the object is now is shown separately.
@@ -310,8 +311,12 @@ class FullBelief(CommitmentTracker):
         if self.mode == "evu":
             return EVU
         if self.mode == "state":  # Stage 2 oracle ladder: the caller passes the TRUE object list; no messages, labels, advice
+            rows = [(n, w) for n, w in sorted(objs.items()) if n not in self.memory or known(w)]
+            if os.getenv("P2F_ORACLE_MASK") == "1":  # Stage 4 control (review 09): same rows and layout, locations hidden
+                return "Where every object is right now (locations withheld, for diagnosis):\n" + \
+                    "\n".join(f"- {n}: " + " ".join("withheld" for _ in w.split()) for n, w in rows) if objs else ""
             return "Where every object is right now (true state, for diagnosis):\n" + \
-                "\n".join(f"- {n}: {w}" for n, w in sorted(objs.items()) if n not in self.memory or known(w)) if objs else ""
+                "\n".join(f"- {n}: {w}" for n, w in rows) if objs else ""
         if not self.ledger and not self.messages:
             return ""
         places = {w for where in objs.values() for w in _norm(where.split("held by")[0]).split()} - \
