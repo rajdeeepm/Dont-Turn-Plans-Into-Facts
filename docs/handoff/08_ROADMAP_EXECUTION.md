@@ -128,3 +128,10 @@ and token-limit changes where the server allows it. Pilot: 30 development episod
   skips in Qwen `state_o` episode 409 (without it: -17.2). Next, in order: (1) first-divergence audit of paired Qwen
   trajectories (no GPU); (2) Stage 4 oracle test: true vs layout-matched masked rows x approach hint on/off + fresh plain
   (Qwen OFF, 300 runs, ~6 GPU-h); (3) Stage 5 typed vs untyped under the same cost-aware policy (360 runs).
+- **Dec 7: loop audit** over all pilot runs (`roadmap/pilots/qwen_failure_reading.md`): added blocks cause Qwen
+  failing-action and repeat loops (0 with plain history, 4-8 per arm), not more waiting on plans.
+- **Dec 7, 16:56: Stage 4 oracle test started** (review 09 step 2; code reviewed in review 10, its two bugs fixed:
+  checker suffixes, runner guard). Frozen copy `repo_s8`/`LLawCo_s8` (commit 32dc360; differs from s7 only in the Stage 4
+  switches). Qwen3.5-9B, thinking off, p2f_dev positions 2-31: raw3/raw4, state{3,4}_o (true + hint), _o_n (true, no
+  hint), _o_m (withheld + hint), _o_m_n (withheld, no hint); 300 runs on GPUs 4-7 (`pilots_s8.sh`, out
+  `stage2/pilot_s8_off`). First blocks checked by eye: all four block variants render as intended.
