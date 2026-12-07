@@ -436,3 +436,23 @@ def test_runner_parses_stage4_arm_names():
     assert ns["flags"]("state4_o") == ("state4", {"_o"})
     assert ns["flags"]("raw3") == ("raw3", set())
     assert ns["flags"]("full2_t_o") == ("full2", {"_t", "_o"})
+
+
+def test_stage4_guards_and_masked_checker():
+    import importlib.util, pathlib, pytest
+    root = pathlib.Path(__file__).parents[1] / "scripts/stage2"
+    src = (root / "run_partnr_dialog.py").read_text()
+    ns = {"sys": __import__("sys")}
+    exec(src[src.index("def flags"):src.index("def episode_ids")], ns)
+    ns["check_arm"]("state3_o_m_n")  # planned arms pass
+    ns["check_arm"]("raw3")
+    with pytest.raises(SystemExit):
+        ns["check_arm"]("full_o_m")  # review 10: _m on a non-state arm is refused
+    import sys
+    sys.path.insert(0, str(root))
+    import s0_oracle_check as oc
+    assert oc.arm_flags("state3_o_m_n") == {"_o", "_m", "_n"} and oc.arm_flags("state4_o_n") == {"_o", "_n"}
+    good = "[p2f] TRUTH BEGIN\nvase_0: table_2 in hall_1\n[p2f] TRUTH END\n[p2f] BLOCK BEGIN\nWhere ... withheld:\n- vase_0: withheld withheld withheld\n[p2f] BLOCK END"
+    assert oc.masked_ok(good) == (1, [])
+    n, bad = oc.masked_ok(good.replace("- vase_0: withheld withheld withheld", "- vase_0: table_2 in hall_1"))
+    assert bad

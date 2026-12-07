@@ -142,6 +142,30 @@ def check_moves(lines: list[str]):
     return checked, bad, unchecked
 
 
+def arm_flags(name: str) -> set:
+    """Trailing suffixes of an arm name, as the runner reads them: 'state3_o_m_n' -> {'_o', '_m', '_n'}."""
+    fl = set()
+    while name[-2:] in ("_t", "_o", "_m", "_n"):
+        fl.add(name[-2:])
+        name = name[:-2]
+    return fl
+
+
+def masked_ok(text: str) -> tuple:
+    """Masked arms (_m): every block row's location is only 'withheld' words, and each block has its TRUTH log."""
+    n, bad = 0, []
+    for m in re.finditer(r"\[p2f\] BLOCK BEGIN\n(.*?)\n\[p2f\] BLOCK END", text, re.S):
+        for line in m[1].splitlines()[1:]:
+            if line.startswith("- "):
+                n += 1
+                loc = line.split(":", 1)[1].split() if ":" in line else []
+                if not loc or any(w != "withheld" for w in loc):
+                    bad.append(f"masked row shows a location: {line!r}")
+    if text.count("[p2f] TRUTH BEGIN") != text.count("[p2f] BLOCK BEGIN"):
+        bad.append("masked arm: TRUTH logs and blocks are not paired")
+    return n, bad
+
+
 def main() -> None:
     root, bad, logs = Path(sys.argv[1]), 0, 0
     for arm in sorted(p for p in root.iterdir() if p.is_dir()):
@@ -149,7 +173,15 @@ def main() -> None:
         for log in sorted(arm.glob("*/run.log")):
             logs += 1
             text = ANSI.sub("", log.read_text(errors="replace"))
-            if not arm.name.endswith("_o"):
+            fl = arm_flags(arm.name)
+            if "_m" in fl and "_o" in fl:  # Stage 4 masked control: rows must hide every location
+                n, errs = masked_ok(text)
+                rows += n
+                for e in errs:
+                    print(f"  {log}: MASK {e}")
+                mismatches += len(errs)
+                continue
+            if "_o" not in fl:
                 leak = len(re.findall(r"\[p2f\] TRUTH BEGIN", text))
                 leak += len(re.findall(r"\[p2f\] BLOCK BEGIN\n(?:(?!\[p2f\] BLOCK END).)*?"
                                        r"(?:true location|true[- ]state)", text, re.S | re.I))

@@ -76,6 +76,13 @@ def flags(cond: str) -> tuple[str, set]:
     return base, fl
 
 
+def check_arm(cond: str) -> None:
+    """_m and _n only make sense on a true-state arm (state*_o...): refuse anything else (review 10)."""
+    base, fl = flags(cond)
+    if fl & {"_m", "_n"} and not (base.startswith("state") and "_o" in fl):
+        sys.exit(f"arm {cond}: _m/_n are only for state*_o arms")
+
+
 def episode_ids(split: str) -> list[str]:
     """episode_id at each position of the dataset file (start_id/end_id are positions, not ids)."""
     with gzip.open(LLAWCO / f"data/datasets/partnr_episodes/v0_0/{split}.json.gz", "rt") as f:
@@ -264,6 +271,8 @@ def main() -> None:
     args = ap.parse_args()
     if args.summary:
         return summarize(args)
+    for cond in args.conditions.split(","):
+        check_arm(cond)
     mf = Path(args.out) / args.short / "manifest.json"
     cur = manifest(args)
     if mf.exists():
