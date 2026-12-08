@@ -132,8 +132,9 @@ def manifest(args) -> dict:
             "vllm_version": version, "decoding": {"thinking": os.environ.get("P2F_THINKING", "0"), "max_tokens": os.environ.get("P2F_MAX_TOKENS", "250"),
                                                   "parse_max_tokens": os.environ.get("P2F_PARSE_MAX_TOKENS", "512"), "top_k": os.environ.get("P2F_TOP_K", ""),
                                                   "presence_penalty": os.environ.get("P2F_PRESENCE_PENALTY", ""),
-                                                  "sampling": os.environ.get("P2F_SAMPLING", ""), "temperature": os.environ.get("P2F_TEMPERATURE", ""),
-                                                  "top_p": os.environ.get("P2F_TOP_P", ""),
+                                                  **({"sampling": "1", "temperature": os.environ.get("P2F_TEMPERATURE", ""),
+                                                      "top_p": os.environ.get("P2F_TOP_P", "")}
+                                                     if os.environ.get("P2F_SAMPLING") == "1" else {}),  # only then (review 11)
                                                   "seed": os.environ.get("P2F_SEED", "0"), "chat_template_kwargs": not args.no_template_kwargs},
             "only_agent": os.environ.get("P2F_ONLY_AGENT", "")}
 
