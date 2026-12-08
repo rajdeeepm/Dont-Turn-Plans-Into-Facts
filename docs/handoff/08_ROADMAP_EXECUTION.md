@@ -145,3 +145,13 @@ and token-limit changes where the server allows it. Pilot: 30 development episod
   object rows by itself lowers Qwen's success, and true locations add no measurable benefit. Checks: delivery OK; masked
   rows hide every location (0 leaks in ~32,000 rows); true rows match the true graph (0 row mismatches); 30 move flags
   are the known placement quirk (19 from one episode re-placing a vase that the true graph puts on table_21).
+- **Dec 8: literature audit** (`reports/Novelty audit speech act agents.md`, notes in `research_notes/`). Test set settled:
+  `p2f_test` (303 episodes, 6 scenes never used) is the only untouched PARTNR test set; AGENTS.md updated.
+- **Dec 8, 14:39: decoding ablation started** (the pasted Dec 8 plan, experiment 1). Qwen's model card recommends
+  temperature 0.7 / top_p 0.8 / top_k 20 / presence penalty 1.5 for non-thinking; our thinking-off runs were greedy.
+  `patch_s0i` (P2F_SAMPLING) sends the same sampling settings with thinking on or off (review 11: one manifest bug,
+  fixed). Frozen copy `repo_s9`/`LLawCo_s9` (commit 2b28531). Temperature 0.7, top_p 0.8, top_k 20 everywhere;
+  A = thinking off + presence 0, B = off + 1.5 (model-card setting), C = on + 0, D = on + 1.5. Arms raw, full_t,
+  state_o_m_n (withheld rows, no hint), 2 runs each, p2f_dev positions 2-31: 720 runs on GPUs 4-7 (`pilots_s9.sh`,
+  out `stage2/pilot_s9_{A,B,C,D}`). Checked: request built correctly in all four configs; manifests record the settings;
+  the server applies presence_penalty (same seed, greedy: output changes when it is set).
