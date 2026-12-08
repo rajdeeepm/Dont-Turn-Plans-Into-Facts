@@ -15,7 +15,10 @@ Read in order:
   `paper/arr2027/` and `paper/icml2027/` contain claims that were later found wrong.
 - **Re-check before you quote.** `bash scripts/unpack_results.sh && PYTHONPATH=src python scripts/check_claims.py`
 - **Report losses with wins.** Always show plain history, advice without labels, and EVU next to our method.
-- **Never tune on test data.** Simulator: `split == "test"`. PARTNR-Dialog: episodes 0-149 are test; use 150+ to develop.
+- **Never tune on test data.** Simulator: `split == "test"`. PARTNR-Dialog (since Dec 4, 2026; `data/partnr_splits.json`,
+  `scripts/stage2/make_splits.py`): **`p2f_test` (303 episodes, 6 scenes never used before) is the only untouched test
+  set**; `p2f_dev` (328 episodes) is for development. The old `val_mini` sets (0-149 course test, 250-349 Dec 3 test) have
+  informed decisions and are historical evaluations only, not confirmation.
 - **Do not bias the human labelers.** Do not show annotators `data/natural_dialogue/taxonomy_validation_sample.json`,
   `outputs/partnr_dialog/taxonomy_test.json`, or any model labels before they finish. Agents must not fill in human labels.
 - **Never commit** `annotations/item_map.json`, `annotations/sample_ids.txt`, `annotations/export/`, tokens or keys.
