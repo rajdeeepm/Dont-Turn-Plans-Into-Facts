@@ -1,0 +1,56 @@
+raw3: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+raw4: 0 oracle rows and 0 simulator moves checked, 0 mismatches
+  stage2/pilot_s8_off/qwen35_9b/state3_o/0016-0018/run.log ep 396: UNCHECKED agent 0 Place statue_2: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state3_o/0016-0018/run.log ep 397: UNCHECKED agent 1 Place picture_frame_0: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state3_o/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state3_o/0024-0026/run.log ep 404: MISMATCH after agent 0 Place candle_holder_1, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state3_o/0024-0026/run.log ep 404: MISMATCH after agent 1 Place candle_holder_1, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state3_o/0028-0030/run.log ep 408: UNCHECKED agent 0 Pick pencil_case_1: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state3_o/0030-0032/run.log ep 410: MISMATCH after agent 1 Place pitcher_0, expected ['table_16']: block says 'floor_bedroom_1 in bedroom_1'
+state3_o: 6495 oracle rows and 162 simulator moves checked, 4 mismatches
+state3_o_m: 8445 oracle rows and 0 simulator moves checked, 0 mismatches
+state3_o_m_n: 7665 oracle rows and 0 simulator moves checked, 0 mismatches
+  stage2/pilot_s8_off/qwen35_9b/state3_o_n/0018-0020/run.log ep 399: UNCHECKED agent 0 Place jug_0: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state3_o_n/0022-0024/run.log ep 402: UNCHECKED agent 0 Pick folder_1: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state3_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state3_o_n/0026-0028/run.log ep 406: MISMATCH after agent 1 Place handbag_0, expected ['chair_17']: block says 'floor_bedroom_1 in bedroom_1'
+  stage2/pilot_s8_off/qwen35_9b/state3_o_n/0028-0030/run.log ep 408: UNCHECKED agent 0 Pick pencil_case_1: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state3_o_n/0028-0030/run.log ep 408: UNCHECKED agent 0 Pick shoe_0: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state3_o_n/0030-0032/run.log ep 410: UNCHECKED agent 0 Pick ladle_1: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state3_o_n/0030-0032/run.log ep 410: UNCHECKED agent 0 Place pitcher_0: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state3_o_n/0030-0032/run.log ep 410: MISMATCH after agent 1 Place pitcher_0, expected ['table_16']: block says 'floor_bedroom_1 in bedroom_1'
+state3_o_n: 5075 oracle rows and 147 simulator moves checked, 3 mismatches
+  stage2/pilot_s8_off/qwen35_9b/state4_o/0018-0020/run.log ep 398: UNCHECKED agent 0 Place vase_1: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state4_o/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o/0028-0030/run.log ep 409: UNCHECKED agent 0 Pick spoon_2: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state4_o/0028-0030/run.log ep 409: UNCHECKED agent 0 Place spoon_2: no result before the next oracle record
+state4_o: 5496 oracle rows and 142 simulator moves checked, 1 mismatches
+state4_o_m: 7854 oracle rows and 0 simulator moves checked, 0 mismatches
+state4_o_m_n: 8516 oracle rows and 0 simulator moves checked, 0 mismatches
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0022-0024/run.log ep 402: MISMATCH after agent 0 Place folder_1, expected ['shelves_26']: block says 'floor_living_room_1 in living_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0022-0024/run.log ep 402: MISMATCH after agent 0 Place folder_1, expected ['shelves_26']: block says 'floor_living_room_1 in living_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: UNCHECKED agent 1 Place vase_0: no result before the next oracle record
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0024-0026/run.log ep 404: MISMATCH after agent 1 Place vase_0, expected ['chair_10']: block says 'table_21 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0026-0028/run.log ep 407: MISMATCH after agent 0 Place laptop_stand_2, expected ['table_21']: block says 'floor_dining_room_1 in dining_room_1'
+  stage2/pilot_s8_off/qwen35_9b/state4_o_n/0028-0030/run.log ep 408: UNCHECKED agent 0 Pick shoe_0: no result before the next oracle record
+state4_o_n: 5630 oracle rows and 187 simulator moves checked, 22 mismatches
+UNCHECKED: independent simulator state and holder identity where the log lacks them; oracle talk blocks are not dumped by the frozen logger.
+ORACLE FAILED

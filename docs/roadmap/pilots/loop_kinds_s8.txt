@@ -1,0 +1,10 @@
+raw3: failed 6 -> no loop 2, talk 1, wait 3 | successful runs with a 10+ streak: 5
+raw4: failed 3 -> no loop 2, repeat of a successful action 1 | successful runs with a 10+ streak: 6
+state3_o: failed 8 -> failing action 3, no loop 1, talk 3, wait 1 | successful runs with a 10+ streak: 3
+state4_o: failed 7 -> failing action 3, no loop 1, repeat of a successful action 1, talk 1, wait 1 | successful runs with a 10+ streak: 5
+state3_o_n: failed 7 -> failing action 2, no loop 2, repeat of a successful action 3 | successful runs with a 10+ streak: 2
+state4_o_n: failed 9 -> failing action 4, no loop 1, repeat of a successful action 1, talk 1, wait 2 | successful runs with a 10+ streak: 3
+state3_o_m: failed 10 -> failing action 3, repeat of a successful action 6, wait 1 | successful runs with a 10+ streak: 10
+state4_o_m: failed 9 -> failing action 4, repeat of a successful action 3, wait 2 | successful runs with a 10+ streak: 12
+state3_o_m_n: failed 7 -> repeat of a successful action 6, wait 1 | successful runs with a 10+ streak: 11
+state4_o_m_n: failed 9 -> repeat of a successful action 6, wait 3 | successful runs with a 10+ streak: 11

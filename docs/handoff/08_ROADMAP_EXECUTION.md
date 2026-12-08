@@ -135,3 +135,13 @@ and token-limit changes where the server allows it. Pilot: 30 development episod
   switches). Qwen3.5-9B, thinking off, p2f_dev positions 2-31: raw3/raw4, state{3,4}_o (true + hint), _o_n (true, no
   hint), _o_m (withheld + hint), _o_m_n (withheld, no hint); 300 runs on GPUs 4-7 (`pilots_s8.sh`, out
   `stage2/pilot_s8_off`). First blocks checked by eye: all four block variants render as intended.
+- **Dec 7: Stage 4 oracle test finished** (16:59-19:29; 0 infrastructure failures in 300 runs). `roadmap/pilots/pilot_s8_tables.md`
+  (arms renamed for analysis via symlinks in `stage2/view_s8`: true_o = state{3,4}_o, truenh_o = _o_n, mask_o = _o_m,
+  masknh_o = _o_m_n). Qwen3.5-9B, thinking off, 30 dev episodes x 2 runs. Success: plain 85.0; true + hint 75.0 (-10.0
+  [-21.7, +1.7]); true, no hint 73.3 (-11.7 [-23.3, -1.7]); withheld + hint 68.3 (-16.7 [-25.0, -8.3]); withheld, no
+  hint 73.3 (-11.7 [-21.7, -3.3]). True minus withheld: +6.7 [-8.3, +21.7] with hint, +0.0 [-15.0, +15.0] without.
+  No hint minus hint: -1.7 [-16.7, +13.3] (true), +5.0 [-5.0, +15.0] (withheld). 10-repeat loops: plain 23%, true 30-35%,
+  withheld 63-68%. Reading (PILOT): the harm does not depend on the locations being true or on the hint: a block of
+  object rows by itself lowers Qwen's success, and true locations add no measurable benefit. Checks: delivery OK; masked
+  rows hide every location (0 leaks in ~32,000 rows); true rows match the true graph (0 row mismatches); 30 move flags
+  are the known placement quirk (19 from one episode re-placing a vase that the true graph puts on table_21).
