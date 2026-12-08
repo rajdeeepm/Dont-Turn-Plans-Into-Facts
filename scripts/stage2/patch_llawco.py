@@ -826,6 +826,33 @@ def patch_s0h(root: Path) -> None:
     print("patched", p)
 
 
+def patch_s0i(root: Path) -> None:
+    """Decoding ablation (Dec 8, review of the pilots): with P2F_SAMPLING=1, temperature (P2F_TEMPERATURE), top_p
+    (P2F_TOP_P), top_k (P2F_TOP_K) and presence_penalty (P2F_PRESENCE_PENALTY) are sent the SAME way whether thinking is
+    on or off, so thinking and the anti-repetition settings can be varied separately. They are MERGED over the per-mode
+    settings (no duplicate keywords). Token limits and the stop sequence still follow the thinking mode as before.
+    Without P2F_SAMPLING the request is unchanged."""
+    tag = f"{MARK}: s0i"
+    p = root / "habitat_llm/llm/openai_chat.py"
+    s = p.read_text()
+    if tag in s:
+        return
+    old1 = "                **(dict(temperature=0.6, top_p=0.95, max_tokens=params.get(\"max_tokens\", 250) + 6000,"
+    new1 = "                **{**(dict(temperature=0.6, top_p=0.95, max_tokens=params.get(\"max_tokens\", 250) + 6000,"
+    old2 = ("                   else dict(temperature=0, max_tokens=int(os.getenv(\"P2F_MAX_TOKENS\", params.get(\"max_tokens\", 250))), stop=[stop] if stop else None)),  # >>> p2f patch: s0c\n")
+    new2 = ("                   else dict(temperature=0, max_tokens=int(os.getenv(\"P2F_MAX_TOKENS\", params.get(\"max_tokens\", 250))), stop=[stop] if stop else None)),  # >>> p2f patch: s0c\n"
+            "                   **(dict(temperature=float(os.environ[\"P2F_TEMPERATURE\"]), top_p=float(os.environ[\"P2F_TOP_P\"]),"
+            " presence_penalty=float(os.getenv(\"P2F_PRESENCE_PENALTY\", \"0\"))) if os.getenv(\"P2F_SAMPLING\") == \"1\" else {})},"
+            f"  {tag}\n")
+    old3 = "if os.getenv(\"P2F_TOP_K\") and os.getenv(\"P2F_THINKING\") == \"1\" else {}) | (  # >>> p2f patch: s0d\n"
+    new3 = (f"if os.getenv(\"P2F_TOP_K\") and (os.getenv(\"P2F_THINKING\") == \"1\" or os.getenv(\"P2F_SAMPLING\") == \"1\") else {{}})"
+            f" | (  # >>> p2f patch: s0d; {tag[len(MARK) + 2:]} top_k in both modes\n")
+    for o, n in ((old1, new1), (old2, new2), (old3, new3)):
+        assert s.count(o) == 1, f"update patch_s0i: {o[:50]!r} x{s.count(o)}"
+        s = s.replace(o, n)
+    p.write_text(s)
+    print("patched", p)
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--s0":  # Stage 0 extras on an already patched SEPARATE checkout
         patch_s0(Path(sys.argv[2]), sys.argv[3])
@@ -837,6 +864,7 @@ if __name__ == "__main__":
         patch_s0f(Path(sys.argv[2]))
         patch_s0g(Path(sys.argv[2]))
         patch_s0h(Path(sys.argv[2]))
+        patch_s0i(Path(sys.argv[2]))
         sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)

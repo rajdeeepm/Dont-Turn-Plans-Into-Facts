@@ -9,7 +9,8 @@ cd $P
 export OMP_NUM_THREADS=6 MKL_NUM_THREADS=6 PYTHONPATH=$P/${P2F_REPO:-repo_s0}/src P2F_LLAWCO=$P/stage2/llawco/${P2F_CHECKOUT:-LLawCo_s0} P2F_LOG_BLOCKS=1 HF_HOME=$P/hf P2F_MAX_TOKENS=${P2F_MAX_TOKENS:-1024}
 : "${P2F_REPO:?set P2F_REPO (frozen pilot copy)}" "${P2F_CHECKOUT:?set P2F_CHECKOUT}"
 export P2F_THINKING=$THINK  # always explicit: an inherited P2F_THINKING=1 must not turn a thinking-off run on (review 04)
-[ "$THINK" = 1 ] || unset P2F_TOP_K P2F_PRESENCE_PENALTY
+[ "$THINK" = 1 ] || [ "${P2F_SAMPLING:-0}" = 1 ] || unset P2F_TOP_K P2F_PRESENCE_PENALTY
+if [ "${P2F_SAMPLING:-0}" = 1 ]; then : "${P2F_TEMPERATURE:?}" "${P2F_TOP_P:?}"; export P2F_SAMPLING P2F_TEMPERATURE P2F_TOP_P; fi
 [ "$(hostname)" = deeplearn21 ] && { echo "dl21 is not used for pilots (maintenance)"; exit 1; }
 OWN=0
 if ! curl -s "127.0.0.1:$PORT/v1/models" | grep -q '"id"'; then
