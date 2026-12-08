@@ -1,0 +1,10 @@
+## qwen35_9b (thinking off pilot)
+raw (keyword heuristic): {"runs": 30, "runs_failed": 4, "runs_listener_done_while_plan_open": 0, "of_those_failed": 0}
+raw2 (keyword heuristic): {"runs": 30, "runs_failed": 2, "runs_listener_done_while_plan_open": 0, "of_those_failed": 0}
+full_t (tracker parse): {"runs": 30, "runs_failed": 8, "plans": 129, "plans_kept": 59, "plans_done_by_listener": 42, "plans_never_done": 28, "runs_listener_done_while_plan_open": 7, "of_those_failed": 2, "listener_done_while_plan_open": 15}
+full2_t (tracker parse): {"runs": 30, "runs_failed": 10, "plans": 129, "plans_kept": 62, "plans_done_by_listener": 41, "plans_never_done": 26, "listener_done_while_plan_open": 13, "runs_listener_done_while_plan_open": 7, "of_those_failed": 2}
+## gemma4_12b (thinking off pilot)
+raw (keyword heuristic): {"runs": 30, "runs_failed": 5, "runs_listener_done_while_plan_open": 0, "of_those_failed": 0}
+raw2 (keyword heuristic): {"runs": 30, "runs_failed": 3, "runs_listener_done_while_plan_open": 0, "of_those_failed": 0}
+full_t (tracker parse): {"runs": 30, "runs_failed": 4, "plans": 63, "plans_kept": 51, "plans_done_by_listener": 7, "plans_never_done": 5, "listener_done_while_plan_open": 11, "runs_listener_done_while_plan_open": 9, "of_those_failed": 1}
+full2_t (tracker parse): {"runs": 30, "runs_failed": 3, "plans": 57, "plans_kept": 45, "plans_done_by_listener": 7, "plans_never_done": 5, "runs_listener_done_while_plan_open": 7, "of_those_failed": 1, "listener_done_while_plan_open": 9}
