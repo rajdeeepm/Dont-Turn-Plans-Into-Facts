@@ -1,0 +1,209 @@
+\section{Results}
+\subsection{RQ1: recognizing a plan does not always prevent the error}
+For each model we join, on the same test item, its own parse of the partner's message (in the typed condition
+the model is its own parser) with its belief answers under raw history. Items are plans with no later
+observation, so any ``yes'' to the location or completion probe is a plan-as-fact error. Models recognize
+\DisBaseRecog\% of items. Recognition helps: the error rate is \DisRawPafRecog\% on recognized items and
+\DisPafUnrecog\% on unrecognized ones. But it is not enough: \DisRawShare\% of the \DisRawNErr{} errors
+(95\% CI \DisRawShareLo--\DisRawShareHi) fall on recognized items. That share must be read next to its base
+rate, since nearly all items are recognized; the direct evidence is that models recognizing every plan still
+err, from 0\% (Gemma-4-26B, Granite) to 11.8\% (Qwen3.5-27B). We see no simple trend with size: Qwen3.5-0.8B is
+worst (43.5\%, recognizing 63\%), while Qwen2.5-72B is at 1.2\% (Table~\ref{tab:dis}). Load matters for
+Qwen3.5-9B (\DisQwenLoadLow\% at low and \DisQwenLoadHigh\% at high load). Reasoning mode lowers Qwen's error on
+terse wording from \ThPafwordingRawQwenOff\% to \ThPafwordingRawQwenOn\% but does not help Gemma
+(\ThPafwordingRawGemmaOff\% vs.\ \ThPafwordingRawGemmaOn\%).
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tab_dissociation.tex}}
+\caption{Recognition vs.\ belief update (panel, raw history, \%). recog.: plan messages the model types
+correctly as its own parser; PaF: plan-as-fact rate; last column: share of the model's plan-as-fact errors
+made on correctly typed messages (count).}
+\label{tab:dis}
+\end{table}
+
+\subsection{RQ2: what the typed layer changes, and why}
+\begin{table*}[t]
+\centering\small
+\input{generated/tab_probes.tex}
+\caption{Belief probes on the test split (\%). Acc.: accuracy; Unsup.: unsupported updates; PaF:
+plan-as-fact errors; stale uses the location probe.}
+\label{tab:probes}
+\end{table*}
+On the main grid (Table~\ref{tab:probes}) every baseline makes unsupported and stale updates; the typed
+layer keeps stale beliefs at \StaleOursHighQwen\% (Qwen, high load; raw \StaleRawHighQwen\%). Against the
+rubric-free family gold, the layer is the most accurate condition for both models (Qwen \FamOursHighQwen\%
+vs.\ \FamRawHighQwen\%, paired \FamDiffHighQwen; Gemma \FamOursHighGemma\% vs.\ \FamRawHighGemma\%). On the
+terse, natural wording of plans under load (``I'll put the X in the Y''), raw-history Qwen treats plans as
+facts in \WPlanasfactRawQwen\% of plan probes and the layer in \WPlanasfactOursQwen\%; removing act labels
+brings the error back (\WPlanasfactNoTypeQwen\%). However, adding the layer's planning advice without any act
+labels gives 0.4\%, nearly the same as the full layer, so on this test the advice is enough and the gain cannot
+be credited to act typing alone (Table~\ref{tab:wording}). Holding B's own observation fixed
+and varying only the message shows how strongly words can override evidence (Figure~\ref{fig:actobs}):
+after a completion report, raw-history Qwen often keeps believing the report even when it later sees the
+target empty. Across the \PanelN{}-configuration panel
+(Figure~\ref{fig:panel}), the layer has the lowest family-gold error in \PanelFamBest{} configurations
+(mean \PanelMeanRawFam\% $\rightarrow$ \PanelMeanOursFam\%), lowers plan-as-fact errors in all
+\PanelPafLower{} (\PanelMeanRawPaf\% $\rightarrow$ \PanelMeanOursPaf\%), and dropping act types worsens
+family-gold accuracy in all \PanelN{}. This depends on the gold: the family gold rewards answering ``unknown''
+to an unverified report, which our layer does by design. Under the original cooperative rubric the layer has
+lower error than raw history in only \PanelRubricLowerRaw{} of \PanelN{} configurations. The gain holds on LLM-paraphrased messages (family-gold accuracy Qwen
+\NatFamRawQwen\% $\rightarrow$ \NatFamOursQwen\%, Gemma \NatFamRawGemma\% $\rightarrow$ \NatFamOursGemma\%).
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tab_wording.tex}}
+\caption{Wording robustness: unseen test scenarios, high load, plan-type acts with the terse phrasings
+(``I'll put \ldots'', ``I'm going to move \ldots''), \%.}
+\label{tab:wording}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig_act_obs_qwen35_9b.pdf}
+\caption{Location-probe accuracy by speech act and the listener's own observation (Qwen3.5-9B, test split,
+low load). Same observation, different speech act, different belief.}
+\label{fig:actobs}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_panel.pdf}
+\caption{Family-gold belief error per model configuration, raw history vs.\ typed layer.}
+\label{fig:panel}
+\end{figure}
+
+\paragraph{What act labels add beyond advice.} The cleanest test of typing gives the model the same planning advice
+with and without act labels. On belief probes under the original rubric, labels raise accuracy by $+4.3$ [$+3.1$,
+$+5.5$] and $+3.9$ [$+2.7$, $+4.9$] points on Qwen (low and high load) and $+8.4$ [$+7.5$, $+9.4$] and $+10.5$
+[$+9.3$, $+11.9$] on Gemma; under the family gold the gain is $+11.1$ to $+18.7$. Advice without labels makes agents
+answer ``unknown'' too often. Across eight test settings (two models, two loads, template and paraphrased wording) the
+layer makes unsupported updates on at most 0.1\% of probes, against 0.5--5.7\% for raw history. The cost is more
+``unknown'' answers: under the original rubric the EVU prompt is more accurate in all four template-wording settings.
+
+\paragraph{Reasoning mode.} We wrote the analysis plan before this test. With reasoning on, over all 1,540 test episodes
+and two runs each, success is 99.5\% for the layer on Qwen, against 98.7\% for advice without labels, 94.4\% for the
+speech-act prompt, 93.2\% for EVU and 92.7\% for raw history. On Gemma it is 99.8\%, against 99.1\%, 95.3\%, 91.7\% and
+91.1\%. Tagged memory, cooperation rules and memory without labels or advice reach 91.4--93.7\% on Qwen and 91.1--91.9\%
+on Gemma. The layer beats all seven methods on both models. Labels add $+0.8$ [$+0.3$, $+1.3$] points over the same advice on
+Qwen and $+0.7$ [$+0.3$, $+1.1$] on Gemma, and $+0.8$ on both for the 1,240 episodes not used in our earlier 300-episode
+run. This is small because success is close to 100\%; most of the gain over raw history comes from the advice.
+
+\paragraph{Closed-loop behavior.} In rollouts (Table~\ref{tab:rollouts}) the layer raises success over raw
+history (Qwen \RSuccessRawQwen\% $\rightarrow$ \RSuccessOursQwen\%, paired \RDiffSuccessQwen; Gemma
+\RSuccessRawGemma\% $\rightarrow$ \RSuccessOursGemma\%, paired \RDiffSuccessGemma) and halves premature
+``done'' (Qwen \RFalsedoneRawQwen\% $\rightarrow$ \RFalsedoneOursQwen\%). With reasoning mode on, success
+reaches 99.5\% (raw 92.7\%; see above).
+Two comparisons limit the claim. Against advice without act types, the layer's success differs by $-1.2$ points
+[$-4.0$, $+1.6$] on Qwen and $+1.7$ [$-0.1$, $+3.4$] on Gemma: no reliable difference on either model. The EVU
+prompt beats the layer on Qwen (\RSuccessEvuQwen\%; $-4.4$ [$-6.8$, $-2.0$]) and is close on Gemma. The layer
+also costs about \CostRatioQwen$\times$ the prompt tokens on Qwen. Gold act labels change little (parser act accuracy \ParserActQwen\% / \ParserActGemma\%).
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tab_rollouts.tex}}
+\caption{Closed-loop rollouts on the test split (\NRolloutsPerCond{} episodes per condition, \%).}
+\label{tab:rollouts}
+\end{table}
+
+\subsection{RQ3: replaying failed episodes with one component changed}
+Each rollout replays the same prefix and A follows a fixed script, so for every failed raw-history episode we can
+see what happens when only B's inputs change (Table~\ref{tab:rescue}). Re-running raw history rescues
+\RescueQwenRawhistoryrep\% (Qwen) and \RescueGemmaRawhistoryrep\% (Gemma) of failures; this is the noise floor. The
+typed summary rescues \RescueQwenOurs\% and \RescueGemmaOurs\%, and gold acts do no better. This is not a clean
+belief correction, because the summary also contains planning advice: advice without act types rescues 48.0\% and
+51.4\%, untyped memory without advice 22.9\% and 21.2\%, and the EVU prompt 56.6\% and 53.1\%. Typing therefore adds
+clearly to rescue on Gemma, and less on Qwen. Only 85 of 410 (Qwen) and 21 of 179 (Gemma) failures had a wrong
+probed belief, so most failures are not wrong answers about the world; they are choices such as stopping without
+checking. Looking first rescues \RescueQwenRawhistoryverify\% and \RescueGemmaRawhistoryverify\%.
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tab_rescue.tex}}
+\caption{Share of raw-history failures that succeed when one component changes (same prefix and partner script);
+harm on raw successes; net change in success (pp). The raw re-run is the noise floor. Typed summaries include
+planning advice.}
+\label{tab:rescue}
+\end{table}
+
+\subsection{RQ4: embodied collaboration (PARTNR-Dialog)}
+\paragraph{Setup.} PARTNR-Dialog \citep{zhou_llawco_2026} pairs two LLM planners in Habitat household tasks
+with a dialogue channel. The public release omits the package that delivers messages between agents; we
+restored it and fixed two bookkeeping errors (Appendix~\ref{app:partnr}). We evaluate 8 open planners on
+150 test episodes each, paired across conditions, and develop only on separate episodes (150+).
+
+\paragraph{A first look at failures.} A keyword-based taxonomy of both agents' traces, not yet checked by a person,
+puts \TaxRawSpeechShare\% of the \TaxRawFailures{} raw-history failures in two groups: stopping with a reason that
+mentions the partner's plan (\TaxRawPlanDone{}), and long waiting until the budget runs out (\TaxRawWaitLoop{}). The
+rules are broad, so treat this as a rough estimate (Table~\ref{tab:tax}).
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrr}
+\toprule
+Failure mode (8 planners, 150 ep.\ each) & Raw & Prompt & Ours \\
+\midrule
+Done because partner said they would & \TaxRawPlanDone & \TaxPromptPlanDone & \TaxOursPlanDone \\
+Waiting on partner's plan until cap & \TaxRawWaitLoop & \TaxPromptWaitLoop & \TaxOursWaitLoop \\
+Own false ``done'' & \TaxRawOwnDone & \TaxPromptOwnDone & \TaxOursOwnDone \\
+Budget out while searching/replanning & \TaxRawOtherCap & \TaxPromptOtherCap & \TaxOursOtherCap \\
+Repeated failing action & \TaxRawFailLoop & \TaxPromptFailLoop & \TaxOursFailLoop \\
+\midrule
+All failures & \TaxRawFailures & \TaxPromptFailures & \TaxOursFailures \\
+\bottomrule
+\end{tabular}}
+\caption{Keyword-based failure groups on PARTNR-Dialog; not yet validated by hand.}
+\label{tab:tax}
+\end{table}
+
+\paragraph{A simplified version does not help.} The version we ran on PARTNR-Dialog is not the full method: it labels each
+message once when it arrives, keeps one act per message, never updates from what the robot sees, gives advice to
+ask a partner after talking has ended, and runs with reasoning off. This version
+lowers success for 5 of 8 planners (Table~\ref{tab:pd}; pooled \PdLadderPooled{} points)
+and raises total failures from \TaxRawFailures{} to \TaxOursFailures{}. Agents
+talk only in an opening negotiation (\PdMsgPerEpQwen{} messages per episode for Qwen), \PdPlanShareQwen\% of
+messages contain a plan or request, so there is little to check when a message arrives.
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tab_partnr_dialog_ladder.tex}}
+\caption{PARTNR-Dialog task success on 150 paired test episodes per planner (\%).}
+\label{tab:pd}
+\end{table}
+
+\paragraph{Checking at decision time.} We then checked partner commitments when the planner chooses \texttt{Done} or
+keeps waiting, and returned unfulfilled ones as feedback, at most twice of each kind per episode. On \CfDevN{}
+development episodes (three planners) no version improved on raw history: full method \CfDevOursRaw{}, check only
+\CfDevGateRaw{}. We also tried a version that looks up objects in the simulator's true state. On \CfTestN{} test
+episodes (four planners) it changed success by \CfTestOracleRaw{}. This is not an upper bound on perfect beliefs:
+it still relies on parsed messages and name matching, so it can raise false alarms, it also annotates messages, and
+it only gives warnings. Three of the four planners were development planners, chosen partly because the first
+version hurt them most. Re-running raw history moved single planners by up to 8 points on test, so single-run,
+per-planner differences are not reliable.
+
+\paragraph{The fuller version lowers success too.} We then built a version closer to the simulator method: several acts
+per message, updates from what each robot sees, and a fresh belief summary at every decision. We wrote the plan first,
+compared it with advice without labels and EVU, and ran every method twice on 100 episodes not used to tune any version
+(Table~\ref{tab:full}). It lowers success by 7.0 points against raw history (95\% range $-12.5$ to $-1.5$): $-13.0$
+[$-21.5$, $-4.5$] on Qwen and $-1.0$ [$-8.0$, $+6.0$] on Gemma. Advice without labels does about the same ($-6.8$
+[$-12.0$, $-1.5$] against raw; the layer minus advice is $-0.3$ [$-5.5$, $+4.8$]), so we see no sign that the labels are the
+cause. Some answers contained no usable action (Qwen, per episode: raw 5.3, layer 3.5, advice 6.2, EVU 17.7). The layer had fewer of
+these than raw history, so they do not explain its loss. They likely hurt EVU on Qwen, because its long reasoning meets a
+250-token limit, so the layer's $+14.0$ over EVU on Qwen is not a fair win. Reasoning was off. Both robots used the method.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{lrr}
+\toprule
+Method & Qwen3.5-9B & Gemma-4-12B \\
+\midrule
+Raw history & 49.5 & 63.0 \\
+Fuller layer & 36.5 & 62.0 \\
+Advice, no labels & 40.0 & 59.0 \\
+EVU prompt & 22.5 & 67.0 \\
+\bottomrule
+\end{tabular}
+\caption{Fuller method on PARTNR-Dialog: task success (\%), 100 episodes, two runs each.}
+\label{tab:full}
+\end{table}

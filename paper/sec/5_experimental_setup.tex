@@ -1,0 +1,20 @@
+\section{Experimental Setup}
+\paragraph{Models.} The main grid uses Qwen3.5-9B \citep{qwen_qwen35_2026} and Gemma-4-12B
+\citep{gemma_gemma4_2026}, served with vLLM \citep{kwon_vllm_2023}, frozen, greedy decoding, thinking off;
+a panel extends the probes to \PanelN{} configurations from \PanelFamilies{} families (0.8B--122B, quantized
+and reasoning models). The method was frozen on the dev split before testing.
+
+\paragraph{Conditions.} \emph{Raw history}; \emph{speech-act prompt} (what each act type warrants);
+\emph{tagged memory} (time- and source-tagged history, no act types); an \emph{EVU prompt}
+\citep{wang_seeing_2026}; \emph{cooperation rules} in the style of LLawCo \citep{zhou_llawco_2026} (prompt
+only); \emph{SimToM} perspective-taking \citep{wilf_think_2024}; \emph{ours}; \emph{ours $-$ act types}
+(same parser call and memory, no labels; also a guidance-matched variant); and reference conditions \emph{ours +
+gold acts} and an \emph{oracle} that shows the true object locations.
+
+\paragraph{Evaluation.} From identical checkpoints we (a) ask belief probes on copied histories (``Is the X
+at Y right now?'', ``Is the team's whole task complete?''), and (b) run separate, unprobed rollouts in which
+B acts for up to 12 steps while A follows its script and answers B's questions. Probe metrics: accuracy;
+\emph{unsupported} updates; \emph{plan-as-fact} errors (unsupported ``yes'' after an intention, prediction or
+request with no observation); \emph{stale} beliefs after a correction or contradicting observation.
+Rollout metrics: success, false ``done'', timeouts, verification actions. We report 95\% bootstrap
+confidence intervals over base scenarios and paired differences on identical items.

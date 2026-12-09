@@ -1,0 +1,32 @@
+\section{Method: A Speech-Act-Aware Belief Layer}
+\begin{figure}[t]
+\centering\small
+\begin{tikzpicture}[node distance=3.5mm, every node/.style={font=\footnotesize},
+  box/.style={draw=black!45, rounded corners=2pt, align=left, inner sep=3pt, text width=0.86\columnwidth},
+  arr/.style={-{Stealth[length=2mm]}, black!60}]
+\node[box] (msg) {\textbf{Message from A:} ``I'll put the cup in the cabinet.''};
+\node[box, below=of msg] (rec) {\textbf{Parser (LLM, schema-constrained):}
+  \texttt{act=intention, object=cup, location=cabinet, time=future}};
+\node[box, below=of rec] (rules) {\textbf{Deterministic rules:} intention $\Rightarrow$ partner record only;
+  world belief unchanged (cup: \emph{observed} on counter).};
+\node[box, below=of rules] (sum) {\textbf{Summary to planner:} ``cup: on the counter, OBSERVED by you.
+  Partner commitments NOT yet reported done (plans, not facts): A intends the cup will be in the cabinet.''};
+\node[box, below=of sum] (plan) {\textbf{Planner (same LLM):} full raw history + summary $\rightarrow$ answer / next action};
+\foreach \a/\b in {msg/rec, rec/rules, rules/sum, sum/plan} \draw[arr] (\a) -- (\b);
+\end{tikzpicture}
+\caption{The belief layer on the running example. A report (``I put the cup in the cabinet'') would
+instead create a world belief marked \emph{reported}; B's own observation would confirm or override it.}
+\label{fig:method}
+\end{figure}
+The layer sits between B's dialogue and its planner (Figure~\ref{fig:method}). (i) \textbf{Parser}: an LLM
+call (the planner's own model) maps each incoming message to a record: act type, object, location,
+certainty, event time, and whether it corrects an earlier message, constrained by a JSON schema whose
+enums are the scene's actual object and receptacle names. (ii) \textbf{Typed belief store}: world beliefs
+(location, status $\in$ \{observed, reported, inferred, corrected, observed-absent\}, source, time) are
+kept separate from partner records (intentions, predictions, requests, reports) and B's own
+observations. (iii) \textbf{Deterministic update rules}: intentions, predictions and requests update
+partner records only; reports create \emph{reported} world beliefs; own observations confirm or override
+reports and mark pending commitments fulfilled; inferences create tentative beliefs only if nothing better
+is known; corrections retract the speaker's latest record about the object. (iv) \textbf{Summary}: the state
+is rendered as text, listing plans separately as ``not facts,'' flagging beliefs not confirmed by B's own
+observation; the planner always also sees the full raw history.
