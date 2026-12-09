@@ -2,6 +2,7 @@
 
     python paper/scripts/results_2b_belief_ceiling.py
     -> paper/figures/results/results_2b_belief_ceiling_reasoning_on.{png,pdf}   (slide figure)
+       paper/figures/results/results_2b_belief_ceiling_reasoning_off.{png,pdf}  (paper, RQ3)
        paper/figures/results/results_2b_belief_ceiling.csv                     (all four settings)
 
 Blue: share of plain-history failures with a wrong probed belief (Figure 2). Gray: the share that would be needed
@@ -71,7 +72,8 @@ def main() -> None:
     FIGURES.mkdir(parents=True, exist_ok=True)
     t.round(2).to_csv(FIGURES / "results_2b_belief_ceiling.csv", index=False)
     print(t.round(1).to_string(index=False))
-    plot(t[t.reasoning == "on"], "results_2b_belief_ceiling_reasoning_on")
+    for reasoning in ("on", "off"):
+        plot(t[t.reasoning == reasoning], f"results_2b_belief_ceiling_reasoning_{reasoning}")
 
 
 if __name__ == "__main__":

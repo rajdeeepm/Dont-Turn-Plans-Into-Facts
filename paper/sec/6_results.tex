@@ -42,7 +42,7 @@ be credited to act typing alone (Table~\ref{tab:wording}). Holding B's own obser
 and varying only the message shows how strongly words can override evidence (Figure~\ref{fig:actobs}):
 after a completion report, raw-history Qwen often keeps believing the report even when it later sees the
 target empty. Across the \PanelN{}-configuration panel
-(Figure~\ref{fig:panel}), the layer has the lowest family-gold error in \PanelFamBest{} configurations
+(Figure~\ref{fig:panel}, Table~\ref{tab:panelmeans}), the layer has the lowest family-gold error in \PanelFamBest{} configurations
 (mean \PanelMeanRawFam\% $\rightarrow$ \PanelMeanOursFam\%), lowers plan-as-fact errors in all
 \PanelPafLower{} (\PanelMeanRawPaf\% $\rightarrow$ \PanelMeanOursPaf\%), and dropping act types worsens
 family-gold accuracy in all \PanelN{}. This depends on the gold: the family gold rewards answering ``unknown''
@@ -73,6 +73,16 @@ low load). Same observation, different speech act, different belief.}
 \label{fig:panel}
 \end{figure}
 
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\input{generated/tab_panel_means.tex}
+\caption{Belief-probe errors on the panel test set (\% of probes), mean over the \PanelN{} model configurations;
+bold is the best per column. PaF: plan-as-fact; Unsup.: unsupported updates (PaF and stale are subsets); error
+against the rubric gold and the family gold.
+$^*$EVU broke the answer format on two models, so its row averages 27.}
+\label{tab:panelmeans}
+\end{table}
+
 \paragraph{What act labels add beyond advice.} The cleanest test of typing gives the model the same planning advice
 with and without act labels. On belief probes under the original rubric, labels raise accuracy by $+4.3$ [$+3.1$,
 $+5.5$] and $+3.9$ [$+2.7$, $+4.9$] points on Qwen (low and high load) and $+8.4$ [$+7.5$, $+9.4$] and $+10.5$
@@ -81,7 +91,7 @@ answer ``unknown'' too often. Across eight test settings (two models, two loads,
 layer makes unsupported updates on at most 0.1\% of probes, against 0.5--5.7\% for raw history. The cost is more
 ``unknown'' answers: under the original rubric the EVU prompt is more accurate in all four template-wording settings.
 
-\paragraph{Reasoning mode.} We wrote the analysis plan before this test. With reasoning on, over all 1,540 test episodes
+\paragraph{Reasoning mode.} We wrote the analysis plan before this test (Figure~\ref{fig:delta}, bottom). With reasoning on, over all 1,540 test episodes
 and two runs each, success is 99.5\% for the layer on Qwen, against 98.7\% for advice without labels, 94.4\% for the
 speech-act prompt, 93.2\% for EVU and 92.7\% for raw history. On Gemma it is 99.8\%, against 99.1\%, 95.3\%, 91.7\% and
 91.1\%. Tagged memory, cooperation rules and memory without labels or advice reach 91.4--93.7\% on Qwen and 91.1--91.9\%
@@ -92,7 +102,7 @@ run. This is small because success is close to 100\%; most of the gain over raw 
 \paragraph{Closed-loop behavior.} In rollouts (Table~\ref{tab:rollouts}) the layer raises success over raw
 history (Qwen \RSuccessRawQwen\% $\rightarrow$ \RSuccessOursQwen\%, paired \RDiffSuccessQwen; Gemma
 \RSuccessRawGemma\% $\rightarrow$ \RSuccessOursGemma\%, paired \RDiffSuccessGemma) and halves premature
-``done'' (Qwen \RFalsedoneRawQwen\% $\rightarrow$ \RFalsedoneOursQwen\%). With reasoning mode on, success
+``done'' (Qwen \RFalsedoneRawQwen\% $\rightarrow$ \RFalsedoneOursQwen\%; Figure~\ref{fig:delta}, top). With reasoning mode on, success
 reaches 99.5\% (raw 92.7\%; see above).
 Two comparisons limit the claim. Against advice without act types, the layer's success differs by $-1.2$ points
 [$-4.0$, $+1.6$] on Qwen and $+1.7$ [$-0.1$, $+3.4$] on Gemma: no reliable difference on either model. The EVU
@@ -106,6 +116,16 @@ also costs about \CostRatioQwen$\times$ the prompt tokens on Qwen. Gold act labe
 \label{tab:rollouts}
 \end{table}
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/results/results_3a_success_delta_reasoning_off.pdf}\\[4pt]
+\includegraphics[width=0.92\textwidth]{figures/results/results_3b_success_delta_reasoning_on.pdf}
+\caption{Task success minus raw history (points) on the 1,540 test episodes, reasoning off (top) and on (bottom;
+two runs averaged per episode). Bars: 95\% paired bootstrap ranges over the 70 test base scenarios. Note the
+different x scales.}
+\label{fig:delta}
+\end{figure*}
+
 \subsection{RQ3: replaying failed episodes with one component changed}
 Each rollout replays the same prefix and A follows a fixed script, so for every failed raw-history episode we can
 see what happens when only B's inputs change (Table~\ref{tab:rescue}). Re-running raw history rescues
@@ -114,7 +134,7 @@ typed summary rescues \RescueQwenOurs\% and \RescueGemmaOurs\%, and gold acts do
 belief correction, because the summary also contains planning advice: advice without act types rescues 48.0\% and
 51.4\%, untyped memory without advice 22.9\% and 21.2\%, and the EVU prompt 56.6\% and 53.1\%. Typing therefore adds
 clearly to rescue on Gemma, and less on Qwen. Only 85 of 410 (Qwen) and 21 of 179 (Gemma) failures had a wrong
-probed belief, so most failures are not wrong answers about the world; they are choices such as stopping without
+probed belief (Figure~\ref{fig:failsrc}), so most failures are not wrong answers about the world; they are choices such as stopping without
 checking. Looking first rescues \RescueQwenRawhistoryverify\% and \RescueGemmaRawhistoryverify\%.
 
 \begin{table}[t]
@@ -125,6 +145,17 @@ harm on raw successes; net change in success (pp). The raw re-run is the noise f
 planning advice.}
 \label{tab:rescue}
 \end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/results/results_2_failure_sources_reasoning_off.pdf}\\[6pt]
+\includegraphics[width=0.7\textwidth]{figures/results/results_2b_belief_ceiling_reasoning_off.pdf}
+\caption{Top: raw-history rollout failures (reasoning off), split by whether the same model answered the location
+and completion probes correctly on the same item; probes are a separate run, so this is a correlation. Bottom: share
+of failures with a wrong belief (blue) against the share our layer's success gain would need if it only fixed
+those failures (gray; gain / raw failure rate, with the 95\% range of the gain).}
+\label{fig:failsrc}
+\end{figure*}
 
 \subsection{RQ4: embodied collaboration (PARTNR-Dialog)}
 \paragraph{Setup.} PARTNR-Dialog \citep{zhou_llawco_2026} pairs two LLM planners in Habitat household tasks

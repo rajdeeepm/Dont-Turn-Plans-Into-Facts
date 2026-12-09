@@ -1,7 +1,8 @@
 """Results Figure 1 (bottom): belief-probe error rates averaged over the 29-configuration model panel.
 
     python paper/scripts/results_1_qa_panel_table.py
-    -> paper/figures/results/results_1_qa_panel_table.{png,pdf,csv}
+    -> paper/figures/results/results_1_qa_panel_table.{png,pdf,csv}   (slide figure)
+       paper/generated/tab_panel_means.tex                              (same table for the paper, booktabs)
 
 The QA diagram above the table is drawn in drawio; this script makes only the table. Each cell is the mean over
 model configurations of the per-model rate (%) on the 640-item panel test set (lower is better):
@@ -25,10 +26,13 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from paperfigs import data, style  # noqa: E402
-from paperfigs.paths import FIGURES, require_outputs  # noqa: E402
+from paperfigs.paths import FIGURES, REPO, require_outputs  # noqa: E402
+
+GENERATED = REPO / "paper" / "generated"
 
 ROWS = [("raw_history", "Plain history"), ("speech_act_prompt", "Speech-act prompt"), ("evu_prompt", "EVU prompt"),
         ("ours_notype", "Ours, no act labels"), ("ours", "Ours")]
+PAPER_LABEL = {"raw_history": "Raw history", "ours_notype": "\\quad$-$ act types"}  # paper table wording
 COLUMNS = [("plan_as_fact", "Plan-as-\nfact"), ("unsupported", "Unsup-\nported"), ("stale", "Stale"),
            ("error", "Error\n(rubric)"), ("fam_error", "Error\n(family)")]
 
@@ -82,6 +86,31 @@ def plot(t: pd.DataFrame, name: str) -> None:
     print("wrote", FIGURES / f"{name}.png")
 
 
+def latex(t: pd.DataFrame) -> str:
+    """Booktabs version of the same table: best per column bold, our row bold label, * rows with fewer models."""
+    n_all = int(t.n_models.max())
+    best = {m: t[m].round(1).min() for m, _ in COLUMNS}
+    heads = ["PaF$\\downarrow$", "Unsup.$\\downarrow$", "Stale$\\downarrow$", "Rubric$\\downarrow$",
+             "Family$\\downarrow$"]
+    lines = ["\\begin{tabular}{l rrrrr}", "\\toprule",
+             " & & & & \\multicolumn{2}{c}{Error} \\\\", "\\cmidrule(lr){5-6}",
+             " & " + " & ".join(heads) + " \\\\", "\\midrule"]
+    paper_rows = ROWS[:3] + [ROWS[4], ROWS[3]]  # as in Table 2: ablation indented under Ours
+    for cond, label in paper_rows:
+        label = PAPER_LABEL.get(cond, label)
+        if t.loc[cond, "n_models"] < n_all:
+            label += "$^*$"
+        if cond == "ours":
+            label = f"\\textbf{{{label}}}"
+        cells = []
+        for m, _ in COLUMNS:
+            v = round(t.loc[cond, m], 1)
+            cells.append(f"\\textbf{{{v:.1f}}}" if v == best[m] else f"{v:.1f}")
+        lines.append(label + " & " + " & ".join(cells) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     require_outputs()
     style.apply()
@@ -91,6 +120,9 @@ def main() -> None:
     t.round(2).to_csv(FIGURES / f"{name}.csv")
     print(t.round(1).to_string())
     plot(t, name)
+    GENERATED.mkdir(parents=True, exist_ok=True)
+    (GENERATED / "tab_panel_means.tex").write_text(latex(t))
+    print("wrote", GENERATED / "tab_panel_means.tex")
 
 
 if __name__ == "__main__":
