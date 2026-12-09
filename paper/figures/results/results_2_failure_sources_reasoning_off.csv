@@ -1,0 +1,3 @@
+model,n_failures,n_episode_runs,wrong_belief,said_done,out_of_steps,wrong_belief_pct,said_done_pct,out_of_steps_pct
+qwen35_9b,410,1540,85,281,44,20.73,68.54,10.73
+gemma4_12b,179,1540,21,104,54,11.73,58.1,30.17

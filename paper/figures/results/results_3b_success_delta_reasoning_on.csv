@@ -1,0 +1,13 @@
+model,condition,label,delta,lo,hi,plain_success
+qwen35_9b,tagged_memory,Tagged memory,-1.23,-1.95,-0.55,92.66
+qwen35_9b,coop_rules_prompt,Cooperation rules,1.04,0.45,1.62,92.66
+qwen35_9b,speech_act_prompt,Speech-act prompt,1.79,1.07,2.53,92.66
+qwen35_9b,evu_prompt,EVU prompt,0.55,-0.1,1.27,92.66
+qwen35_9b,ours_notype_guided,"Advice, no labels",6.07,5.36,6.79,92.66
+qwen35_9b,ours,Ours,6.85,6.14,7.6,92.66
+gemma4_12b,tagged_memory,Tagged memory,0.81,0.1,1.46,91.14
+gemma4_12b,coop_rules_prompt,Cooperation rules,0.26,-0.68,1.14,91.14
+gemma4_12b,speech_act_prompt,Speech-act prompt,4.16,3.38,4.94,91.14
+gemma4_12b,evu_prompt,EVU prompt,0.55,-0.36,1.43,91.14
+gemma4_12b,ours_notype_guided,"Advice, no labels",7.99,7.18,8.83,91.14
+gemma4_12b,ours,Ours,8.7,7.73,9.64,91.14
