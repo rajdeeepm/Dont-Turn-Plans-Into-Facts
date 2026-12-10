@@ -1,4 +1,4 @@
-// Dec 7 presentation deck. Every number is read from paper/generated/macros.tex, so the slides and
+// Dec 7 presentation deck. Every number is read from paper/acl/generated/macros.tex, so the slides and
 // the report always agree.  NODE_PATH=<dir with pptxgenjs> node scripts/make_slides.js
 const fs = require("fs");
 const path = require("path");
@@ -6,7 +6,7 @@ const pptxgen = require("pptxgenjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const M = {};
-for (const m of fs.readFileSync(path.join(ROOT, "paper/generated/macros.tex"), "utf8").matchAll(/\\newcommand\{\\(\w+)\}\{([^}]*)\}/g)) M[m[1]] = m[2];
+for (const m of fs.readFileSync(path.join(ROOT, "paper/acl/generated/macros.tex"), "utf8").matchAll(/\\newcommand\{\\(\w+)\}\{([^}]*)\}/g)) M[m[1]] = m[2];
 const n = (k) => { if (!(k in M)) throw new Error("missing macro " + k); return parseFloat(M[k]); };
 const s = (k) => { if (!(k in M)) throw new Error("missing macro " + k); return M[k]; };
 

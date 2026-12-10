@@ -1,0 +1,27 @@
+\section{Benchmark}
+\paragraph{Simulator.} A deterministic symbolic household with rooms, surfaces, openable containers,
+objects and two agents. Agents act one step at a time (\texttt{goto}, \texttt{open}, \texttt{close},
+\texttt{pick}, \texttt{place}, \texttt{look}, \texttt{wait}, \texttt{say}, \texttt{done}). Each agent sees
+only its current room and cannot see into closed containers; messages reach the other agent from
+anywhere. Agent A is a scripted partner; agent B is the evaluated LLM agent.
+
+\paragraph{Base scenarios and factorial variants.} We generate 100 base scenarios over four house layouts
+(30 dev, 70 test). Each fixes a \emph{contested} transfer that A talks about, an own transfer B completes
+in another room, an alternative target used by corrections, and distractors. Each base is expanded into
+22 valid combinations of three independently varied factors: the \emph{speech act} of A's message
+(report, intention, prediction, request, hedged inference, or a correction), \emph{whether the action
+happened} (before the message, failed, delayed past the checkpoint, never, or redirected), and the
+\emph{listener's observation} afterwards (none, confirming, contradicting). Because ground truth and
+observation vary separately from the act, misreading an utterance is never confounded with a false report.
+Messages come from four paraphrase families (dev and test use disjoint families) and from an
+LLM-paraphrased natural set; a \emph{high-load} version of every variant roughly doubles the history with a
+distractor intention, a true report about another object and extra wandering, keeping gold labels fixed.
+
+\paragraph{Gold beliefs and human validation.} A rubric specifies what B is \emph{warranted} to believe
+(Appendix~\ref{app:rubric}). Because the rubric is ours, we also use a rubric-free ``family'' gold: a
+proposition is ``yes'' if it holds in every world B cannot distinguish (variants differing only in
+whether A's action happened), ``no'' if in none, ``unknown'' otherwise. Two team members annotated the same
+50 stratified items blind, from recipient-visible histories only: Cohen's $\kappa=0.98$ on speech acts
+(70 messages); on the two belief questions the annotators agree on correctness for 100\% of items
+(raw agreement 96\% and 88\%, since the gold accepts several answers for some probes); both match the
+rubric gold on 98--100\% of items.

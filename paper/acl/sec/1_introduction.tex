@@ -1,0 +1,28 @@
+\section{Introduction}
+Language lets collaborating agents divide work without watching each other: one announces a plan,
+another reports a result, a third asks for help. Each utterance licenses a different update to the
+listener's picture of the world \citep{austin_how_1962, searle_speech_1969, cohen_perrault_1979}.
+``I will move the cup to the cabinet'' is an intention; ``I moved the cup'' is a completion report,
+which is evidence but not an observation; and an earlier report can become false or stale when the
+action fails, is undone, or is corrected. Misreading these functions causes duplicate work,
+abandoned subtasks, and premature declarations of success.
+
+Embodied multi-agent benchmarks report such failures \citep{chang_partnr_2024, juneja_enacttom_2026,
+zhou_llawco_2026}, and embodied agents are known to cling to beliefs despite contrary feedback
+\citep{wang_seeing_2026}. These studies measure end-to-end coordination, so they cannot say whether a
+failure came from misreading \emph{what a message does}, from updating beliefs wrongly despite
+understanding it, or from acting badly on a correct belief. We separate these steps.
+
+\paragraph{Research questions.} (RQ1) Do LLM agents turn a partner's intentions, predictions and
+requests into beliefs about the physical world, with the physical evidence held fixed, and is this a
+failure to \emph{recognize} the speech act? (RQ2) Does explicitly typing each message and updating
+beliefs with simple rules reduce these errors relative to prompting, memory and belief-revision
+baselines, and does it change behavior in closed-loop episodes? (RQ3) Which belief errors actually
+cause task failures? (RQ4) Does the approach transfer to an embodied benchmark with LLM partners?
+
+\paragraph{Contributions.} (1) A controlled, executable benchmark of matched two-agent episodes in which
+speech act, ground truth and the listener's observations vary independently, with gold warranted
+beliefs and human double annotation; (2) a speech-act-aware belief-update layer; (3) an evaluation
+against six baselines, ablations and upper bounds on \PanelN{} model configurations; (4) a same-model
+recognition analysis and controlled replays of failed episodes; (5) a reconstruction of PARTNR-Dialog's
+dialogue channel and a negative transfer result on 8 planners.

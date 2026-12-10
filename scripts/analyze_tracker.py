@@ -4,7 +4,7 @@ Inputs: eval_tracker.py outputs (one per tracker), copied from the DL box.
 
     python scripts/analyze_tracker.py \
         --run tpl=outputs/tracker/tracker_eval_tpl.json --run nat=outputs/tracker/tracker_eval_nat.json
-    # -> paper/generated/tab_tracker.tex, tracker_macros.tex, tracker.json
+    # -> paper/acl/generated/tab_tracker.tex, tracker_macros.tex, tracker.json
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GEN = ROOT / "paper/generated"
+GEN = ROOT / "paper/acl/generated"
 SETS = [("dev_seen_wording", "Dev, training wordings", "DevSeen"),
         ("dev_unseen_wording", "Dev, held-out wordings", "DevUnseen"),
         ("test_templates", "Test, templates", "TestTpl"),

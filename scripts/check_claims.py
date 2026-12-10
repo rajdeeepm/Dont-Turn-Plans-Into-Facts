@@ -102,7 +102,7 @@ def partnr():
     rng = np.random.default_rng(0)
     bs = np.mean([[g.x.to_numpy()[rng.integers(0, len(g), len(g))].mean() for _, g in d.groupby("m")] for _ in range(2000)], axis=1)
     out.append(f"\nPooled, our layer minus plain: {100 * d.x.mean():+.1f} [{100 * np.percentile(bs, 2.5):+.1f}, {100 * np.percentile(bs, 97.5):+.1f}], n={len(d)}")
-    out.append("\nFollow-up runs (test: 4 models, dev: 3 models): see paper/generated/confirm_macros.tex")
+    out.append("\nFollow-up runs (test: 4 models, dev: 3 models): see paper/acl/generated/confirm_macros.tex")
 
 
 success(); beliefs(); partnr()

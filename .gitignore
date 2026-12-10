@@ -15,11 +15,11 @@ runs/
 *.log
 
 # LaTeX build artifacts
-paper/*.aux
-paper/*.bbl
-paper/*.blg
-paper/*.out
-paper/*.synctex.gz
+paper/**/*.aux
+paper/**/*.bbl
+paper/**/*.blg
+paper/**/*.out
+paper/**/*.synctex.gz
 
 # private planning notes
 docs/context.txt
@@ -32,11 +32,11 @@ annotations/item_map.json
 annotations/disagreements.txt
 annotations/export/
 
-# report build output (rebuild with: cd paper && tectonic -X compile final_report.tex)
-paper/*.log
+# report build output (rebuild with: cd paper/acl && tectonic -X compile main.tex)
+paper/**/*.log
 annotations/sample_ids.txt
 data/tracker/
 data/natural/
-paper/arr2027/main.pdf
-paper/icml2027/main.pdf
+paper/*/main.pdf
 paper/deck/*.pdf
+paper/acl/overleaf.zip

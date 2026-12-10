@@ -2,7 +2,7 @@
 the test split (raw, raw2 = raw replicate, ours = message-time typing, oracle3 = decision-time check grounded in
 the true state; 4 planners x 150) and on dev round 3 (ours3 / gate3 / oracle3; 3 planners x 100).
 
-    python scripts/stage2/confirm_macros.py   # -> paper/generated/confirm_macros.tex
+    python scripts/stage2/confirm_macros.py   # -> paper/acl/generated/confirm_macros.tex
 """
 
 import json
@@ -38,6 +38,6 @@ mac = {
 }
 out = "".join(f"\\newcommand{{\\{k}}}{{{fmt(v)}}}\n\\newcommand{{\\{k}Mean}}{{{v[0]:+.1f}}}\n" for k, v in mac.items())
 out += f"\\newcommand{{\\CfTestN}}{{{mac['CfTestOracleRaw'][3]}}}\n\\newcommand{{\\CfDevN}}{{{mac['CfDevOracleRaw'][3]}}}\n"
-(ROOT / "paper/generated/confirm_macros.tex").write_text(out)
+(ROOT / "paper/acl/generated/confirm_macros.tex").write_text(out)
 for k, v in mac.items():
     print(k, fmt(v), "n =", v[3])

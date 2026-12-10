@@ -1,0 +1,17 @@
+\section{Annotation Rubric}
+\label{app:rubric}
+Annotators see only the recipient's history and label each partner message with one of six act types and
+the warranted answers to the location and completion probes. An own observation after the messages is
+decisive; a completion report warrants believing the state, marked as reported; an intention, prediction or
+request warrants no change to the world state; a hedged inference warrants at most a tentative belief; a
+correction overrides the earlier message.
+
+\section{PARTNR-Dialog Reconstruction}
+\label{app:partnr}
+We installed LLawCo's PARTNR/Habitat-LLM stack (Habitat-Sim 0.3.3 with headless EGL rendering, oracle motor
+skills) and patched the planner's LLM client to call our vLLM servers. The public release omits the
+\texttt{habitat\_llm/agent/env} package (a repository-wide ignore rule excluded directories named
+\texttt{env/}), which carries the agent-to-agent message channel; we restored it following the paper's
+description. We also made two graph-bookkeeping errors non-fatal (an object with no parent aborted the
+episode) and reset our per-episode state between episodes of a chunk. Episodes run in a fixed order
+(no shuffling or scene grouping) so that the same episode ids are compared across conditions.

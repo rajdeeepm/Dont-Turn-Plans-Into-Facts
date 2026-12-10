@@ -12,7 +12,7 @@ and report P(plan-as-fact | recognized), P(plan-as-fact | not recognized) and th
 errors made on items the model recognized. The share must be read next to its base rate (most items are recognized), so compare the two rates.
 Bootstrap CIs resample base scenarios.
 
-    python scripts/dissociation.py      # -> paper/generated/{tab_dissociation.tex, dissociation.csv, dissociation_macros.tex}
+    python scripts/dissociation.py      # -> paper/acl/generated/{tab_dissociation.tex, dissociation.csv, dissociation_macros.tex}
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from p2f.scenarios.expand import load_jsonl
 from p2f.scenarios.schema import Variant
 
 ROOT = Path(__file__).resolve().parents[1]
-GEN = ROOT / "paper/generated"
+GEN = ROOT / "paper/acl/generated"
 BASELINES = ["raw_history", "speech_act_prompt"]
 # (output file stem, variant files): the 640-variant panel subset and the main / high-load test sets; the LLM
 # paraphrased ("natural") wording is kept separate

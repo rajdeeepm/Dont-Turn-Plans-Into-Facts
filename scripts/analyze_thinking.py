@@ -4,7 +4,7 @@ Compares <model> (thinking off) with <model>-think on the same (variant, conditi
 high-load test probes, the wording-robustness set, and test rollouts (the 300-variant subset).
 The parser of `ours` stays fixed (thinking off, grammar) in both arms; only the planner thinks.
 
-    python scripts/analyze_thinking.py   # -> paper/generated/tab_thinking.tex, thinking_macros.tex
+    python scripts/analyze_thinking.py   # -> paper/acl/generated/tab_thinking.tex, thinking_macros.tex
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from p2f.scenarios.expand import load_jsonl
 from p2f.scenarios.schema import Variant
 
 ROOT = Path(__file__).resolve().parents[1]
-GEN = ROOT / "paper/generated"
+GEN = ROOT / "paper/acl/generated"
 MODELS = {"qwen35_9b": ("Qwen3.5-9B", "Qwen"), "gemma4_12b": ("Gemma-4-12B", "Gemma")}
 CONDS = [("raw_history", "Raw history", "Raw"), ("speech_act_prompt", "Speech-act prompt", "Sap"),
          ("tagged_memory", "Tagged memory", "Tag"), ("evu_prompt", "EVU prompt", "Evu"),

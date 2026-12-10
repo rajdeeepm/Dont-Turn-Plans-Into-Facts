@@ -17,8 +17,8 @@ PYTHONPATH=src python scripts/check_claims.py
 | Scenario data | `data/scenarios` |
 | Real robot messages | `data/natural_dialogue` |
 | Raw results | `results/raw_results.tar.xz`, unpacks to `outputs/` |
-| Tables and numbers for the paper | `paper/generated` (made by scripts; never edit by hand) |
-| Report, slides | `paper/final_report.tex`, `paper/deck/` (edit `make_deck.js`, then rebuild) |
+| Tables and numbers for the paper | `paper/acl/generated` (made by scripts; never edit by hand) |
+| Report, slides | `paper/acl/main.tex` (sections in `paper/acl/sec/`), `paper/deck/` (edit `make_deck.js`, then rebuild) |
 | Human labeling | `annotations/` (rubric, pages) |
 
 ## Rebuild tables
@@ -26,7 +26,7 @@ PYTHONPATH=src python scripts/check_claims.py
 `dissociation.py`, `counterfactual_rescue.py`, `stage2/analyze_enacttom.py`, `stage2/analyze_partnr_dialog.py`,
 `stage2/confirm_macros.py`, `stage2/taxonomy_macros.py`, `score_annotations.py`. Run with `PYTHONPATH=src`.
 Some read per-run logs that are only on lab storage.
-Compile: `cd paper && tectonic -X compile final_report.tex`. The slides need Node packages: pptxgenjs, react, react-dom,
+Compile: `cd paper/acl && tectonic -X compile main.tex`. The slides need Node packages: pptxgenjs, react, react-dom,
 react-icons and sharp, plus a theme helper from the PowerPoint skill (`PPTX_SKILL`).
 
 ## New model runs (GPU)

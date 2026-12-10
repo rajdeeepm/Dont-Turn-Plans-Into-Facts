@@ -1,0 +1,25 @@
+\section{Related Work}
+\paragraph{Embodied multi-agent collaboration.} PARTNR \citep{chang_partnr_2024} evaluates planning and
+reasoning in two-agent household tasks. LLawCo \citep{zhou_llawco_2026} introduces PARTNR-Dialog, adds
+agent-to-agent messages, and learns cooperation laws from failed trajectories; EnactToM
+\citep{juneja_enacttom_2026} evaluates functional theory of mind with private observations and
+constrained communication. CoELA \citep{zhang_coela_2024} builds cooperative agents from modular
+communication and memory, and CoBel-World \citep{wang_cobel_2025} maintains structured beliefs about the
+world and partners. EVU \citep{wang_seeing_2026} has agents estimate, verify and update beliefs against
+environmental feedback. These systems improve coordination end to end; none isolates how a message's
+\emph{speech-act type} should change the listener's world model, or whether it does.
+
+\paragraph{Theory of mind in dialogue.} FANToM \citep{kim_fantom_2023} stress-tests whether models track
+what conversation participants know; SimToM \citep{wilf_think_2024} improves ToM reasoning by
+perspective-taking; SOTOPIA \citep{zhou_sotopia_2024} evaluates social interaction between agents. These
+probe beliefs about \emph{minds}; we probe how messages should change beliefs about the \emph{physical
+world}, and whether those beliefs drive action.
+
+\paragraph{Speech acts, belief and counterfactuals.} Speech-act theory \citep{austin_how_1962,
+searle_speech_1969} and plan-based accounts \citep{cohen_perrault_1979} specify how informs, requests and
+commitments affect mental and social state; the Eva framework \citep{cohen_framework_2025} implements such
+semantics for collaborative dialogue systems. We do not claim speech-act semantics or belief tracking as
+new: our contribution is a controlled test of whether current LLM agents need them. Our rescue analysis
+follows the distinction between prediction, intervention and individual counterfactuals
+\citep{balestriero_counterfactual_2026}; unlike learned world models, our simulator replays an episode
+exactly with only the agent's belief or action changed.
