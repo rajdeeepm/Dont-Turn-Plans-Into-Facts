@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuild every results figure from raw outputs -> paper/figures/results/
+# Rebuild every results figure from raw outputs -> paper/acl/figures/results/
 #   bash paper/scripts/make_results_figures.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."

@@ -1,9 +1,9 @@
 """Results Figure 2b: could fixing wrong beliefs explain our gain?
 
     python paper/scripts/results_2b_belief_ceiling.py
-    -> paper/figures/results/results_2b_belief_ceiling_reasoning_on.{png,pdf}   (slide figure)
-       paper/figures/results/results_2b_belief_ceiling_reasoning_off.{png,pdf}  (paper, RQ3)
-       paper/figures/results/results_2b_belief_ceiling.csv                     (all four settings)
+    -> paper/acl/figures/results/results_2b_belief_ceiling_reasoning_on.{png,pdf}   (slide figure)
+       paper/acl/figures/results/results_2b_belief_ceiling_reasoning_off.{png,pdf}  (paper, RQ3)
+       paper/acl/figures/results/results_2b_belief_ceiling.csv                     (all four settings)
 
 Blue: share of plain-history failures with a wrong probed belief (Figure 2). Gray: the share that would be needed
 if our layer only fixed those failures, i.e. our success gain / plain-history failure rate, with the 95% CI of the

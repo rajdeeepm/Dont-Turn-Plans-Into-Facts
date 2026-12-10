@@ -1,6 +1,6 @@
 % OUT OF DATE: contains claims later found wrong. See docs/handoff/02_RESULTS.md. Do not submit.
 % ACL Rolling Review (deadline 2027-01-04), anonymous review version.
-% Numbers come from ../generated/*.tex (written by scripts/*.py); \pending{} marks results still running.
+% Numbers come from ../acl/generated/*.tex (written by scripts/*.py); \pending{} marks results still running.
 \documentclass[11pt]{article}
 \usepackage[review]{acl}
 \usepackage{times}
@@ -18,18 +18,18 @@
 \usetikzlibrary{positioning,arrows.meta}
 
 \graphicspath{{../figures/}}
-\input{../generated/macros.tex}
-\input{../generated/panel_macros.tex}
-\input{../generated/thinking_macros.tex}
-\input{../generated/natural_macros.tex}
-\input{../generated/pd_macros.tex}
-\input{../generated/pd_ladder_macros.tex}
-\input{../generated/enact_macros.tex}
-\input{../generated/dissociation_macros.tex}
-\input{../generated/rescue_macros.tex}
-\input{../generated/cost_macros.tex}
-\input{../generated/taxonomy_macros.tex}
-\input{../generated/confirm_macros.tex}
+\input{../acl/generated/macros.tex}
+\input{../acl/generated/panel_macros.tex}
+\input{../acl/generated/thinking_macros.tex}
+\input{../acl/generated/natural_macros.tex}
+\input{../acl/generated/pd_macros.tex}
+\input{../acl/generated/pd_ladder_macros.tex}
+\input{../acl/generated/enact_macros.tex}
+\input{../acl/generated/dissociation_macros.tex}
+\input{../acl/generated/rescue_macros.tex}
+\input{../acl/generated/cost_macros.tex}
+\input{../acl/generated/taxonomy_macros.tex}
+\input{../acl/generated/confirm_macros.tex}
 \newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
 \newcommand{\todo}[1]{\textcolor{orange}{[TODO: #1]}}
 
@@ -185,7 +185,7 @@ models we tested.
 
 \begin{table}[t]
 \centering\small
-\resizebox{\columnwidth}{!}{\input{../generated/tab_dissociation.tex}}
+\resizebox{\columnwidth}{!}{\input{../acl/generated/tab_dissociation.tex}}
 \caption{Same-model dissociation (panel set, raw history, \%). recog.: share of plan messages the model
 types correctly as its own parser; PaF: plan-as-fact rate; errors on recog.: share of the model's
 plan-as-fact errors made on correctly typed messages (count).}
@@ -241,7 +241,7 @@ at the decision step.
 
 \begin{table}[t]
 \centering\small
-\resizebox{\columnwidth}{!}{\input{../generated/tab_rescue.tex}}
+\resizebox{\columnwidth}{!}{\input{../acl/generated/tab_rescue.tex}}
 \caption{Counterfactual rescue on the test split: share of raw-history failures that succeed when only
 B's belief, state access or first action is changed (same prefix, same partner script), harm on raw
 successes, and the net change in success (pp).}
@@ -313,7 +313,7 @@ gold and blind double annotation, but the annotated sample (50 items) is small. 
 taxonomy is rule-based. Our baselines for EVU and LLawCo are prompting-only adaptations, not
 reproductions of their training procedures.
 
-\bibliography{../refs}
+\bibliography{../acl/refs}
 
 \appendix
 \section{PARTNR-Dialog Reconstruction}

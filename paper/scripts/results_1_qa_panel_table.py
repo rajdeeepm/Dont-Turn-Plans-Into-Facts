@@ -1,8 +1,8 @@
 """Results Figure 1 (bottom): belief-probe error rates averaged over the 29-configuration model panel.
 
     python paper/scripts/results_1_qa_panel_table.py
-    -> paper/figures/results/results_1_qa_panel_table.{png,pdf,csv}   (slide figure)
-       paper/generated/tab_panel_means.tex                              (same table for the paper, booktabs)
+    -> paper/acl/figures/results/results_1_qa_panel_table.{png,pdf,csv}   (slide figure)
+       paper/acl/generated/tab_panel_means.tex                              (same table for the paper, booktabs)
 
 The QA diagram above the table is drawn in drawio; this script makes only the table. Each cell is the mean over
 model configurations of the per-model rate (%) on the 640-item panel test set (lower is better):
@@ -28,7 +28,7 @@ import pandas as pd  # noqa: E402
 from paperfigs import data, style  # noqa: E402
 from paperfigs.paths import FIGURES, REPO, require_outputs  # noqa: E402
 
-GENERATED = REPO / "paper" / "generated"
+GENERATED = REPO / "paper" / "acl" / "generated"
 
 ROWS = [("raw_history", "Plain history"), ("speech_act_prompt", "Speech-act prompt"), ("evu_prompt", "EVU prompt"),
         ("ours_notype", "Ours, no act labels"), ("ours", "Ours")]

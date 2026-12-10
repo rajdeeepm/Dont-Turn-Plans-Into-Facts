@@ -9,7 +9,7 @@ redundant work, compared with prompting and belief-revision baselines.
 
 ## Layout
 ```
-paper/        proposal LaTeX + submitted PDF
+paper/        acl/ (the paper: main.tex, sec/, figures/, generated/), icml/ + arr/ (old drafts), proposal/, deck/, archive/; src/ + scripts/ make the results figures
 docs/         course project description
 src/p2f/      sim/ scenarios/ llm/ agents/ belief/ eval/ partnr/
 data/         generated scenarios and variants

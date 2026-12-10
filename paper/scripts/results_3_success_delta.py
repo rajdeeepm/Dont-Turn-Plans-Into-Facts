@@ -1,8 +1,8 @@
 """Results Figure 3: task success minus plain history, per method, Qwen3.5-9B and Gemma-4-12B.
 
     python paper/scripts/results_3_success_delta.py
-    -> paper/figures/results/results_3a_success_delta_reasoning_off.{png,pdf,csv}
-       paper/figures/results/results_3b_success_delta_reasoning_on.{png,pdf,csv}
+    -> paper/acl/figures/results/results_3a_success_delta_reasoning_off.{png,pdf,csv}
+       paper/acl/figures/results/results_3b_success_delta_reasoning_on.{png,pdf,csv}
 
 Bar: a method's success minus plain history's on the same test episodes (points). Whisker: 95% paired bootstrap
 CI over the 70 test base scenarios. (a) reasoning off, one run; (b) reasoning on, two runs averaged per episode

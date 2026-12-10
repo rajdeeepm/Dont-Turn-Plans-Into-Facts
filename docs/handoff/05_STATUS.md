@@ -18,7 +18,7 @@ check, corrected report and slides.
 7. **Graders need repo access.** The repo is private and the report links to it.
 
 ## Not started or not ready
-- `paper/arr2027` and `paper/icml2027` still contain old claims. Do not submit or quote them.
+- `paper/arr` and `paper/icml` still contain old claims. Do not submit or quote them.
 - Undecided: conference venue, paid models.
 
 ## Keep this guide true

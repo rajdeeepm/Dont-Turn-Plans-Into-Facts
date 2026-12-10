@@ -1,6 +1,6 @@
 """Figures for the report and slides (static, light mode).
 
-    python scripts/make_figures.py --models qwen35_9b,gemma4_12b --split test --out paper/figures
+    python scripts/make_figures.py --models qwen35_9b,gemma4_12b --split test --out paper/acl/figures
 
 Encoding is consistent across figures: each model keeps one categorical color everywhere
 (slot 1 blue, slot 2 orange of the validated reference palette). Error bars are 95% bootstrap
@@ -151,7 +151,7 @@ def main() -> None:
     ap.add_argument("--split", default="test")
     ap.add_argument("--results", default="outputs")
     ap.add_argument("--data", default="data/scenarios")
-    ap.add_argument("--out", default="paper/figures")
+    ap.add_argument("--out", default="paper/acl/figures")
     args = ap.parse_args()
     style()
     out = Path(args.out)

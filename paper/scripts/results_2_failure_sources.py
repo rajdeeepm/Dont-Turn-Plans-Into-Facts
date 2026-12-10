@@ -1,8 +1,8 @@
 """Results Figure 2: where plain-history failures come from.
 
     python paper/scripts/results_2_failure_sources.py
-    -> paper/figures/results/results_2_failure_sources_reasoning_on.{png,pdf,csv}   (slide figure)
-       paper/figures/results/results_2_failure_sources_reasoning_off.{png,pdf,csv}  (backup)
+    -> paper/acl/figures/results/results_2_failure_sources_reasoning_on.{png,pdf,csv}   (slide figure)
+       paper/acl/figures/results/results_2_failure_sources_reasoning_off.{png,pdf,csv}  (backup)
 
 Failed plain-history rollouts, split by whether the same model answered the belief probes correctly on the same
 item (probes are a separate run, so this is a correlation):

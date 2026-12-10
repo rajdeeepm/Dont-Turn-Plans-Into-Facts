@@ -12,7 +12,7 @@ Read in order:
 
 ## Rules
 - **Trust `02_RESULTS.md` and `results/verified_numbers.md`.** Old commit messages, `docs/research_plan.md`,
-  `paper/arr2027/` and `paper/icml2027/` contain claims that were later found wrong.
+  `paper/arr/` and `paper/icml/` contain claims that were later found wrong.
 - **Re-check before you quote.** `bash scripts/unpack_results.sh && PYTHONPATH=src python scripts/check_claims.py`
 - **Report losses with wins.** Always show plain history, advice without labels, and EVU next to our method.
 - **Never tune on test data.** Simulator: `split == "test"`. PARTNR-Dialog: episodes 0-149 are test; use 150+ to develop.

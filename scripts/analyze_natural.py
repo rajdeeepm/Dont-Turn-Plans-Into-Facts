@@ -9,7 +9,7 @@ Inputs (copied from the DL box), per model:
   outputs/<m>/{probes,probes_high,rollouts,rollouts_high}_learned.jsonl   (ours_learned on the template set)
   outputs/<m>/{probes,probes_high,rollouts}.jsonl                         (main grid, for template-set ours)
 
-    python scripts/analyze_natural.py   # -> paper/generated/tab_natural.tex, natural_macros.tex
+    python scripts/analyze_natural.py   # -> paper/acl/generated/tab_natural.tex, natural_macros.tex
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from p2f.scenarios.expand import load_jsonl
 from p2f.scenarios.schema import Variant
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT, GEN, DATA = ROOT / "outputs", ROOT / "paper/generated", ROOT / "data/scenarios"
+OUT, GEN, DATA = ROOT / "outputs", ROOT / "paper/acl/generated", ROOT / "data/scenarios"
 MODELS = {"qwen35_9b": ("Qwen3.5-9B", "Qwen"), "gemma4_12b": ("Gemma-4-12B", "Gemma")}
 CONDS = [("raw_history", "Raw history", "Raw"), ("speech_act_prompt", "Speech-act prompt", "Sap"),
          ("evu_prompt", "EVU prompt", "Evu"), ("simtom_prompt", "SimToM", "Simtom"),

@@ -5,7 +5,7 @@ and false-"done" rate split by whether the probed belief "is the task done?" was
 level: Spearman rank correlation, across conditions, between mean belief accuracy (rubric gold or
 family gold) and rollout success.
 
-    python scripts/belief_behavior.py   # -> paper/generated/belief_behavior.json, bb_macros.tex
+    python scripts/belief_behavior.py   # -> paper/acl/generated/belief_behavior.json, bb_macros.tex
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from p2f.scenarios.expand import load_jsonl
 from p2f.scenarios.schema import Variant
 
 ROOT = Path(__file__).resolve().parents[1]
-GEN = ROOT / "paper/generated"
+GEN = ROOT / "paper/acl/generated"
 MODELS = {"qwen35_9b": "Qwen", "gemma4_12b": "Gemma"}
 
 
