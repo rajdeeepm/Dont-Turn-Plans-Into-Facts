@@ -158,70 +158,38 @@ those failures (gray; gain / raw failure rate, with the 95\% range of the gain).
 \end{figure*}
 
 \subsection{RQ4: embodied collaboration (PARTNR-Dialog)}
-\paragraph{Setup.} PARTNR-Dialog \citep{zhou_llawco_2026} pairs two LLM planners in Habitat household tasks
-with a dialogue channel. The public release omits the package that delivers messages between agents; we
-restored it and fixed two bookkeeping errors (Appendix~\ref{app:partnr}). We evaluate 8 open planners on
-150 test episodes each, paired across conditions, and develop only on separate episodes (150+).
+\paragraph{Setup.} PARTNR-Dialog \citep{zhou_llawco_2026} puts two LLM robots in Habitat houses and has them split
+rearrangement tasks by talking. Each step a robot chooses a high-level action (navigate, pick, place, wait, done) or
+sends a message; motion uses the simulator's built-in skills, and an episode succeeds when every object ends where the
+task requires. The public release omits the message channel; we restored it (Appendix~\ref{app:partnr}). Both robots
+run the same model and the same method. Test results use 150 test episodes per planner (8 planners) or 100 held-out
+episodes, with greedy decoding and reasoning off. We also report development pilots: 30 development episodes in three
+houses, two runs per arm, with the held-out test episodes untouched. Their 95\% ranges are about $\pm$15 points, so
+we treat them as pilots.
 
-\paragraph{A first look at failures.} A keyword-based taxonomy of both agents' traces, not yet checked by a person,
-puts \TaxRawSpeechShare\% of the \TaxRawFailures{} raw-history failures in two groups: stopping with a reason that
-mentions the partner's plan (\TaxRawPlanDone{}), and long waiting until the budget runs out (\TaxRawWaitLoop{}). The
-rules are broad, so treat this as a rough estimate (Table~\ref{tab:tax}).
+\paragraph{How often the target failure occurs.} Agents talk mostly in an opening negotiation (\PdMsgPerEpQwen{}
+messages per episode for Qwen), and \PdPlanShareQwen\% of messages contain a plan or request, so plans are common.
+Unfinished plans are not. In plain-history pilots (reasoning off, 60 runs per model), partners stated \RobPlansQwen{}
+(Qwen) and \RobPlansGemma{} (Gemma) plans about named objects. The speaker carried out \RobPlansKeptQwen\% and
+\RobPlansKeptGemma\% of them, the listener did \RobPlansListenerQwen\% and \RobPlansListenerGemma\% itself, and
+\RobPlansNeverQwen\% and \RobPlansNeverGemma\% were never done. The listener declared \texttt{Done} while a partner's
+plan was still open in \RobOpenStopQwen{} and \RobOpenStopGemma{} of 60 runs, yet only \RobOpenStopFailedBoth{} of
+those runs failed: treating a plan as done explains at most \RobOpenStopFailedBoth{} of the \RobFailedRunsBoth{} failed
+runs. This pass finds plans by keyword and has not been checked by a person. A keyword taxonomy of test failures
+(Appendix Table~\ref{tab:tax}) puts \TaxRawPlanDone{} of \TaxRawFailures{} raw-history failures under stopping with a
+reason that cites the partner's plan; it counts what the robot said, not whether the plan was in fact unfinished, so
+it likely overstates the failure.
 
-\begin{table}[t]
-\centering\small
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{lrrr}
-\toprule
-Failure mode (8 planners, 150 ep.\ each) & Raw & Prompt & Ours \\
-\midrule
-Done because partner said they would & \TaxRawPlanDone & \TaxPromptPlanDone & \TaxOursPlanDone \\
-Waiting on partner's plan until cap & \TaxRawWaitLoop & \TaxPromptWaitLoop & \TaxOursWaitLoop \\
-Own false ``done'' & \TaxRawOwnDone & \TaxPromptOwnDone & \TaxOursOwnDone \\
-Budget out while searching/replanning & \TaxRawOtherCap & \TaxPromptOtherCap & \TaxOursOtherCap \\
-Repeated failing action & \TaxRawFailLoop & \TaxPromptFailLoop & \TaxOursFailLoop \\
-\midrule
-All failures & \TaxRawFailures & \TaxPromptFailures & \TaxOursFailures \\
-\bottomrule
-\end{tabular}}
-\caption{Keyword-based failure groups on PARTNR-Dialog; not yet validated by hand.}
-\label{tab:tax}
-\end{table}
-
-\paragraph{A simplified version does not help.} The version we ran on PARTNR-Dialog is not the full method: it labels each
-message once when it arrives, keeps one act per message, never updates from what the robot sees, gives advice to
-ask a partner after talking has ended, and runs with reasoning off. This version
-lowers success for 5 of 8 planners (Table~\ref{tab:pd}; pooled \PdLadderPooled{} points)
-and raises total failures from \TaxRawFailures{} to \TaxOursFailures{}. Agents
-talk only in an opening negotiation (\PdMsgPerEpQwen{} messages per episode for Qwen), \PdPlanShareQwen\% of
-messages contain a plan or request, so there is little to check when a message arrives.
-
-\begin{table}[t]
-\centering\small
-\resizebox{\columnwidth}{!}{\input{generated/tab_partnr_dialog_ladder.tex}}
-\caption{PARTNR-Dialog task success on 150 paired test episodes per planner (\%).}
-\label{tab:pd}
-\end{table}
-
-\paragraph{Checking at decision time.} We then checked partner commitments when the planner chooses \texttt{Done} or
-keeps waiting, and returned unfulfilled ones as feedback, at most twice of each kind per episode. On \CfDevN{}
-development episodes (three planners) no version improved on raw history: full method \CfDevOursRaw{}, check only
-\CfDevGateRaw{}. We also tried a version that looks up objects in the simulator's true state. On \CfTestN{} test
-episodes (four planners) it changed success by \CfTestOracleRaw{}. This is not an upper bound on perfect beliefs:
-it still relies on parsed messages and name matching, so it can raise false alarms, it also annotates messages, and
-it only gives warnings. Three of the four planners were development planners, chosen partly because the first
-version hurt them most. Re-running raw history moved single planners by up to 8 points on test, so single-run,
-per-planner differences are not reliable.
-
-\paragraph{The fuller version lowers success too.} We then built a version closer to the simulator method: several acts
-per message, updates from what each robot sees, and a fresh belief summary at every decision. We wrote the plan first,
-compared it with advice without labels and EVU, and ran every method twice on 100 episodes not used to tune any version
-(Table~\ref{tab:full}). It lowers success by 7.0 points against raw history (95\% range $-12.5$ to $-1.5$): $-13.0$
-[$-21.5$, $-4.5$] on Qwen and $-1.0$ [$-8.0$, $+6.0$] on Gemma. Advice without labels does about the same ($-6.8$
-[$-12.0$, $-1.5$] against raw; the layer minus advice is $-0.3$ [$-5.5$, $+4.8$]), so we see no sign that the labels are the
-cause. Some answers contained no usable action (Qwen, per episode: raw 5.3, layer 3.5, advice 6.2, EVU 17.7). The layer had fewer of
-these than raw history, so they do not explain its loss. They likely hurt EVU on Qwen, because its long reasoning meets a
-250-token limit, so the layer's $+14.0$ over EVU on Qwen is not a fair win. Reasoning was off. Both robots used the method.
+\paragraph{Test results: no version helps.} A simplified layer (one act per message, labeled on arrival, no updates
+from what the robot sees) lowers success for 5 of 8 planners (pooled \PdLadderPooled{} points; Appendix
+Table~\ref{tab:pd}). Flagging open partner commitments when the robot chooses \texttt{Done} or waits did not help on
+\CfDevN{} development episodes (\CfDevOursRaw{}), and a version reading the simulator's true state changed test success
+by \CfTestOracleRaw{}. A fuller layer (several acts per message, updates from what each robot sees, a fresh belief
+summary every step; plan written first) lowers success by 7.0 points against raw history (95\% range $-12.5$ to
+$-1.5$; Table~\ref{tab:full}): $-13.0$ [$-21.5$, $-4.5$] on Qwen and $-1.0$ [$-8.0$, $+6.0$] on Gemma. Advice without
+labels does about the same ($-6.8$ [$-12.0$, $-1.5$]; layer minus advice $-0.3$ [$-5.5$, $+4.8$]), so the labels are
+not the cause. EVU's low Qwen score likely reflects a 250-token answer limit that cut off its long reasoning, so the
+layer's $+14.0$ over it is not a fair win.
 
 \begin{table}[t]
 \centering\small
@@ -235,6 +203,52 @@ Advice, no labels & 40.0 & 59.0 \\
 EVU prompt & 22.5 & 67.0 \\
 \bottomrule
 \end{tabular}
-\caption{Fuller method on PARTNR-Dialog: task success (\%), 100 episodes, two runs each.}
+\caption{Fuller method on PARTNR-Dialog: task success (\%), 100 held-out episodes, two runs each, greedy decoding,
+reasoning off.}
 \label{tab:full}
 \end{table}
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lll}
+\toprule
+Block added (vs.\ plain history) & Qwen3.5-9B & Gemma-4-12B \\
+\midrule
+\multicolumn{3}{l}{\textit{Greedy decoding, reasoning off}} \\
+Our layer & \RobOffOursDiffQwen & \RobOffOursDiffGemma \\
+Advice, no labels & \RobOffAdviceDiffQwen & \RobOffAdviceDiffGemma \\
+EVU prompt & \RobOffEvuDiffQwen & \RobOffEvuDiffGemma \\
+True object locations & \RobOffTrueLocDiffQwen & \RobOffTrueLocDiffGemma \\
+Withheld locations$^\dagger$ & \RobOrWithheldDiff & -- \\
+\midrule
+\multicolumn{3}{l}{\textit{Model-card sampling, Qwen only}} \\
+Our layer, reasoning off & \RobDecBDiff & -- \\
+Our layer, reasoning on & \RobDecDDiff & -- \\
+\bottomrule
+\end{tabular}}
+\caption{Development pilots on PARTNR-Dialog: success difference (points, 95\% range) against plain history,
+30 episodes $\times$ 2 runs. Plain-history success: \RobOffRawQwen\% / \RobOffRawGemma\% (greedy), \RobDecBRaw\%
+and \RobDecDRaw\% (Qwen, sampling off / on). $^\dagger$Same object rows with every location replaced by
+``withheld'', from a separate run (plain history \RobOrRaw\%).}
+\label{tab:robot}
+\end{table}
+
+\paragraph{Why Qwen loses (development pilots).} Under greedy decoding with reasoning off, every block we add lowers
+Qwen's success by a similar amount (Table~\ref{tab:robot}), including the true location of every object. Rows with
+every location replaced by ``withheld'' hurt about as much: true minus withheld is \RobOrTrueVsWithheld{} with a hint
+to approach objects and \RobOrTrueVsWithheldNoHint{} without. A block of object rows thus lowers Qwen's success
+whether or not its contents are true. The extra failures are mostly repeated actions (re-sending a malformed
+\texttt{Place}, navigating to the same place dozens of times), not waiting on a partner. With the sampling settings
+on Qwen's model card the loss disappears (\RobDecADiff{} and \RobDecBDiff{} with reasoning off, without and with the
+presence penalty). With reasoning on and the penalty, the layer gains \RobDecDDiff{} points, in all three houses but
+with a range that touches zero; reasoning on without the penalty fails our output check (13--18\% of answers cut
+off). Sampling also lowers plain-history success itself (\RobDecBRaw--\RobDecDRaw\% against \RobOffRawQwen\%
+greedy), so every comparison stays within one setting. The Qwen loss in Table~\ref{tab:full} was also measured with
+greedy decoding and may share this cause. Gemma differs from plain history for no block in any pilot, and its
+reasoning-on runs fail the output check.
+
+\paragraph{Summary.} We find no setting in which the layer clearly helps embodied agents, and no sign that act labels
+matter there. The failure it targets is rare in PARTNR-Dialog: partners mostly carry out their plans, and an
+unfinished plan explains almost none of the failures. This benchmark therefore cannot show a large gain; a fair test
+needs partners whose plans sometimes fail (Section~\ref{sec:discussion}).
