@@ -13,7 +13,8 @@ reasoning mode on, on all 1,540 test episodes and two runs each, the layer succe
 and beats plain history, an EVU prompt, a speech-act prompt, and the same advice without labels (by 0.8 and 0.7 points).
 Act labels also make beliefs more accurate than the same planning advice without labels ($+3.9$ to
 $+10.5$ points). With reasoning off, however, that advice alone ties the layer on task success, and an EVU prompt does
-better on Qwen (\RSuccessEvuQwen\%). On the embodied PARTNR-Dialog benchmark a simplified version of the layer lowers success by 2.9 points
-pooled over eight planners (\PdLadderPooled{}), a fuller version lowers it by 7.0 points on two planners, and checking partner
-commitments at decision time does not help. We report which parts of the idea survive these controls and which do not.
+better on Qwen (\RSuccessEvuQwen\%). On the embodied PARTNR-Dialog benchmark the layer does not help: a simplified version lowers success by 2.9
+points pooled over eight planners (\PdLadderPooled{}) and a fuller version by 7.0 points on two planners.
+Development pilots show why it cannot help much there: partners mostly carry out their plans, so an unfinished plan
+explains almost no failures, and Qwen's loss disappears under the model's recommended sampling. We report which parts of the idea survive these controls and which do not.
 \end{abstract}

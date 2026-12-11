@@ -15,3 +15,36 @@ skills) and patched the planner's LLM client to call our vLLM servers. The publi
 description. We also made two graph-bookkeeping errors non-fatal (an object with no parent aborted the
 episode) and reset our per-episode state between episodes of a chunk. Episodes run in a fixed order
 (no shuffling or scene grouping) so that the same episode ids are compared across conditions.
+
+\section{PARTNR-Dialog: Further Results}
+\label{app:partnr_more}
+Table~\ref{tab:pd} gives the simplified layer per planner. Table~\ref{tab:tax} groups failures by keyword rules over
+both agents' traces; it has not been checked by a person. The first row counts stops whose stated reason mentions the
+partner's plan, whether or not that plan was in fact unfinished.
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{\input{generated/tab_partnr_dialog_ladder.tex}}
+\caption{PARTNR-Dialog task success on 150 paired test episodes per planner (\%), simplified layer.}
+\label{tab:pd}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrr}
+\toprule
+Failure group (8 planners, 150 ep.\ each) & Raw & Prompt & Ours \\
+\midrule
+Stopped, reason cites partner's plan & \TaxRawPlanDone & \TaxPromptPlanDone & \TaxOursPlanDone \\
+Waiting on partner's plan until cap & \TaxRawWaitLoop & \TaxPromptWaitLoop & \TaxOursWaitLoop \\
+Own false ``done'' & \TaxRawOwnDone & \TaxPromptOwnDone & \TaxOursOwnDone \\
+Budget out while searching/replanning & \TaxRawOtherCap & \TaxPromptOtherCap & \TaxOursOtherCap \\
+Repeated failing action & \TaxRawFailLoop & \TaxPromptFailLoop & \TaxOursFailLoop \\
+\midrule
+All failures & \TaxRawFailures & \TaxPromptFailures & \TaxOursFailures \\
+\bottomrule
+\end{tabular}}
+\caption{Keyword-based failure groups on PARTNR-Dialog test episodes; not validated by hand.}
+\label{tab:tax}
+\end{table}
