@@ -44,6 +44,8 @@ class Action:
     def __str__(self) -> str:
         if self.verb == "say":
             return f'say "{self.args[0]}"'
+        if self.verb == "pick" and len(self.args) == 2:
+            return f"pick {self.args[0]} from {self.args[1]}"
         return " ".join((self.verb, *self.args))
 
 
@@ -163,7 +165,7 @@ class World:
                 return False, f"the {r.name} is already closed"
             return True, ""
         if v == "pick":
-            if len(a.args) != 1 or a.args[0] not in self.objects:
+            if len(a.args) not in (1, 2) or a.args[0] not in self.objects:
                 return False, "no such object"
             obj = a.args[0]
             if hand is not None:
@@ -176,6 +178,8 @@ class World:
                 return False, f"the {obj} is not here"
             if r.kind == "container" and not r.is_open:
                 return False, f"the {obj} is not here"  # hidden inside a closed container
+            if len(a.args) == 2 and loc != a.args[1]:
+                return False, f"the object is not at {a.args[1]}"
             return True, ""
         if v == "place":
             if len(a.args) != 2:
