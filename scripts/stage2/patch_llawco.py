@@ -853,6 +853,291 @@ def patch_s0i(root: Path) -> None:
     p.write_text(s)
     print("patched", p)
 
+def _checked_patch(path, tag, edits):
+    """Apply edits once. Track B tags carry a revision number; an older revision of the same patch fails loudly
+    (its edits would otherwise apply a second time or leave stale code): use a fresh copy of the checkout."""
+    source = path.read_text()
+    if tag in source:
+        return
+    family = tag.rstrip("0123456789")
+    assert family == tag or family not in source, f"{path.name} has an older {family[len(MARK) + 2:]} patch: " \
+        "apply Track B to a fresh copy of the s9 checkout"
+    for old, new in edits:
+        assert source.count(old) == 1, f"{path.name} changed for {tag}: {old[:100]!r} x{source.count(old)}"
+        source = source.replace(old, new)
+    compile(source, str(path), "exec")
+    path.write_text(source)
+    print("patched", path)
+
+
+def patch_s0j(root: Path, p2f_src: str) -> None:
+    """Track B scripted partner: generate scripted replies at the entrance to RoCo's existing action pipeline.
+    Every inserted branch is inert unless the runner bound Track B for the episode (P2F_SCRIPTED_PARTNER or a
+    per-agent model override): _p2f_partner / _p2f_record_action are never set otherwise."""
+    tag = f"{MARK}: s0j2"
+    _checked_patch(root / "habitat_llm/planner/roco_planner_comm.py", tag, [
+        ('        self.parse_speech(observations)\n        self.current_error_buffer = ""\n',
+         f'''        self.parse_speech(observations)
+        self.current_error_buffer = ""
+        _script = self._p2f_script()  {tag}
+        _audit = getattr(self, "_p2f_record_action", None)
+        if _script:
+            # Incoming speech still passes parse_speech. The script answers status questions; no tracker call.
+            for _event in self.speech_events_history:
+                _script.receive(self.step_id, _event["source"], _event["content"])
+            self.speech_events_history.clear()
+            if not self.replan_required and self.last_high_level_actions.get(_script.settings.uid, ("",))[0] == "Wait":
+                if _script.next_action(self.step_id, self._is_talk_turn(self.step_id))[0] != "Wait[]":
+                    self.agents[0].get_tool_from_name("Wait").skill.reset([0])
+                    self.replan_required = True
+'''),
+        ('''        if self.is_done:
+            planner_info = {
+''', '''        if self.is_done:
+            if _audit:
+                _audit(self, (None, None, None), "", False)
+            planner_info = {
+'''),
+        ('            _p2f_fb = self._p2f_gate(llm_response, world_graph)',
+         '            _p2f_fb = None if _script else self._p2f_gate(llm_response, world_graph)'),
+        ('''            self.is_done = (not _p2f_fb and self.check_if_agent_done(llm_response)) or (
+                self.replanning_count == self.planner_config.replanning_threshold
+            )
+''', '''            self.is_done = not _script and (
+                (not _p2f_fb and self.check_if_agent_done(llm_response))
+                or self.replanning_count == self.planner_config.replanning_threshold
+            )
+'''),
+        ('''                planner_info = {
+                    "print": print_str,
+''', '''                if _audit:
+                    _done = not _p2f_fb and self.check_if_agent_done(llm_response)
+                    _audit(self, ("Done" if _done else "Stop", None, None), "", True, bool(_done))
+                planner_info = {
+                    "print": print_str,
+'''),
+        ('''        self._p2f_note_results(responses)''', '''        if _audit:
+            _uid = self.agents[0].uid
+            _act = self.last_high_level_actions.get(_uid, (None, None, None))
+            _started = planner_info["replanned"][_uid]
+            _audit(self, _act, responses.get(_uid, ""), _started,
+                   not _script and _started and not (self._is_talk_turn(self.step_id)
+                                                     or self._is_listening_turn(self.step_id)))
+        self._p2f_note_results(responses)'''),
+        ('''    def replan(
+''', f'''    def _p2f_partner_module(self):  {tag}
+        import sys as _sys
+        if {p2f_src!r} not in _sys.path:
+            _sys.path.insert(0, {p2f_src!r})
+        from p2f.partnr import partner
+        return partner
+
+    def _p2f_script(self):
+        script = getattr(self.env_interface, "_p2f_partner", None)
+        return script if script and self.agents[0].uid == script.settings.uid else None
+
+    def replan(
+'''),
+        ('''        Replan a high level action using the LLM/VLM
+        """
+        if self._is_talk_turn(self.step_id):
+''', '''        Replan a high level action using the LLM/VLM
+        """
+        _script = self._p2f_script()
+        if _script:
+            _action, self.message_content = _script.next_action(self.step_id, self._is_talk_turn(self.step_id))
+            if _action not in ("Wait[]", "Talk[]"):
+                world_graph[_script.settings.uid].update(self.env_interface.full_world_graph, False, "gt")
+            return {"llm_response": "Thought: Follow the scripted partner policy.\\n" + _action}
+        if self._is_talk_turn(self.step_id):
+'''),
+    ])
+    _checked_patch(root / "habitat_llm/evaluation/decentralized_evaluation_runner.py", tag, [
+        ('''        # Declare container to store planned low level actions
+''', '''        _script = getattr(self.env_interface, "_p2f_partner", None)
+        # Declare container to store planned low level actions
+'''),
+        ('''            all_planners_are_done = this_planner_is_done and all_planners_are_done
+''', '''            if _script and planner.agents[0].uid == _script.settings.uid:
+                # Keep running planned work after the other robot stops. Let a pending Talk
+                # reach env.step before ending the episode, even if the receiver already stopped.
+                action = this_planner_low_level_actions.get(_script.settings.uid)
+                this_planner_is_done = _script.ready and not (isinstance(action, dict) and action.get("type") == "speech")
+            all_planners_are_done = this_planner_is_done and all_planners_are_done
+'''),
+        ('''    def get_low_level_actions(
+''', f'''    def run_instruction(self, instruction=None, output_name=""):  {tag}
+        self._p2f_start_episode()
+        script = getattr(self.env_interface, "_p2f_partner", None)
+        if script and not script.goal:
+            # Keep the episode ID in planner_demo's accounting without rolling out or saving a video.
+            return {{"task_percent_complete": 0.0, "task_state_success": 0.0, "sim_step_count": 0,
+                    "replanning_count": {{0: 0, 1: 0}}, "runtime": 0.0}}
+        try:  # record the committed object's final state, even on an interrupted rollout
+            return super().run_instruction(instruction, output_name)
+        finally:
+            if script:
+                self.planner[0]._p2f_partner_module().end_episode(self.env_interface, script)
+
+    def _p2f_start_episode(self):
+        import os
+        scripted = os.getenv("P2F_SCRIPTED_PARTNER")
+        if not scripted and not any(os.getenv(f"P2F_{{key}}_AGENT{{uid}}")
+                                    for uid in (0, 1) for key in ("MODEL", "BASE_URL")):
+            return
+        if set(self.planner) != {{0, 1}}:
+            raise ValueError("Track B requires two decentralized planners (uids 0 and 1)")
+        partner = self.planner[0]._p2f_partner_module()
+        settings = partner.Settings.from_env() if scripted else None
+        partner.begin_episode(self.env_interface, settings)
+        for uid, planner in self.planner.items():
+            disabled = settings is not None and uid == settings.uid
+            planner.llm.p2f_bind_agent(uid, disabled)
+            planner._p2f_record_action = partner.audit_action
+            planner._p2f_bind_tracker = partner.bind_tracker
+            partner.log_event("audit", uid=uid, llm="disabled" if disabled else "enabled")
+
+    def get_low_level_actions(
+'''),
+    ])
+
+
+def patch_s0k(root: Path) -> None:
+    """Per-robot model routing. Bind OpenAIChat before its first request; unbound clients send the original
+    request parameters (P2F_MODEL / OPENAI_BASE_URL)."""
+    tag = f"{MARK}: s0k2"
+    _checked_patch(root / "habitat_llm/llm/openai_chat.py", tag, [
+        ('''    def generate(
+''', f'''    def p2f_bind_agent(self, uid, disabled=False):  {tag}
+        self._p2f_uid = uid
+        self._p2f_disabled = disabled
+        self._p2f_logged_calls = set()
+        base = os.getenv(f"P2F_BASE_URL_AGENT{{uid}}")
+        if base and base != getattr(self, "_p2f_base_url", None):
+            from openai import OpenAI
+            self.client = OpenAI(base_url=base, api_key=os.environ["OPENAI_API_KEY"])
+        self._p2f_base_url = base
+        self._p2f_model = os.getenv(f"P2F_MODEL_AGENT{{uid}}")
+
+    def p2f_log_call(self, kind, model):
+        import json
+        if kind not in self._p2f_logged_calls or self._p2f_disabled:
+            print("[p2f] partner llm " + json.dumps(
+                dict(uid=self._p2f_uid, kind=kind, model=model)), flush=True)
+            self._p2f_logged_calls.add(kind)
+        if self._p2f_disabled:
+            raise AssertionError(f"Scripted robot {{self._p2f_uid}} attempted a {{kind}} LLM call")
+
+    def generate(
+'''),
+        ('''        request_timeout: int = 40,
+''', '''        request_timeout: int = 40,
+        p2f_call_type: str = "planner",
+'''),
+        ('''        if os.getenv("OPENAI_BASE_URL"):  # same decoding as Stage 1: greedy, seeded, thinking off
+            text_response = self.client.chat.completions.create(
+                model=os.getenv("P2F_MODEL", params["model"]), messages=messages,
+''', '''        _compatible = getattr(self, "_p2f_base_url", None) or os.getenv("OPENAI_BASE_URL")
+        _override = getattr(self, "_p2f_model", None)
+        _model = _override or (os.getenv("P2F_MODEL", params["model"]) if _compatible else params["model"])
+        if hasattr(self, "_p2f_uid"):
+            self.p2f_log_call(p2f_call_type, _model)
+        if _compatible:  # same decoding as Stage 1: greedy, seeded, thinking off
+            text_response = self.client.chat.completions.create(
+                model=_model, messages=messages,
+'''),
+        ('''            text_response = self.client.chat.completions.create(model=params["model"], messages=messages)
+''', '''            text_response = self.client.chat.completions.create(model=_model, messages=messages)
+'''),
+        ("os.getenv('P2F_MODEL', '').lower() and '</think>'",
+         "(_override or os.getenv('P2F_MODEL', '')).lower() and '</think>'"),
+        ("os.getenv('P2F_MODEL', '').lower() and text_response",
+         "(_override or os.getenv('P2F_MODEL', '')).lower() and text_response"),
+    ])
+    _checked_patch(root / "habitat_llm/planner/roco_planner_comm.py", tag, [
+        ('''            prompt.replace("{eot_tag}{assistant_tag}", ""),
+            self.stopword,
+''', f'''            prompt.replace("{{eot_tag}}{{assistant_tag}}", ""),
+            self.stopword,
+            **({{"p2f_call_type": "talk"}} if hasattr(self.llm, "_p2f_uid") else {{}}),  {tag}
+'''),
+        ('''                self._p2f = SpeechActDialogue.from_env()
+''', '''                self._p2f = self._p2f_route_tracker(SpeechActDialogue.from_env())
+'''),
+        ('''                self._p2f_v5 = CommitmentTracker.from_env("v5gate" if _mode == "v5gate" else "v5")
+''', '''                self._p2f_v5 = self._p2f_route_tracker(
+                    CommitmentTracker.from_env("v5gate" if _mode == "v5gate" else "v5"))
+'''),
+        ('''            self._p2f_v5 = CommitmentTracker.from_env(mode if mode in ("check", "v5gate") else "v5")
+''', '''            self._p2f_v5 = self._p2f_route_tracker(
+                CommitmentTracker.from_env(mode if mode in ("check", "v5gate") else "v5"))
+'''),
+        ('''            self._p2f_full = FullBelief.from_env(mode)
+''', '''            self._p2f_full = self._p2f_route_tracker(FullBelief.from_env(mode))
+'''),
+        ('''    def get_talk_input(self, prompt):
+''', '''    def _p2f_route_tracker(self, tracker):
+        bind = getattr(self, "_p2f_bind_tracker", None)
+        return bind(self, tracker) if bind else tracker
+
+    def get_talk_input(self, prompt):
+'''),
+    ])
+
+
+def patch_s0l(root: Path) -> None:
+    """Track B stale skill targets, native execution evidence (navigation targets, releases), and the step hook."""
+    tag = f"{MARK}: s0l3"
+    _checked_patch(root / "habitat_llm/planner/roco_planner_comm.py", tag, [
+        ('''            # Get low level actions and/or responses
+            low_level_actions, responses = self.process_high_level_actions(high_level_actions, observations)
+''', f'''            if _audit:  {tag} a replan that changes the action drops an interrupted NAVIGATION's cached target
+                # Upstream keeps it (set_target returns early while target_is_set), so a message that arrives
+                # mid-Navigate[a] followed by Navigate[b] would still walk to a. Navigation only (Navigate,
+                # Explore): an interrupted Pick/Place/Rearrange may already have changed the world, so it keeps
+                # upstream behaviour. Applied to both robots in every Track B arm; not applied without Track B, so
+                # earlier arms stay byte-identical.
+                _agent = self.agents[0]
+                _previous = self.last_high_level_actions.get(_agent.uid, (None, None, None))
+                if _previous[0] in ("Navigate", "Explore") and _previous[:2] != high_level_actions[_agent.uid][:2]:
+                    _skill = getattr(_agent.get_tool_from_name(_previous[0]), "skill", None)
+                    if getattr(_skill, "target_is_set", False):
+                        print(f"[p2f] stale-reset uid={{_agent.uid}} step={{self.step_id}} action={{_previous[0]}}")
+                        _skill.reset([0])
+            # Get low level actions and/or responses
+            low_level_actions, responses = self.process_high_level_actions(high_level_actions, observations)
+'''),
+    ])
+    _checked_patch(root / "habitat_llm/evaluation/evaluation_runner.py", tag, [
+        ('''                obs, reward, done, info = self.env_interface.step(low_level_actions)
+''', f'''                obs, reward, done, info = self.env_interface.step(low_level_actions)
+                _audit = getattr(self.env_interface, "_p2f_track_b", None)  {tag}
+                if _audit:
+                    _audit.after_step()
+'''),
+    ])
+    _checked_patch(root / "habitat_llm/tools/motor_skills/nav/oracle_nav_skill.py", tag, [
+        ('''        self.target_handle = entity.sim_handle
+''', f'''        self.target_handle = entity.sim_handle
+        self._p2f_target_name = entity.name  {tag}
+'''),
+        ('''        obj_targ_pos = np.array(self.target_pos)
+''', '''        audit = getattr(self.env, "_p2f_track_b", None)
+        if audit:
+            audit.nav_targets[self.agent_uid] = self._p2f_target_name
+        obj_targ_pos = np.array(self.target_pos)
+'''),
+    ])
+    _checked_patch(root / "habitat_llm/tools/motor_skills/place/oracle_place_skill.py", tag, [
+        ('''        self.grasp_mgr.snap_rigid_obj.rotation = target_rot
+''', f'''        self.grasp_mgr.snap_rigid_obj.rotation = target_rot
+        audit = getattr(self.env, "_p2f_track_b", None)  {tag}
+        if audit:
+            audit.issue_place(self.agent_uid, self.place_entity, self.spatial_relation)
+'''),
+    ])
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--s0":  # Stage 0 extras on an already patched SEPARATE checkout
         patch_s0(Path(sys.argv[2]), sys.argv[3])
@@ -865,6 +1150,9 @@ if __name__ == "__main__":
         patch_s0g(Path(sys.argv[2]))
         patch_s0h(Path(sys.argv[2]))
         patch_s0i(Path(sys.argv[2]))
+        patch_s0j(Path(sys.argv[2]), sys.argv[3])
+        patch_s0k(Path(sys.argv[2]))
+        patch_s0l(Path(sys.argv[2]))
         sys.exit(0)
     root, p2f_src = Path(sys.argv[1]), sys.argv[2]
     patch_dialogue(root, p2f_src)

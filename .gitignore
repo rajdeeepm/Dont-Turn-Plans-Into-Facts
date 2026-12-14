@@ -40,3 +40,5 @@ data/natural/
 paper/arr2027/main.pdf
 paper/icml2027/main.pdf
 paper/deck/*.pdf
+vendor_ref/
+annotations/failure/item_map.json

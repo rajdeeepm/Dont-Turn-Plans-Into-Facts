@@ -47,11 +47,17 @@ def per_episode(root, model, cond):
     return s, runs, infra
 
 
-def boot(d, n=10000):
+def bootstrap_mean(d, n=10000):
+    """Mean and percentile interval, with one input value per episode."""
     r = np.random.default_rng(0).integers(0, len(d), (n, len(d)))
     lo, hi = np.percentile(d[r].mean(1), [2.5, 97.5])
+    return d.mean(), lo, hi
+
+
+def boot(d, n=10000):
+    mean, lo, hi = bootstrap_mean(d, n)
     v = "better" if lo > 0 else "worse" if hi < 0 else "no clear difference"
-    return f"{100 * d.mean():+.1f} [{100 * lo:+.1f}, {100 * hi:+.1f}] {v}"
+    return f"{100 * mean:+.1f} [{100 * lo:+.1f}, {100 * hi:+.1f}] {v}"
 
 
 def by_scene(d):
