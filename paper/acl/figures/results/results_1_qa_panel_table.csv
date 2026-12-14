@@ -1,0 +1,6 @@
+,plan_as_fact,unsupported,stale,error,fam_error,n_models
+raw_history,5.17,3.91,5.24,13.72,24.53,29
+speech_act_prompt,2.65,2.38,2.75,16.47,24.43,29
+evu_prompt,5.35,3.39,4.1,11.72,26.57,27
+ours_notype,5.11,4.36,6.37,14.37,27.62,29
+ours,1.73,1.21,1.29,13.16,13.82,29

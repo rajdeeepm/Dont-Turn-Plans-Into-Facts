@@ -3,7 +3,7 @@
 Inputs (copied from the DL box): outputs/enacttom/<model>.jsonl (run_enacttom.py --summary) and
 outputs/enacttom/messages.jsonl (enacttom_messages.py).
 
-    python scripts/stage2/analyze_enacttom.py   # -> paper/generated/tab_enacttom.tex, enact_macros.tex
+    python scripts/stage2/analyze_enacttom.py   # -> paper/acl/generated/tab_enacttom.tex, enact_macros.tex
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-GEN = ROOT / "paper/generated"
+GEN = ROOT / "paper/acl/generated"
 MODELS = {"gemma4_12b": ("Gemma-4-12B", "Gemma"), "qwen35_9b": ("Qwen3.5-9B", "Qwen")}
 CONDS = [("raw", "Raw messages", "Raw"), ("prompt", "+ reminder (prompt only)", "Prompt"),
          ("ours", "\\textbf{Ours} (typed + ledger)", "Ours")]

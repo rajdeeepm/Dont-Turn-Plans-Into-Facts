@@ -20,7 +20,7 @@ share of belief errors whose correction (do(B*)) turns a failure into a success.
 Caveat: B's LLM is decoded greedily but vLLM is not batch-invariant, so a re-run of raw history can itself change
 outcomes. That noise floor is measured separately (raw replicate, `--replicate` runs) and reported next to rescue.
 
-    python scripts/counterfactual_rescue.py   # -> paper/generated/{tab_rescue.tex, rescue.csv, rescue_macros.tex}
+    python scripts/counterfactual_rescue.py   # -> paper/acl/generated/{tab_rescue.tex, rescue.csv, rescue_macros.tex}
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from p2f.scenarios.expand import load_jsonl
 from p2f.scenarios.schema import Variant
 
 ROOT = Path(__file__).resolve().parents[1]
-GEN = ROOT / "paper/generated"
+GEN = ROOT / "paper/acl/generated"
 MODELS = {"qwen35_9b": "Qwen3.5-9B", "gemma4_12b": "Gemma-4-12B"}
 # ours/ours_gold add a belief summary AND planning advice; ours_notype_guided is the advice without act types, so the
 # contrast with it (not with raw history) is what speech-act typing contributes.

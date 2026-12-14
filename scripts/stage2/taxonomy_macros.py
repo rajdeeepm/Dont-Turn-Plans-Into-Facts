@@ -1,7 +1,7 @@
 """LaTeX macros for the PARTNR-Dialog failure taxonomy (outputs/partnr_dialog/taxonomy_test.json, written by
 failure_taxonomy.py): totals per condition over the 8 planners, and the speech-act share of raw failures.
 
-    python scripts/stage2/taxonomy_macros.py   # -> paper/generated/taxonomy_macros.tex
+    python scripts/stage2/taxonomy_macros.py   # -> paper/acl/generated/taxonomy_macros.tex
 """
 
 import json
@@ -25,6 +25,6 @@ for c, cnt in tot.items():
     for k, n in name.items():
         mac[f"Tax{C}{n}"] = str(cnt[k])
     mac[f"Tax{C}SpeechShare"] = f"{100 * (cnt['plan_as_fact_done'] + cnt['wait_loop']) / fails:.0f}"
-(ROOT / "paper/generated/taxonomy_macros.tex").write_text(
+(ROOT / "paper/acl/generated/taxonomy_macros.tex").write_text(
     "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(mac.items())))
 print(mac)

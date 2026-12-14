@@ -1,6 +1,6 @@
 // CSE 595 presentation (Dec 7, 15 min): node make_deck.js  ->  DontTurnPlansIntoFacts_CSE595.pptx
 // Run with NODE_PATH pointing at a node_modules that has pptxgenjs, react, react-dom, react-icons, sharp.
-// Every number is taken from paper/generated/*.tex (see comments); PARTNR decision-time numbers are dev-split.
+// Every number is taken from paper/acl/generated/*.tex (see comments); PARTNR decision-time numbers are dev-split.
 const path = require("path");
 const pptxgen = require("pptxgenjs");
 const React = require("react");

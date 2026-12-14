@@ -1,0 +1,20 @@
+\begin{abstract}
+When one agent tells another ``I'll put the cup in the cabinet,'' the listener should record a
+commitment, not a relocated cup. We ask whether LLM agents keep this distinction when they coordinate
+through language, and whether making it explicit helps. We separate three steps: \emph{recognizing}
+a message's speech act, \emph{updating} beliefs about the world accordingly, and \emph{deciding} what to
+do. In a controlled two-agent household benchmark (\NVariantsTest{} matched test variants that vary
+the speech act, whether the action happened, and what the listener later sees), models usually recognize a
+plan (\DisBaseRecog\% of items) yet some still treat it as done: \DisRawPafRecog\% of recognized items overall,
+up to 11.8\% for one model that recognizes every plan. A layer that types each message and updates a belief
+state with fixed rules raises closed-loop success over raw history (Qwen3.5-9B \RSuccessRawQwen\%
+$\rightarrow$ \RSuccessOursQwen\%, Gemma-4-12B \RSuccessRawGemma\% $\rightarrow$ \RSuccessOursGemma\%). With
+reasoning mode on, on all 1,540 test episodes and two runs each, the layer succeeds on 99.5\% (Qwen) and 99.8\% (Gemma)
+and beats plain history, an EVU prompt, a speech-act prompt, and the same advice without labels (by 0.8 and 0.7 points).
+Act labels also make beliefs more accurate than the same planning advice without labels ($+3.9$ to
+$+10.5$ points). With reasoning off, however, that advice alone ties the layer on task success, and an EVU prompt does
+better on Qwen (\RSuccessEvuQwen\%). On the embodied PARTNR-Dialog benchmark the layer does not help: a simplified version lowers success by 2.9
+points pooled over eight planners (\PdLadderPooled{}) and a fuller version by 7.0 points on two planners.
+Development pilots show why it cannot help much there: partners mostly carry out their plans, so an unfinished plan
+explains almost no failures, and Qwen's loss disappears under the model's recommended sampling. We report which parts of the idea survive these controls and which do not.
+\end{abstract}

@@ -1,0 +1,5 @@
+reasoning,model,fail_rate,gain,gain_lo,gain_hi,wrong_belief,needed,needed_lo,needed_hi
+on,qwen35_9b,7.34,6.85,6.14,7.6,10.62,93.36,83.63,103.54
+on,gemma4_12b,8.86,8.7,7.73,9.64,3.66,98.17,87.18,108.79
+off,qwen35_9b,26.62,9.09,6.62,11.43,20.73,34.15,24.88,42.93
+off,gemma4_12b,11.62,4.87,3.25,6.62,11.73,41.9,27.92,56.98

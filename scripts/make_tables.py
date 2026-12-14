@@ -1,6 +1,6 @@
 """Generate LaTeX tables and number macros for the report from experiment outputs.
 
-    python scripts/make_tables.py --split test --out paper/generated
+    python scripts/make_tables.py --split test --out paper/acl/generated
 
 Writes:
   tab_probes.tex    belief-probe metrics per model x condition x load
@@ -62,7 +62,7 @@ def main() -> None:
     ap.add_argument("--split", default="test")
     ap.add_argument("--results", default="outputs")
     ap.add_argument("--data", default="data/scenarios")
-    ap.add_argument("--out", default="paper/generated")
+    ap.add_argument("--out", default="paper/acl/generated")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

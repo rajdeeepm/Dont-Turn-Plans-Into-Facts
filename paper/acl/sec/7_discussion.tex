@@ -1,0 +1,26 @@
+\section{Discussion}
+\label{sec:discussion}
+\paragraph{What we learned.} First, a model can name a plan correctly and still treat it as done, though recognizing
+it does help. Second, strong baselines and controls changed our conclusions: against raw history the layer looks
+clearly useful, but advice without act types nearly matches it, and the EVU prompt beats it on Qwen. Third, gains in
+a small scripted simulator did not carry over to PARTNR-Dialog, with a simplified method or a fuller one. In the simulator a
+partner's plan was never already done when beliefs were checked, so distrust was always right. In PARTNR-Dialog partners
+carried out most of their plans, and an unfinished plan explained at most \RobOpenStopFailedBoth{} of
+\RobFailedRunsBoth{} failed pilot runs. A belief layer can only help as often as the failure it fixes occurs. Fourth,
+decoding settings can decide the sign of a result: Qwen's robot loss under greedy decoding disappears with its
+model card's sampling. Fifth, language-model runs vary: repeating the same PARTNR-Dialog condition can move one planner
+by 8 points, so repeated runs are needed before trusting small gains.
+
+\paragraph{Development history.} All method development used dev splits. In Stage 1 we fixed over-skepticism
+toward reports, passivity toward pending commitments, and a missing record of held objects before freezing.
+In Stage 2 we iterated a decision-time variant on dev episodes only (multi-act parsing, grounding in the
+agent's own observations, plural-aware object matching) and measured run-to-run variation before comparing.
+
+\paragraph{Limitations.} The controlled environment is symbolic with a scripted partner whose plans are often
+unfinished by design, so it makes the target failure common. PARTNR-Dialog makes it rare, so neither setting says how
+much the layer helps at realistic rates; an embodied test with a scripted partner that sometimes abandons, delays or
+misreports its plans, with that rate varied and reported, would. PARTNR-Dialog's message channel had to be restored and
+may differ from the original, its comparisons carry substantial run-to-run variation, and its test runs used greedy
+decoding. The robot pilots cover 30 episodes in three houses, and Gemma's reasoning-on runs failed our output check.
+The embodied failure taxonomy and the count of unfinished plans are keyword-based and not checked by a person. All
+models are open-weight.

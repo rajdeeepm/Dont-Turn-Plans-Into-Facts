@@ -379,4 +379,4 @@ acc2: our layer vs speech_act_prompt: +13.4 [+12.3, +14.6] WIN
 
 Pooled, our layer minus plain: -2.9 [-5.3, -0.5], n=1200
 
-Follow-up runs (test: 4 models, dev: 3 models): see paper/generated/confirm_macros.tex
+Follow-up runs (test: 4 models, dev: 3 models): see paper/acl/generated/confirm_macros.tex

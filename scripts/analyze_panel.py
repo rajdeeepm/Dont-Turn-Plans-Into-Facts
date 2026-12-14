@@ -1,6 +1,6 @@
 """Generality panel: the same 640-variant test subset across open-weight models.
 
-    python scripts/analyze_panel.py            # -> paper/generated/tab_panel.tex, panel.csv, panel_macros.tex
+    python scripts/analyze_panel.py            # -> paper/acl/generated/tab_panel.tex, panel.csv, panel_macros.tex
 
 Per model and condition: probe error (1 - correct), plan-as-fact rate, unsupported-update rate and
 stale-belief rate; paired differences vs raw history with a bootstrap over base scenarios.
@@ -22,7 +22,7 @@ from p2f.scenarios.expand import load_jsonl
 from p2f.scenarios.schema import Variant
 
 ROOT = Path(__file__).resolve().parents[1]
-GEN = ROOT / "paper/generated"
+GEN = ROOT / "paper/acl/generated"
 CONDS = ["raw_history", "speech_act_prompt", "evu_prompt", "ours", "ours_notype"]
 BASELINES = ["raw_history", "speech_act_prompt", "evu_prompt"]
 
@@ -240,7 +240,7 @@ def figure(t: pd.DataFrame) -> None:
                 ax.axhline(i - 0.5, color=GRID, lw=0.6)
     axes[0].set_yticks(y, labels, fontsize=7)
     axes[1].legend(loc="center right", fontsize=7, handletextpad=0.2)
-    save(fig, ROOT / "paper/figures", "fig_panel")
+    save(fig, ROOT / "paper/acl/figures", "fig_panel")
 
 
 if __name__ == "__main__":

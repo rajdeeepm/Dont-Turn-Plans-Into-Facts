@@ -1,0 +1,59 @@
+% CSE 595 final report (main file; sections live in sec/) (due 2026-12-16): ACL final format, 7+n = 11 pages excluding references/appendix.
+% Every number is a macro from generated/*.tex (written by scripts/*.py); \pending{} marks results still running.
+\documentclass[11pt]{article}
+\usepackage[final]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\input{generated/macros.tex}
+\input{generated/panel_macros.tex}
+\input{generated/thinking_macros.tex}
+\input{generated/natural_macros.tex}
+\input{generated/pd_macros.tex}
+\input{generated/pd_ladder_macros.tex}
+\input{generated/enact_macros.tex}
+\input{generated/dissociation_macros.tex}
+\input{generated/rescue_macros.tex}
+\input{generated/cost_macros.tex}
+\input{generated/taxonomy_macros.tex}
+\input{generated/confirm_macros.tex}
+\input{generated/robot_pilot_macros.tex}
+\newcommand{\pending}[1]{\textcolor{red}{[PENDING: #1]}}
+
+\title{Don't Turn Plans Into Facts:\\
+Speech-Act-Aware Belief Updates for Embodied Collaboration}
+
+\author{Rajdeep Mukherjee \quad Haebin Shin \quad Wonje Jeung \quad Lening (Nick) Cui \\
+  University of Michigan \\
+  \textbf{Team ID: 39}}
+
+\begin{document}
+\maketitle
+
+\input{sec/0_abstract}
+\input{sec/1_introduction}
+\input{sec/2_related_work}
+\input{sec/3_benchmark}
+\input{sec/4_method}
+\input{sec/5_experimental_setup}
+\input{sec/6_results}
+\input{sec/7_discussion}
+\input{sec/8_conclusion}
+\input{sec/9_back_matter}
+
+\bibliography{refs}
+
+\appendix
+\input{sec/A_appendix}
+
+\end{document}

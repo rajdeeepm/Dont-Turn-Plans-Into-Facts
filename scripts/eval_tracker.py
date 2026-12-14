@@ -5,7 +5,7 @@ messages, from DEV bases only (test bases are never used here): paraphrase famil
 training wordings) and 2-3 (wordings it never saw), both loads.
 
     python scripts/eval_tracker.py --tracker-url http://127.0.0.1:8040/v1 \
-        --parser-url http://127.0.0.1:8041/v1 --parser-model qwen35_9b --out paper/generated/tracker_eval.json
+        --parser-url http://127.0.0.1:8041/v1 --parser-model qwen35_9b --out paper/acl/generated/tracker_eval.json
 """
 
 from __future__ import annotations
@@ -133,7 +133,7 @@ def main() -> None:
     ap.add_argument("--parser-model", default="qwen35_9b")
     ap.add_argument("--cache", default="../cache")
     ap.add_argument("--workers", type=int, default=64)
-    ap.add_argument("--out", default=str(ROOT / "paper/generated/tracker_eval.json"))
+    ap.add_argument("--out", default=str(ROOT / "paper/acl/generated/tracker_eval.json"))
     args = ap.parse_args()
     from openai import OpenAI
     client = OpenAI(base_url=args.tracker_url, api_key="EMPTY", timeout=300)

@@ -60,7 +60,7 @@ def main() -> None:
     ap.add_argument("--models", default="qwen35_9b,gemma4_12b")
     ap.add_argument("--cache", default="../cache")
     ap.add_argument("--limit", type=int, default=150)
-    ap.add_argument("--out", default=str(ROOT / "paper/generated/cost.json"))
+    ap.add_argument("--out", default=str(ROOT / "paper/acl/generated/cost.json"))
     args = ap.parse_args()
     bases = {b.id: b for b in load_jsonl(ROOT / "data/scenarios/bases.jsonl", BaseScenario)}
     variants = [v for v in load_jsonl(ROOT / "data/scenarios/variants.jsonl", Variant) if v.split == "test"]
