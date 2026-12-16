@@ -237,16 +237,18 @@ and \RobDecDRaw\% (Qwen, sampling off / on). $^\dagger$Same object rows with eve
 \paragraph{Why Qwen loses (development pilots).} Under greedy decoding with reasoning off, every block we add lowers
 Qwen's success by a similar amount (Table~\ref{tab:robot}), including the true location of every object. Rows with
 every location replaced by ``withheld'' hurt about as much: true minus withheld is \RobOrTrueVsWithheld{} with a hint
-to approach objects and \RobOrTrueVsWithheldNoHint{} without. A block of object rows thus lowers Qwen's success
-whether or not its contents are true. The extra failures are mostly repeated actions (re-sending a malformed
+to approach objects and \RobOrTrueVsWithheldNoHint{} without. Under greedy decoding,
+then, adding object rows lowers Qwen's success even when they reveal no locations. This does not show that the
+content is irrelevant: the true-minus-withheld ranges are about $\pm$15 points wide. The extra failures are mostly repeated actions (re-sending a malformed
 \texttt{Place}, navigating to the same place dozens of times), not waiting on a partner. With the sampling settings
-on Qwen's model card the loss disappears (\RobDecADiff{} and \RobDecBDiff{} with reasoning off, without and with the
-presence penalty). With reasoning on and the penalty, the layer gains \RobDecDDiff{} points, in all three houses but
+on Qwen's model card we no longer see the loss (\RobDecADiff{} and \RobDecBDiff{} with reasoning off, without and with the
+presence penalty); we have not isolated which part of the greedy setup causes it. With reasoning on and the penalty, the layer gains \RobDecDDiff{} points, in all three houses but
 with a range that touches zero; reasoning on without the penalty fails our output check (13--18\% of answers cut
 off). Sampling also lowers plain-history success itself (\RobDecBRaw--\RobDecDRaw\% against \RobOffRawQwen\%
 greedy), so every comparison stays within one setting. The Qwen loss in Table~\ref{tab:full} was also measured with
-greedy decoding and may share this cause. Gemma differs from plain history for no block in any pilot, and its
-reasoning-on runs fail the output check.
+greedy decoding and may share this cause. Gemma shows no clear difference from plain history for any block, but
+its reasoning-off pilots were also greedy, its reasoning-on runs fail the output check, and we have not tested it
+under its recommended settings.
 
 \paragraph{Summary.} We find no setting in which the layer clearly helps embodied agents, and no sign that act labels
 matter there. The failure it targets is rare in PARTNR-Dialog: partners mostly carry out their plans, and an

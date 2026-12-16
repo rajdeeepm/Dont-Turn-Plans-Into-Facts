@@ -15,6 +15,6 @@ Act labels also make beliefs more accurate than the same planning advice without
 $+10.5$ points). With reasoning off, however, that advice alone ties the layer on task success, and an EVU prompt does
 better on Qwen (\RSuccessEvuQwen\%). On the embodied PARTNR-Dialog benchmark the layer does not help: a simplified version lowers success by 2.9
 points pooled over eight planners (\PdLadderPooled{}) and a fuller version by 7.0 points on two planners.
-Development pilots show why it cannot help much there: partners mostly carry out their plans, so an unfinished plan
-explains almost no failures, and Qwen's loss disappears under the model's recommended sampling. We report which parts of the idea survive these controls and which do not.
+Development pilots suggest why it cannot help much there: partners mostly carry out their plans, so an unfinished plan
+explains almost no failures. Qwen's loss, measured under greedy decoding, is not seen in pilots with the model's recommended sampling. We report which parts of the idea survive these controls and which do not.
 \end{abstract}

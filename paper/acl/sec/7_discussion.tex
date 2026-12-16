@@ -7,8 +7,8 @@ a small scripted simulator did not carry over to PARTNR-Dialog, with a simplifie
 partner's plan was never already done when beliefs were checked, so distrust was always right. In PARTNR-Dialog partners
 carried out most of their plans, and an unfinished plan explained at most \RobOpenStopFailedBoth{} of
 \RobFailedRunsBoth{} failed pilot runs. A belief layer can only help as often as the failure it fixes occurs. Fourth,
-decoding settings can decide the sign of a result: Qwen's robot loss under greedy decoding disappears with its
-model card's sampling. Fifth, language-model runs vary: repeating the same PARTNR-Dialog condition can move one planner
+decoding settings can decide whether a loss appears: Qwen's robot loss under greedy decoding is not seen with its
+model card's sampling, though we have not isolated which part of the greedy setup causes it. Fifth, language-model runs vary: repeating the same PARTNR-Dialog condition can move one planner
 by 8 points, so repeated runs are needed before trusting small gains.
 
 \paragraph{Development history.} All method development used dev splits. In Stage 1 we fixed over-skepticism
@@ -21,6 +21,7 @@ unfinished by design, so it makes the target failure common. PARTNR-Dialog makes
 much the layer helps at realistic rates; an embodied test with a scripted partner that sometimes abandons, delays or
 misreports its plans, with that rate varied and reported, would. PARTNR-Dialog's message channel had to be restored and
 may differ from the original, its comparisons carry substantial run-to-run variation, and its test runs used greedy
-decoding. The robot pilots cover 30 episodes in three houses, and Gemma's reasoning-on runs failed our output check.
+decoding. The robot pilots cover 30 episodes in three houses, Gemma's reasoning-on runs failed our output check, and Gemma
+has not been tested under its recommended settings.
 The embodied failure taxonomy and the count of unfinished plans are keyword-based and not checked by a person. All
 models are open-weight.
