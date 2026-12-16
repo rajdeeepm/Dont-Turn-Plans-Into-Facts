@@ -17,7 +17,7 @@ _STATUS = {
 }
 
 
-def summarize(state: BeliefState, focus: list[str], v5: bool = False) -> str:
+def summarize(state: BeliefState, focus: list[str], v5: bool = False, *, deadline_guidance: bool = False) -> str:
     """v5 (post-hoc, tuned on dev only): pending intentions are stated as commitments the partner is
     expected to carry out, instead of plans that "may never happen" (v4 made planners answer "unknown"
     to "will A do X?" after A said it would)."""
@@ -57,14 +57,14 @@ def summarize(state: BeliefState, focus: list[str], v5: bool = False) -> str:
                    f"(said at step {r.step}; expected, but NOT done yet)") if r.kind == "intention" else
                   (f"- Agent {r.speaker} predicts the {_h(r.object)} will be at the {_h(r.location)} "
                    f"(said at step {r.step}; a forecast, not a commitment)") for r in pending] or ["- none"]
-        if pending:
+        if pending and not deadline_guidance:
             lines.append("  (Expect a partner to carry out its commitments, but nothing is done until it is reported "
                          "or you observe it. Do not wait idly: if a commitment is still pending once your own work is "
                          "done, ask Agent A about it or do it yourself.)")
     else:
         lines += [f"- Agent {r.speaker} {'intends' if r.kind == 'intention' else 'predicts'} the {_h(r.object)} "
                   f"will be at the {_h(r.location)} (said at step {r.step})" for r in pending] or ["- none"]
-        if pending:
+        if pending and not deadline_guidance:
             lines.append("  (A pending commitment may be delayed or never happen. Do not wait idly for it: if it is "
                          "still pending once your own work is done, ask Agent A about it or do it yourself.)")
     lines.append("Requests addressed to you (not done by anyone yet):")
@@ -76,13 +76,16 @@ def summarize(state: BeliefState, focus: list[str], v5: bool = False) -> str:
         lines += [f"- Agent {r.speaker}'s {r.kind} that the {_h(r.object)} is at the {_h(r.location)} was "
                   f"CONTRADICTED by your observation" for r in contradicted]
     unverified = [o for o in focus if (b := state.world.get(o)) and b.status in ("reported", "inferred", "corrected")]
-    if unverified:
+    if unverified and not deadline_guidance:
         lines.append("Not confirmed by your own observation (worth checking before you declare the task complete): "
                      + ", ".join(_h(o) for o in unverified))
+    if deadline_guidance:
+        lines.append(DEADLINE_GUIDANCE)
     return "\n".join(lines)
 
 
-def summarize_untyped(state: BeliefState, focus: list[str], guidance: bool = False) -> str:
+def summarize_untyped(state: BeliefState, focus: list[str], guidance: bool = False, *,
+                      deadline_guidance: bool = False) -> str:
     """No-type ablation: same object-keyed structure, time and source fields, no act labels."""
     lines = ["Memory (organized by object; each entry has time and source):", "Object locations you observed:"]
     for obj in focus:
@@ -107,7 +110,7 @@ def summarize_untyped(state: BeliefState, focus: list[str], guidance: bool = Fal
     if not any_msg:
         lines.append("- none")
     if guidance:
-        lines.append(GUIDANCE_NO_TYPES)
+        lines.append(DEADLINE_GUIDANCE if deadline_guidance else GUIDANCE_NO_TYPES)
     return "\n".join(lines)
 
 
@@ -120,3 +123,7 @@ GUIDANCE_NO_TYPES = (
     "action may be delayed or never happen: do not wait idly for it; if it is still pending once your own work "
     "is done, ask Agent A about it or do it yourself. Anything you have not observed yourself is worth checking "
     "before you declare the task complete.")
+
+DEADLINE_GUIDANCE = (
+    "Guidance: plans and predictions do not establish that a transfer has happened. Use available evidence, "
+    "work remaining, and rounds left to decide whether to rely, verify, ask, wait, or take over.")

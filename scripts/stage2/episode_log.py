@@ -44,7 +44,9 @@ def episodes(text: str) -> list[dict]:
 def facts(ep: dict) -> dict:
     lines, r = ep["lines"], {"episode": ep["episode"]}
     met = {}
-    for l in lines:
+    # A crashed episode prints no metrics of its own. If it was the last of its chunk, the lines that follow are the
+    # chunk's aggregate ("Metrics For Run 0:", "Metrics Across All Runs:"), which must not become its score.
+    for l in ([] if ep.get("crashed") else lines):
         m = re.match(r"^(task_percent_complete|task_state_success|sim_step_count|replanning_count_[01]): ([0-9.]+)", l)
         if m and m[1] not in met:
             met[m[1]] = float(m[2])

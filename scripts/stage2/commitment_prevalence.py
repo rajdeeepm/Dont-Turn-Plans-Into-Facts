@@ -18,30 +18,72 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from episode_log import ANSI, episodes, facts  # noqa: E402
-from p2f.partnr.full_belief import name_matches  # noqa: E402  (tracker phrases vs instances)
+from p2f.partnr.full_belief import ids, name_matches  # noqa: E402  (tracker phrases vs instances)
 
 UID = {"task giver": "1", "task receiver": "0"}
 ACT = re.compile(r"Now Executing: \{(\d+): \('(Place|Pick)', '([^']*)'")
 PLAN = re.compile(r"\b(i'll|i will|i am going to|i'm going to|let me)\b", re.I)
+TRANSFER = re.compile(r"\b(?:put|place|move|take|bring|set|carry|transfer)\s+(.+?)\s+"
+                      r"(into|inside|within|onto|on|in|to|at)\s+(.+)", re.I)
+DESTINATION = {"on": "on", "onto": "on", "in": "within", "into": "within",
+               "inside": "within", "within": "within"}
 
 
 def objects_of(lines):
     return sorted({m[1] for l in lines for m in re.finditer(r"\b([a-z][a-z_]*_\d+):", l)})
 
 
-def plans(lines, tracker: bool):
+def tracked_plans(lines):
+    for i, line in enumerate(lines):
+        m = re.match(r"\[p2f\] ingest step=\d+ src=(task giver|task receiver) text=", line)
+        if m and i + 2 < len(lines):
+            acts = next((row[len("[p2f] acts "):] for row in lines[i + 1:i + 4]
+                         if row.startswith("[p2f] acts ")), "[]")
+            for act, kind, obj, loc, _ in json.loads(acts):
+                if act in ("intention", "prediction") and kind == "move" and obj not in ("none", ""):
+                    yield UID[m[1]], obj, loc, i
+
+
+def resolve_instance(phrase, instances):
+    named = ids(phrase)
+    if named:
+        return next(iter(named)) if len(named) == 1 and named <= instances else None
+    matches = [name for name in instances if name_matches(name, phrase)]
+    return matches[0] if len(matches) == 1 else None
+
+
+def spoken_plans(lines):
+    for i, line in enumerate(lines):
+        m = re.match(r"\[p2f\] speech sent from=agent_(\d+) sha=\w+ text=(.*)$", line)
+        if not m:
+            continue
+        for sentence in re.split(r"(?<=[.!?])\s+", ast.literal_eval(m[2])):
+            intent = PLAN.search(sentence)
+            transfer = TRANSFER.search(sentence, intent.end()) if intent else None
+            if transfer:
+                obj, prep, target = transfer.groups()
+                yield m[1], obj, f"{prep} {target}", i
+
+
+def instance_plans(lines, tracker, objects, targets):
+    """Extract unambiguous object and destination instances for the audited probe."""
+    for uid, obj, loc, line in (tracked_plans(lines) if tracker else spoken_plans(lines)):
+        prep, _, rest = loc.strip().lower().partition(" ")
+        relation = DESTINATION.get(prep)
+        target_phrase = rest if prep in (*DESTINATION, "at", "to") else loc
+        instance = resolve_instance(obj, objects)
+        target = resolve_instance(target_phrase, targets)
+        if instance and target:
+            yield int(uid), instance, target, relation, line
+
+
+def plans(lines, tracker: bool, objects=None):
     """[(speaker uid, object phrase, line index)] of partner plans to move a named object."""
     out = []
     if tracker:
-        for i, l in enumerate(lines):
-            m = re.match(r"\[p2f\] ingest step=\d+ src=(task giver|task receiver) text=", l)
-            if m and i + 2 < len(lines):
-                nxt = next((x for x in lines[i + 1:i + 4] if x.startswith("[p2f] acts ")), "")
-                for act, kind, obj, loc, status in (json.loads(nxt[len("[p2f] acts "):]) if nxt else []):
-                    if act in ("intention", "prediction") and kind == "move" and obj not in ("none", ""):
-                        out.append((UID[m[1]], obj, i))
+        return [(uid, obj, i) for uid, obj, _, i in tracked_plans(lines)]
     else:
-        objs = objects_of(lines)
+        objs = objects_of(lines) if objects is None else objects
         for i, l in enumerate(lines):
             m = re.match(r"\[p2f\] speech sent from=agent_(\d+) sha=\w+ text=(.*)$", l)
             if not m:

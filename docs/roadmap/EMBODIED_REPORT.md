@@ -3,6 +3,21 @@
 Written Dec 7, 2026. Everything here is a **development pilot** on PARTNR-Dialog dev episodes unless marked otherwise.
 The 303 held-out test episodes have not been touched. Numbers come from the files in `tables/` and `checks/`.
 
+> **Correction (Dec 10, 2026) — read this first.** All numbers below are unchanged and remain valid *for the
+> configuration they were measured in*. What changed is how to read them:
+> 1. The thinking-OFF runs used **greedy decoding** (temperature 0). A later decoding ablation (Dec 8,
+>    `pilots/decoding_ablation.md`, 720 runs) found that with Qwen's recommended sampling (0.7 / 0.8 / top-k 20) and
+>    thinking still off, our method no longer hurts (-1.7 [-8.3, +5.0]; 0.0 [-10.0, +11.7] with presence penalty 1.5).
+>    With thinking on plus presence penalty 1.5, it is +8.3 [0.0, +18.3] (pilot, 30 dev episodes, interval touches zero).
+>    So the "any added block hurts Qwen" finding is a property of **greedy decoding in this setup**, not of the
+>    information in the block. Which part of the greedy setting causes it has not been isolated.
+> 2. The withheld-location result (4.4) shows that a block can hurt even when it reveals no locations. It does
+>    **not** show that the block's content is irrelevant; it only shows that format/length effects exist under greedy
+>    decoding and must be separated from informational value.
+> 3. The Gemma runs also used greedy decoding (thinking off); Gemma under its recommended settings is not yet measured.
+> 4. A later automatic count (`pilots/plan_prevalence.md`) found the plan-as-fact failure explains at most 1 of 14
+>    failed plain-history runs in PARTNR-Dialog (needs a human check). This is why no gain is possible here.
+
 ## 1. The short version
 
 | | Qwen3.5-9B | Gemma-4-12B |
@@ -116,8 +131,8 @@ word "withheld".
 | withheld, no hint | 73.3 | -11.7 [-21.7, -3.3] |
 
 True minus withheld: +6.7 [-8.3, +21.7] (hint) and 0.0 [-15.0, +15.0] (no hint). No hint minus hint: -1.7 and +5.0
-(both unclear). **A block of object rows by itself lowers Qwen's success; whether the rows are true, and whether the
-hint is there, makes no measurable difference.** Knowing every object's true location gives Qwen no measurable benefit.
+(both unclear). **Under greedy decoding, a block of object rows by itself lowers Qwen's success; whether the rows are true, and whether the
+hint is there, makes no measurable difference** (this does not show that content is irrelevant; see the Dec 10 correction). Knowing every object's true location gives Qwen no measurable benefit.
 
 ### 4.5 Earlier robot test (course project; older code version, episodes 250-349, 100 episodes x 2 runs)
 
@@ -131,7 +146,7 @@ Same pattern: Qwen hurt, Gemma unchanged. (EVU's very low Qwen score there was l
 ## 5. What we can and cannot claim (agreed with GPT review 09)
 
 **Can claim (as pilots, 30 episodes, 3 scenes):**
-- Qwen3.5-9B with thinking off is hurt by any added block, including true locations and hidden-location rows.
+- Qwen3.5-9B with thinking off **and greedy decoding** is hurt by any added block, including true locations and hidden-location rows (Dec 10: not seen under recommended sampling; see the correction at the top).
 - Under the thinking-on configuration that harm is no longer visible (one decoding-configuration change).
 - Gemma-4-12B shows no clear success difference for any arm.
 - The infrastructure checks passed (delivery, true-state blocks, masking).

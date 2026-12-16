@@ -4,9 +4,8 @@ An agent perceives (i) feedback on its own actions, (ii) a description of its ro
 arrives, looks, or opens a container, (iii) actions of the other agent that happen in its
 room, and (iv) every message addressed to it, wherever the speaker is.
 
-Each observation has a text rendering (what LLM planners read) and a structured part
-(what the belief layer consumes). Both are derived from the same world state, so the
-two views always agree.
+Each observation has a text rendering and a structured part. Track A opts into
+rendering all visible contents in text. The course-project renderer is the default.
 """
 
 from __future__ import annotations
@@ -93,7 +92,7 @@ def verb_phrase(world: World, action, third_person: bool = False) -> str:
     return tmpl.format(*args, p=prep)
 
 
-def observe(world: World, ev: Event, viewer: str) -> Observation | None:
+def observe(world: World, ev: Event, viewer: str, *, full_text: bool = False) -> Observation | None:
     """Observation for `viewer` caused by `ev`; `world` is the state *after* the event."""
     me = ev.agent == viewer
     a = ev.action
@@ -117,9 +116,14 @@ def observe(world: World, ev: Event, viewer: str) -> Observation | None:
             return Observation(ev.step, viewer, f"You open {_the(a.args[0])}. You see {txt}.",
                                seen={a.args[0]: vis}, own_action=True)
         if a.verb == "place":
-            obj, rec = a.args
-            return Observation(ev.step, viewer, "You " + verb_phrase(world, a) + ".",
-                               seen={rec: world.visible_objects(rec)}, own_action=True)
+            _, rec = a.args
+            text = "You " + verb_phrase(world, a) + "."
+            if full_text:
+                description, vis = describe_receptacle(world, rec)
+                text += f" You see {description}."
+            else:
+                vis = world.visible_objects(rec)
+            return Observation(ev.step, viewer, text, seen={rec: vis}, own_action=True)
         if a.verb == "close":
             return Observation(ev.step, viewer, "You " + verb_phrase(world, a) + ".",
                                seen={a.args[0]: None}, own_action=True)
@@ -142,8 +146,12 @@ def observe(world: World, ev: Event, viewer: str) -> Observation | None:
     if not ev.success:
         return Observation(ev.step, viewer, f"{subj} tries to {verb_phrase(world, a)}, but it does not work.")
     seen: dict[str, list[str] | None] = {}
-    if a.verb == "place":
-        seen[a.args[1]] = world.visible_objects(a.args[1])
-    elif a.verb == "open":
-        seen[a.args[0]] = world.visible_objects(a.args[0])
-    return Observation(ev.step, viewer, f"{subj} {verb_phrase(world, a, third_person=True)}.", seen=seen)
+    text = f"{subj} {verb_phrase(world, a, third_person=True)}."
+    if a.verb in ("place", "open"):
+        rec = a.args[-1]
+        if full_text:
+            description, seen[rec] = describe_receptacle(world, rec)
+            text += f" You see {description}."
+        else:
+            seen[rec] = world.visible_objects(rec)
+    return Observation(ev.step, viewer, text, seen=seen)

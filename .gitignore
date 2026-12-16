@@ -39,4 +39,6 @@ data/tracker/
 data/natural/
 paper/*/main.pdf
 paper/deck/*.pdf
+vendor_ref/
+annotations/failure/item_map.json
 paper/acl/overleaf.zip

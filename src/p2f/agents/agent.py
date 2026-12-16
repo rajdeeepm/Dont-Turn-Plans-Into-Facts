@@ -67,6 +67,7 @@ class AgentB:
     invalid_actions: int = 0
     world: World | None = None  # set only for the oracle_state condition
     _perspective: dict = field(default_factory=dict)  # simtom_prompt: perspective per history length
+    deadline_guidance: bool = field(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
         if self.condition not in CONDITIONS:
@@ -135,9 +136,11 @@ class AgentB:
     def context(self) -> str:
         parts = [self.history_text()]
         if self.condition in ("ours", "ours_gold", "ours_v5", "ours_learned"):
-            parts.append(summarize(self.belief, self.focus, v5=self.condition == "ours_v5"))
+            parts.append(summarize(self.belief, self.focus, v5=self.condition == "ours_v5",
+                                   deadline_guidance=self.deadline_guidance))
         elif self.condition in UNTYPED:
-            parts.append(summarize_untyped(self.belief, self.focus, guidance=self.condition == "ours_notype_guided"))
+            parts.append(summarize_untyped(self.belief, self.focus, guidance=self.condition == "ours_notype_guided",
+                                           deadline_guidance=self.deadline_guidance))
         elif self.condition == "oracle_state" and self.world is not None:
             parts.append("True current state of the task objects (given to you by an oracle): " + "; ".join(
                 f"the {_h(o)} is {'held by Agent ' + loc.split(':')[1] if loc.startswith('hand:') else 'at the ' + _h(loc)}"
@@ -175,10 +178,13 @@ class AgentB:
         evu = self.condition == "evu_prompt"
         out = self.llm.chat_json(self.messages(P.ACT_INSTR), P.action_schema(evu),
                                  max_tokens=400 if evu else 200, tag="act")
-        action = parse_action(str(out.get("action", "")), self.name, world)
+        action = self.parse_action(str(out.get("action", "")), world)
         if action is None:
             self.invalid_actions += 1
         return action or Action(self.name, "wait"), out
+
+    def parse_action(self, text: str, world: World) -> Action | None:
+        return parse_action(text, self.name, world)
 
 
 # ---------------------------------------------------------------------- action parsing
