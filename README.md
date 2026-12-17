@@ -18,6 +18,9 @@ scripts/      vLLM serving, experiment runners, tables/figures
 tests/
 ```
 
+## Class project vs. next steps
+The CSE 595 class project is the controlled simulator benchmark, the speech-act-aware belief layer and the PARTNR-Dialog evaluation described in our final report (paper source in `paper/acl/`). Two later additions are **next-steps research for a follow-up paper, not part of the class project**: the commitment-decision benchmark (`src/p2f/decision/`, `scripts/decision/`, `data/decision/`; work in progress, so three of its tests are marked as expected failures) and the scripted PARTNR-Dialog partner (`src/p2f/partnr/partner.py`, `scripts/stage2/partner_*`).
+
 ## Start here
 Read [`AGENTS.md`](AGENTS.md), then `docs/handoff/`. Results: [`docs/handoff/02_RESULTS.md`](docs/handoff/02_RESULTS.md).
 Raw results are in `results/` (`bash scripts/unpack_results.sh`).
